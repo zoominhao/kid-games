@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>玩中学小游戏合集 · Kid Games</title>
+  <style>
+    :root {
+      --bg: #FFF9EE;
+      --card: #FFFFFF;
+      --ink: #1E293B;
+      --muted: #64748B;
+      --border: #FDE68A;
+      --accent: #F59E0B;
+      --green: #38B000;
+      --green-dark: #257A00;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background: radial-gradient(circle at top right, #FEF3C7 0%, var(--bg) 45%, #F0FDF4 100%);
+      color: var(--ink);
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+    }
+    .wrap {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 28px 18px 48px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: #FEF3C7;
+      border: 2px solid #FCD34D;
+      color: #92400E;
+      font-weight: 800;
+      font-size: 14px;
+      margin-bottom: 10px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(26px, 4vw, 38px);
+      font-weight: 900;
+      color: #B45309;
+      letter-spacing: 0.5px;
+    }
+    .lead {
+      margin: 0 auto;
+      max-width: 580px;
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1.6;
+      font-weight: 600;
+    }
+    .filters {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 22px 0 24px;
+    }
+    .filter-btn {
+      min-height: 44px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 2px solid #E2E8F0;
+      background: #FFFFFF;
+      color: var(--ink);
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .filter-btn.active {
+      background: #FEF3C7;
+      border-color: var(--accent);
+      color: #92400E;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 20px;
+    }
+    .card {
+      background: var(--card);
+      border-radius: 24px;
+      border: 3px solid var(--border);
+      overflow: hidden;
+      box-shadow: 0 10px 26px rgba(120, 80, 20, 0.08);
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 16px 32px rgba(120, 80, 20, 0.12);
+    }
+    .cover {
+      padding: 24px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 146px;
+    }
+    .cover-icon { font-size: 46px; line-height: 1; }
+    .cover-art { font-size: 26px; letter-spacing: 6px; }
+    .body {
+      padding: 18px 20px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+    .meta-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      background: #EFF6FF;
+      color: #1D4ED8;
+    }
+    .badge.grade { background: #ECFDF5; color: #047857; }
+    .title {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 900;
+      color: var(--ink);
+    }
+    .subtitle {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      color: #B45309;
+    }
+    .desc {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--muted);
+      flex: 1;
+    }
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .tag {
+      font-size: 12px;
+      font-weight: 700;
+      color: #475569;
+      background: #F1F5F9;
+      padding: 4px 9px;
+      border-radius: 10px;
+    }
+    .play-link {
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 52px;
+      border-radius: 16px;
+      background: var(--green);
+      border-bottom: 5px solid var(--green-dark);
+      color: #FFFFFF;
+      text-decoration: none;
+      font-size: 18px;
+      font-weight: 900;
+      box-shadow: 0 6px 14px rgba(56, 176, 0, 0.24);
+    }
+    .play-link:active { transform: translateY(2px); }
+    footer {
+      margin-top: 38px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    footer a { color: #B45309; font-weight: 700; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <div class="pill">🎮 寓教于乐 · iPad / 手机 / 电脑打开即玩</div>
+      <h1>玩中学小游戏合集</h1>
+      <p class="lead">把知识点变成可以动手试错的互动小剧场。零广告、免安装、打开网页就能给小朋友玩。</p>
+    </header>
+
+    <div id="filters" class="filters" aria-label="按学科筛选"></div>
+    <section id="grid" class="grid" aria-label="游戏列表"></section>
+
+    <footer>
+      持续更新中 · 开源托管于 <a href="https://github.com/zoominhao/kid-games" target="_blank" rel="noopener">GitHub / zoominhao/kid-games</a>
+    </footer>
+  </main>
+
+  <script>
+    const grid = document.getElementById('grid');
+    const filtersEl = document.getElementById('filters');
+    let allGames = [];
+    let activeSubject = '全部';
+
+    function render() {
+      const subjects = ['全部', ...new Set(allGames.map((g) => g.subject))];
+      filtersEl.innerHTML = subjects.length > 2
+        ? subjects.map((s) => `<button type="button" class="filter-btn ${s === activeSubject ? 'active' : ''}" data-subject="${s}">${s}</button>`).join('')
+        : '';
+
+      const list = activeSubject === '全部' ? allGames : allGames.filter((g) => g.subject === activeSubject);
+      grid.innerHTML = list.map((g) => `
+        <article class="card">
+          <div class="cover" style="background:${g.bg || '#FFF7DB'}">
+            <div class="cover-icon">${g.icon || '🎮'}</div>
+            <div class="cover-art">${g.emojiArt || ''}</div>
+          </div>
+          <div class="body">
+            <div class="meta-row">
+              <span class="badge">${g.subject}</span>
+              <span class="badge grade">${g.grade}</span>
+            </div>
+            <h2 class="title">${g.title}</h2>
+            <p class="subtitle">${g.subtitle}</p>
+            <p class="desc">${g.description}</p>
+            <div class="tags">${(g.tags || []).map((t) => `<span class="tag">${t}</span>`).join('')}</div>
+            <a class="play-link" href="${g.path}">▶ 开始玩</a>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    filtersEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-subject]');
+      if (!btn) return;
+      activeSubject = btn.getAttribute('data-subject');
+      render();
+    });
+
+    fetch('./games.json')
+      .then((r) => r.json())
+      .then((data) => { allGames = data; render(); })
+      .catch(() => {
+        grid.innerHTML = '<p style="text-align:center;color:#991B1B;font-weight:700;">加载游戏列表失败，请刷新重试。</p>';
+      });
+  </script>
+</body>
+</html>

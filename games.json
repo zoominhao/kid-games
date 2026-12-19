@@ -1,0 +1,16 @@
+[
+  {
+    "id": "story-math-10",
+    "title": "小院算式放映机",
+    "subtitle": "10 以内看图列式 · 5 大经典题型动画演绎",
+    "icon": "🎬",
+    "emojiArt": "🐶 ✏️ 🦔 🍦 🎵",
+    "subject": "数学",
+    "grade": "一年级",
+    "tags": ["10以内加减", "一图两式", "连加连减", "语音点数", "iPad友好"],
+    "path": "./games/story-math-10/index.html",
+    "accent": "#F59E0B",
+    "bg": "linear-gradient(135deg, #FFF7DB 0%, #FFE8A3 100%)",
+    "description": "把纸上静态的看图列式变成活起来的动画小剧场！点角色语音数数，摆好算式积木点击“演一演”，让小狗、彩铅、刺猬小屋、冰淇淋和合唱团按你的算式真实演出。"
+  }
+]

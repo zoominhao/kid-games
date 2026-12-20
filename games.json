@@ -40,5 +40,19 @@
     "accent": "#2E7D6B",
     "bg": "linear-gradient(135deg, #E6F4EE 0%, #FAF0D7 100%)",
     "description": "收录一年级必背 5 首经典五言诗！先摆景成画看懂意象，再用诗句灯笼练熟五言节奏语序，最后盖上丝绸幕布看画脱稿背诵并盖上朱砂通关印章。"
+  },
+  {
+    "id": "pinyin-express",
+    "title": "拼音小火车",
+    "subtitle": "4 大闯关车站 · 声调 / 拼读 / 易混道岔 / 标调规则",
+    "icon": "🚂",
+    "emojiArt": "🎢 🚂 🔀 🎩",
+    "subject": "语文",
+    "grade": "一年级",
+    "tags": ["四声调轨道", "两拼音节", "b/d/p/q辨析", "标调歌", "j/q/x遇ü"],
+    "path": "./games/pinyin-express/index.html",
+    "accent": "#E63946",
+    "bg": "linear-gradient(135deg, #FEF2F2 0%, #FEF3C7 100%)",
+    "description": "乘着拼音小火车闯过 4 大关卡：坐声调过山车辨四声、挂声母韵母车厢拼读发车、扳道岔分辨 b/d/p/q 与平翘舌、亲手戴标调小帽子和玩小鱼 ü 摘墨镜魔术！"
   }
 ]

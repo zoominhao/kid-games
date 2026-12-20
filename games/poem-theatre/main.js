@@ -32,11 +32,9 @@ function handleAction(actionId, { fromHuman = false } = {}) {
   if (fromHuman) {
     if (actionId.startsWith('poem-')) {
       const p = POEMS[nextState.poemIndex];
-      audio.playPaintBrush();
       audio.playVoiceClip(`poem-${p.id}-full`, `${p.title}，${p.lines.map((l) => l.text).join('')}`);
     } else if (actionId === 'read-full') {
       const p = POEMS[nextState.poemIndex];
-      audio.playSuccessArpeggio();
       audio.playVoiceClip(`poem-${p.id}-full`, `${p.title}，${p.lines.map((l) => l.text).join('')}`, { force: true });
     } else if (res) {
       if (res.kind === 'line-painted') audio.playPaintBrush();

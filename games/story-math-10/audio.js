@@ -1,5 +1,5 @@
-// Web Audio playful synthesizer + Mandarin Chinese SpeechSynthesis narrator
-// Zero external audio files needed; unlocks cleanly on first iPad/desktop tap.
+// Web Audio playful synthesizer + Pre-generated Neural Mandarin Storyteller MP3s
+// Falls back to SpeechSynthesis only if an MP3 clip is missing or fails.
 
 const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0];
 
@@ -8,6 +8,9 @@ export function createAudioSystem() {
   let sfxEnabled = true;
   let voiceEnabled = true;
   let zhVoice = null;
+  let voicePlayer = null;
+  let voiceUnlocked = false;
+  let playSeq = 0;
 
   function ensureCtx() {
     if (!sfxEnabled) return null;
@@ -19,6 +22,35 @@ export function createAudioSystem() {
       ctx.resume().catch(() => {});
     }
     return ctx;
+  }
+
+  function ensureVoicePlayer() {
+    if (!voicePlayer && typeof window !== 'undefined' && typeof Audio !== 'undefined') {
+      voicePlayer = new Audio();
+      voicePlayer.preload = 'auto';
+      voicePlayer.playsInline = true;
+    }
+    return voicePlayer;
+  }
+
+  function unlock() {
+    ensureCtx();
+    const player = ensureVoicePlayer();
+    if (player && !voiceUnlocked) {
+      voiceUnlocked = true;
+      // Prime reusable audio element on iPad Safari without interrupting if already playing
+      if (player.paused && !player.src) {
+        player.muted = true;
+        player.src = './voices/num-1.mp3';
+        player.play().then(() => {
+          player.pause();
+          player.currentTime = 0;
+          player.muted = false;
+        }).catch(() => {
+          player.muted = false;
+        });
+      }
+    }
   }
 
   function pickZhVoice() {
@@ -104,9 +136,8 @@ export function createAudioSystem() {
     playTone(360, 0.1, 'sine', 0.1, 0.05);
   }
 
-  function speak(text, { force = false, rate = 0.96 } = {}) {
-    if (!voiceEnabled && !force) return;
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  function speakFallback(text, rate = 0.96) {
+    if (!text || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     try {
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
@@ -116,12 +147,17 @@ export function createAudioSystem() {
       if (!zhVoice) pickZhVoice();
       if (zhVoice) utter.voice = zhVoice;
       window.speechSynthesis.speak(utter);
-    } catch {
-      // Ignore browser speech blocks gracefully
-    }
+    } catch {}
   }
 
   function stopSpeech() {
+    playSeq += 1;
+    if (voicePlayer) {
+      try {
+        voicePlayer.pause();
+        voicePlayer.currentTime = 0;
+      } catch {}
+    }
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
@@ -129,8 +165,35 @@ export function createAudioSystem() {
     }
   }
 
+  function playVoiceClip(clipId, fallbackText = '', { force = false } = {}) {
+    if (!voiceEnabled && !force) return;
+    const player = ensureVoicePlayer();
+    if (!clipId || !player) {
+      if (fallbackText) speakFallback(fallbackText);
+      return;
+    }
+    const seq = ++playSeq;
+    try {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      player.pause();
+      player.muted = false;
+      player.src = `./voices/${clipId}.mp3`;
+      player.currentTime = 0;
+      const p = player.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          if (seq === playSeq && fallbackText) speakFallback(fallbackText);
+        });
+      }
+    } catch {
+      if (seq === playSeq && fallbackText) speakFallback(fallbackText);
+    }
+  }
+
   return {
-    unlock: ensureCtx,
+    unlock,
     playBlockTap,
     playOpTap,
     playCountPop,
@@ -138,7 +201,11 @@ export function createAudioSystem() {
     playSuccessFanfare,
     playOops,
     playClear,
-    speak,
+    playVoiceClip,
+    speak: (text, opts = {}) => {
+      if (!voiceEnabled && !opts.force) return;
+      speakFallback(text, opts.rate || 0.96);
+    },
     stopSpeech,
     setSfx(v) { sfxEnabled = Boolean(v); },
     setVoice(v) { voiceEnabled = Boolean(v); if (!voiceEnabled) stopSpeech(); },

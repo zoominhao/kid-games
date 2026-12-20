@@ -1,5 +1,5 @@
 import { createAudioSystem } from './audio.js';
-import { createGameEngine, MAX_FILMS, SCENE_META } from './rules.js';
+import { createGameEngine, getResultVoiceId, MAX_FILMS, SCENE_META } from './rules.js';
 import { renderSceneSvg } from './scenes.js';
 
 window.__GA_READY__ = false;
@@ -45,7 +45,8 @@ function burstConfetti() {
   setTimeout(() => { confettiLayer.innerHTML = ''; }, 1700);
 }
 
-function runPlayAnimation(result) {
+function runPlayAnimation(nextState) {
+  const result = nextState.lastResult;
   clearAnimTimers();
   if (!result) {
     animPhase = { mode: 'idle', step: 0 };
@@ -67,6 +68,11 @@ function runPlayAnimation(result) {
     audio.playStepDing();
   }
 
+  const voiceId = getResultVoiceId(nextState.problem.sceneId, result, nextState.status);
+  if (voiceId || result.speech) {
+    audio.playVoiceClip(voiceId, result.speech);
+  }
+
   if (result.ok) {
     const delay = mode === 'hedgehogs-reveal' || mode === 'icecream-play' || mode === 'choir-sing' ? 900 : 450;
     animTimers.push(setTimeout(() => {
@@ -81,10 +87,6 @@ function runPlayAnimation(result) {
       animPhase = { mode: 'idle', step: 0 };
       render();
     }, 2200));
-  }
-
-  if (result.speech) {
-    audio.speak(result.speech);
   }
 }
 
@@ -103,7 +105,7 @@ function handleAction(actionId, { fromHuman = false } = {}) {
   }
   if (actionId === 'read-prompt') {
     const st = engine.state();
-    audio.speak(st.problem.prompt, { force: true });
+    audio.playVoiceClip(st.problem.promptVoiceId, st.problem.prompt, { force: true });
     return;
   }
 
@@ -124,16 +126,16 @@ function handleAction(actionId, { fromHuman = false } = {}) {
   const nextState = engine.step(actionId);
 
   if (actionId === 'play-scene') {
-    runPlayAnimation(nextState.lastResult);
+    runPlayAnimation(nextState);
   } else if (actionId === 'hint-step') {
     audio.playStepDing();
-    if (fromHuman && nextState.lastResult?.speech) {
-      audio.speak(nextState.lastResult.speech);
+    if (fromHuman && nextState.lastResult) {
+      audio.playVoiceClip(nextState.lastResult.voiceId, nextState.lastResult.speech);
     }
     render();
   } else {
     if (fromHuman && (actionId.startsWith('scene-') || actionId === 'next-scene' || actionId === 'new-numbers')) {
-      audio.speak(nextState.problem.prompt);
+      audio.playVoiceClip(nextState.problem.promptVoiceId, nextState.problem.prompt);
     }
     render();
   }
@@ -281,14 +283,12 @@ root.addEventListener('click', (e) => {
   if (actor) {
     audio.unlock();
     const id = actor.getAttribute('data-actor-id');
-    if (!countMap[id]) {
-      countOrder += 1;
-      countMap[id] = countOrder;
-      audio.playCountPop(countOrder);
-      audio.speak(String(countOrder), { rate: 1.15 });
+    const num = countMap[id] || (countOrder += 1, countMap[id] = countOrder);
+    audio.playCountPop(num);
+    if (num >= 0 && num <= 10) {
+      audio.playVoiceClip(`num-${num}`, String(num));
     } else {
-      audio.playCountPop(countMap[id]);
-      audio.speak(String(countMap[id]), { rate: 1.15 });
+      audio.speak(String(num), { rate: 1.15 });
     }
     render();
   }

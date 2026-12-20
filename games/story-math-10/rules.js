@@ -90,6 +90,7 @@ export function buildProblem(sceneIndex, variant = 0, rng = createRng(1)) {
         { kind: 'num', value: null, locked: false, label: '得数' },
       ],
       prompt: '数一数草坪左边和右边的小狗，一共有多少只？摆出算式演一演吧！（点小狗能语音点数哦）',
+      promptVoiceId: 'prompt-dogs',
     };
   }
 
@@ -117,6 +118,7 @@ export function buildProblem(sceneIndex, variant = 0, rng = createRng(1)) {
         { kind: 'num', value: null, locked: false, label: '一共' },
       ],
       prompt: '第一式（加法）：数一数左边和右边的彩铅，合装进大笔盒一共多少支？',
+      promptVoiceId: 'prompt-pencils-0',
     };
   }
 
@@ -147,6 +149,7 @@ export function buildProblem(sceneIndex, variant = 0, rng = createRng(1)) {
         { kind: 'num', value: null, locked: false, label: '屋里' },
       ],
       prompt: `牌子上写着一共有 ${total} 只小刺猬！数一数外面跑出来的两批，小屋里还藏着几只？`,
+      promptVoiceId: `prompt-hedgehogs-${total}`,
     };
   }
 
@@ -179,6 +182,7 @@ export function buildProblem(sceneIndex, variant = 0, rng = createRng(1)) {
         { kind: 'num', value: null, locked: false, label: '现在' },
       ],
       prompt: `左边托盘原来有 ${start} 个冰淇淋，数数划掉了几个、小推车又送来几个？现在一共有几个？`,
+      promptVoiceId: `prompt-icecream-${start}`,
     };
   }
 
@@ -207,6 +211,7 @@ export function buildProblem(sceneIndex, variant = 0, rng = createRng(1)) {
       { kind: 'num', value: null, locked: false, label: '一共' },
     ],
     prompt: '数一数台上的、台前的和右边走来的小朋友，一共有多少人来合唱？',
+    promptVoiceId: 'prompt-choir',
   };
 }
 
@@ -587,6 +592,57 @@ export function getGentleHint(problem) {
   return `台上 ${problem.g1} 人、台前 ${problem.g2} 人、右边走来 ${problem.g3} 人，三批合起来都用加号 +！`;
 }
 
+// Map evaluation result + problem to exact pre-generated neural voice clip ID
+export function getResultVoiceId(sceneId, result, status) {
+  if (!result) return null;
+  if (status === 'lost') return 'fb-films-empty';
+  if (result.incomplete) return 'fb-incomplete';
+  if (status === 'won' && result.ok && !result.advanceSubStep) return 'fb-grand-win';
+  if (result.kind === 'hint') return result.voiceId || null;
+
+  if (sceneId === 'join-dogs') {
+    if (result.ok) return 'fb-dogs-win';
+    if (result.kind === 'wrong-op') return 'fb-dogs-wrong-op';
+    if (result.kind === 'wrong-calc') return 'fb-dogs-calc';
+    return 'fb-dogs-recount';
+  }
+  if (sceneId === 'pair-pencils') {
+    if (result.advanceSubStep) return 'fb-pencils-substep';
+    if (result.ok) return 'fb-pencils-win';
+    if (result.kind === 'part-minus-part') return 'fb-pencils-part-minus';
+    if (result.kind === 'wrong-part') return 'fb-pencils-wrong-part';
+    if (result.kind === 'wrong-calc') return 'fb-pencils-calc';
+    return 'fb-pencils-recount';
+  }
+  if (sceneId === 'house-hedgehogs') {
+    if (result.ok) return 'fb-hh-win';
+    if (result.kind === 'wrong-total') return 'fb-hh-wrong-total';
+    if (result.kind === 'wrong-op') return 'fb-hh-wrong-op';
+    if (result.kind === 'wrong-calc') return 'fb-hh-calc';
+    return 'fb-hh-recount';
+  }
+  if (sceneId === 'mixed-icecream') {
+    if (result.ok) return 'fb-ice-win';
+    if (result.kind === 'forgot-crossed-in-start') return 'fb-ice-forgot-crossed';
+    if (result.kind === 'wrong-start') return 'fb-ice-wrong-start';
+    if (result.kind === 'wrong-op') return 'fb-ice-wrong-op';
+    if (result.kind === 'wrong-calc') return 'fb-ice-calc';
+    return 'fb-ice-recount';
+  }
+  if (result.ok) return 'fb-choir-win';
+  if (result.kind === 'wrong-op') return 'fb-choir-wrong-op';
+  if (result.kind === 'wrong-calc') return 'fb-choir-calc';
+  return 'fb-choir-recount';
+}
+
+export function getHintVoiceId(problem) {
+  if (problem.sceneId === 'join-dogs') return 'hint-0';
+  if (problem.sceneId === 'pair-pencils') return problem.subStep === 0 ? 'hint-1' : 'hint-1-sub';
+  if (problem.sceneId === 'house-hedgehogs') return 'hint-2';
+  if (problem.sceneId === 'mixed-icecream') return 'hint-3';
+  return 'hint-4';
+}
+
 // Stateful deterministic game kernel
 export function createGameEngine(seed = 1) {
   let currentSeed = Number(seed) || 1;
@@ -650,6 +706,7 @@ export function createGameEngine(seed = 1) {
       { kind: 'num', value: null, locked: false, label: '剩下' },
     ];
     p.prompt = `第二式（减法）：现在一整盒共有 ${p.total} 支铅笔，抽走其中一堆，还剩几支？`;
+    p.promptVoiceId = `prompt-pencils-1-${p.total}`;
     state.activeSlot = findFirstEmptySlot(p.slots);
     state.stepPreview = null;
   }
@@ -722,6 +779,7 @@ export function createGameEngine(seed = 1) {
         ok: null,
         kind: 'hint',
         animMode: 'hint',
+        voiceId: getHintVoiceId(state.problem),
         message: hint,
         speech: hint,
       };

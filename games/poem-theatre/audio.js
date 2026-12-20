@@ -1,7 +1,6 @@
-// Guzheng-style pentatonic plucked Web Audio synthesizer + Neural Mandarin Poetry Narrator MP3s
+// Gentle soft chime Web Audio SFX + Natural Warm Mandarin Poetry Narrator MP3s
 
-// Chinese pentatonic scale (宫商角徵羽: C D E G A) across 2 octaves
-const GUZHENG_NOTES = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
 
 export function createAudioSystem() {
   let ctx = null;
@@ -67,58 +66,45 @@ export function createAudioSystem() {
     window.speechSynthesis.onvoiceschanged = pickZhVoice;
   }
 
-  // Plucked guzheng-like string sound (triangle + soft harmonic decay)
-  function pluck(index, delay = 0, volume = 0.16, duration = 0.65) {
+  // Clean, soft single-sine wooden chime (short decay, never clashes with voice)
+  function softChime(freq, delay = 0, volume = 0.09, duration = 0.14) {
     const ac = ensureCtx();
     if (!ac) return;
-    const freq = GUZHENG_NOTES[Math.max(0, Math.min(GUZHENG_NOTES.length - 1, index))];
     const now = ac.currentTime + delay;
-
-    const osc1 = ac.createOscillator();
-    const osc2 = ac.createOscillator();
+    const osc = ac.createOscillator();
     const gain = ac.createGain();
-
-    osc1.type = 'triangle';
-    osc1.frequency.setValueAtTime(freq, now);
-    osc2.type = 'sine';
-    osc2.frequency.setValueAtTime(freq * 2, now);
-
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now);
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.exponentialRampToValueAtTime(volume, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(volume, now + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
-
-    osc1.connect(gain);
-    osc2.connect(gain);
+    osc.connect(gain);
     gain.connect(ac.destination);
-
-    osc1.start(now);
-    osc2.start(now);
-    osc1.stop(now + duration + 0.03);
-    osc2.stop(now + duration + 0.03);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
   }
 
   function playPaintBrush() {
-    pluck(5, 0, 0.14, 0.45);
-    pluck(7, 0.07, 0.14, 0.5);
-    pluck(9, 0.14, 0.15, 0.65);
+    softChime(659.25, 0, 0.08, 0.12);
+    softChime(880.0, 0.06, 0.08, 0.14);
   }
 
   function playLanternStep(stepIdx) {
-    pluck(5 + (stepIdx % 5), 0, 0.16, 0.42);
+    softChime(PENTATONIC[stepIdx % PENTATONIC.length], 0, 0.1, 0.14);
   }
 
   function playStamp() {
-    pluck(7, 0, 0.16, 0.35);
-    pluck(10, 0.08, 0.18, 0.6);
+    softChime(783.99, 0, 0.09, 0.12);
+    softChime(1046.5, 0.07, 0.1, 0.16);
   }
 
   function playSuccessArpeggio() {
-    [5, 6, 7, 8, 10].forEach((n, i) => pluck(n, i * 0.075, 0.16, 0.7));
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => softChime(f, i * 0.07, 0.09, 0.18));
   }
 
   function playGentleOops() {
-    pluck(3, 0, 0.14, 0.25);
-    pluck(1, 0.1, 0.12, 0.32);
+    softChime(392.0, 0, 0.08, 0.12);
+    softChime(329.63, 0.08, 0.08, 0.15);
   }
 
   function speakFallback(text) {
@@ -127,8 +113,8 @@ export function createAudioSystem() {
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
       utter.lang = 'zh-CN';
-      utter.rate = 0.88;
-      utter.pitch = 1.05;
+      utter.rate = 0.94;
+      utter.pitch = 1.0;
       if (!zhVoice) pickZhVoice();
       if (zhVoice) utter.voice = zhVoice;
       window.speechSynthesis.speak(utter);

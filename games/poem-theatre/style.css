@@ -493,34 +493,33 @@ html, body {
   color: #991B1B;
 }
 
-/* Ink animations */
-@keyframes floatNote {
+/* Ink animations (applied ONLY to inner <g> so outer SVG translate is never overwritten) */
+@keyframes animFloat {
   0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-7px); }
+  50% { transform: translateY(-5px); }
 }
-@keyframes sway {
+@keyframes animBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+@keyframes animSway {
   0%, 100% { transform: rotate(0deg); }
-  50% { transform: rotate(2deg); }
+  50% { transform: rotate(2.5deg); }
 }
-@keyframes sunPulse {
+@keyframes animPulse {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.06); }
 }
-@keyframes twinkle {
-  0%, 100% { opacity: 0.4; }
+@keyframes animTwinkle {
+  0%, 100% { opacity: 0.45; }
   50% { opacity: 1; }
 }
-@keyframes paddle {
-  0%, 100% { transform: rotate(-6deg); }
-  50% { transform: rotate(10deg); }
-}
 
-.float-note { animation: floatNote 2.4s ease-in-out infinite; }
-.goose-float { animation: floatNote 3.2s ease-in-out infinite; }
-.sway { transform-origin: 70px 0px; animation: sway 5s ease-in-out infinite; }
-.sun-pulse { transform-origin: center; animation: sunPulse 4.5s ease-in-out infinite; }
-.twinkle { animation: twinkle 2.2s ease-in-out infinite; }
-.paddle { transform-origin: 380px 195px; animation: paddle 1.2s ease-in-out infinite; }
+.anim-float { animation: animFloat 2.6s ease-in-out infinite; }
+.anim-bob { animation: animBob 3.2s ease-in-out infinite; }
+.anim-sway { transform-box: fill-box; transform-origin: top center; animation: animSway 5s ease-in-out infinite; }
+.anim-pulse { transform-box: fill-box; transform-origin: center; animation: animPulse 4.5s ease-in-out infinite; }
+.anim-twinkle { animation: animTwinkle 2.2s ease-in-out infinite; }
 
 @media (max-width: 680px) {
   .prop-grid { grid-template-columns: 1fr; }

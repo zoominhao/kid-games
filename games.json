@@ -26,5 +26,19 @@
     "accent": "#0EA5E9",
     "bg": "linear-gradient(135deg, #E0F2FE 0%, #BAE6FD 100%)",
     "description": "红队 10 人、蓝队 6 人怎么让拔河变公平？用“叫替补、去休息、移多补少跨线换边”三种方法动手调队看圆圈对齐，吹哨开拔亲眼看清为什么要“移多出的一半”！"
+  },
+  {
+    "id": "poem-theatre",
+    "title": "诗画小剧场",
+    "subtitle": "一年级必背古诗 5 首 · 演画 / 灯笼 / 盖布背诵",
+    "icon": "📜",
+    "emojiArt": "🦢 🌕 🌸 🖼️ 🌾",
+    "subject": "语文",
+    "grade": "一年级",
+    "tags": ["咏鹅/静夜思", "春晓/画/悯农", "水墨动画", "古筝音效", "主播朗诵"],
+    "path": "./games/poem-theatre/index.html",
+    "accent": "#2E7D6B",
+    "bg": "linear-gradient(135deg, #E6F4EE 0%, #FAF0D7 100%)",
+    "description": "收录一年级必背 5 首经典五言诗！先摆景成画看懂意象，再用诗句灯笼练熟五言节奏语序，最后盖上丝绸幕布看画脱稿背诵并盖上朱砂通关印章。"
   }
 ]

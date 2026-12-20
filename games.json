@@ -12,5 +12,19 @@
     "accent": "#F59E0B",
     "bg": "linear-gradient(135deg, #FFF7DB 0%, #FFE8A3 100%)",
     "description": "把纸上静态的看图列式变成活起来的动画小剧场！点角色语音数数，摆好算式积木点击“演一演”，让小狗、彩铅、刺猬小屋、冰淇淋和合唱团按你的算式真实演出。"
+  },
+  {
+    "id": "tug-of-war-equal",
+    "title": "拔河公平裁判",
+    "subtitle": "10 以内同样多 · 补少 / 去多 / 移多补少",
+    "icon": "⚖️",
+    "emojiArt": "🔴 🪢 🔵 🏆",
+    "subject": "数学",
+    "grade": "一年级",
+    "tags": ["同样多", "移多补少", "圆圈对齐", "物理拉绳", "儿童配音"],
+    "path": "./games/tug-of-war-equal/index.html",
+    "accent": "#0EA5E9",
+    "bg": "linear-gradient(135deg, #E0F2FE 0%, #BAE6FD 100%)",
+    "description": "红队 10 人、蓝队 6 人怎么让拔河变公平？用“叫替补、去休息、移多补少跨线换边”三种方法动手调队看圆圈对齐，吹哨开拔亲眼看清为什么要“移多出的一半”！"
   }
 ]

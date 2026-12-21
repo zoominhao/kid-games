@@ -1,0 +1,16 @@
+[
+  {
+    "id": "toy-island",
+    "title": "坦克小队：夺回玩具岛",
+    "subtitle": "开坦克、救伙伴，闯过 12 关！",
+    "icon": "🪖",
+    "emojiArt": "🌴 🐰 💥 🏰",
+    "subject": "数学与综合",
+    "grade": "小学低年级",
+    "tags": ["100以内加减", "方位寻宝", "人民币", "横屏推荐"],
+    "path": "./games/toy-island/index.html",
+    "accent": "#17649D",
+    "bg": "linear-gradient(135deg, #B6EAF7, #B9E782)",
+    "description": "拖左边摇杆开车，炮塔自动瞄准。右手点一下发一炮，按住连续射击。找到风车旁的小兔，带它一起冒险！"
+  }
+]

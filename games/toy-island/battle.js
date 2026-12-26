@@ -141,8 +141,11 @@ function spawnWave() {
   countdown = -1;
   rescueMission = null;
   markers = [];
+  const isBossWave = wave === 3 && info.boss;
+  timeLeft = waveTimeLimit(save.n, wave, isBossWave);
+  lowTimeWarned = false;
 
-  if (wave === 3 && info.boss) {
+  if (isBossWave) {
     robot(640, 178, 6, true);
     notify(`${chiefs[info.zone]} 来了！分段凑满数字击破它！`);
     AUDIO.playVoice('v-boss', { force: true });
@@ -164,6 +167,21 @@ function spawnWave() {
 }
 
 // 清完一波守卫坦克后，围绕中央风车生成 4 个方位的神秘营地帐篷，真人语音呼救播报正确方位！
+function retryCurrentWave() {
+  failed = false;
+  shots = [];
+  enemies = [];
+  markers = [];
+  rescueMission = null;
+  p.hp = 100;
+  p.immune = 2.5;
+  wave = Math.max(0, wave - 1);
+  spawnWave();
+  resetControls();
+  renderRack();
+  hud();
+}
+
 function startDirectionalRescue() {
   const dirs = rescueDirectionSet(save.n);
   // 尽量选离玩家稍微有点距离的方位，避免原地直接碰对
@@ -264,17 +282,11 @@ function damage(e, power) {
   }
 
   if (res.outcome === 'overshoot') {
-    e.hits = [];
-    e.progress = 0;
-    e.hp = e.max;
-    e.bounceFlash = 0.8;
-    shake = 4;
-    burst(e, '#ff6b6b', 14);
-    fx.push({ x: e.x, y: e.y, ring: true, color: '#ff5252', life: 0.45, maxLife: 0.45, a: 0, v: 0 });
-    AUDIO.playSfx('sfx-bounce', 0.8);
-    AUDIO.playVoice(rand(['v-overshoot-1', 'v-overshoot-2']), { cooldownMs: 3600 });
-    label(e, `${res.attempted} > ${e.max} 重置!`, '#ff8a80');
-    notify(`💢 ${res.attempted} > ${e.max} · 重置!`);
+    // 空中误撞其他残血敌车：不清空原进度，只弹开提醒
+    e.bounceFlash = 0.55;
+    burst(e, '#ff9f43', 8);
+    AUDIO.playSfx('sfx-bounce', 0.65);
+    label(e, `太大啦！留着 ${e.progress}/${e.max}`, '#ffd166');
     return;
   }
 
@@ -390,6 +402,25 @@ function pressFire() {
   // +1 免费炮弹有 2 秒冷却，防无脑狂按；其他付费大炮弹不受 +1 CD 限制
   if (power === 1 && oneCd > 0) {
     AUDIO.playSfx('sfx-select', 0.35);
+    return;
+  }
+
+  // 防超发保护：如果这发炮弹会让当前锁定敌车超过目标生命值，直接发不出去，不浪费炮弹也不清空进度！
+  if (aimedEnemy && wouldOvershoot(aimedEnemy.progress, aimedEnemy.max, power)) {
+    AUDIO.playSfx('sfx-bounce', 0.72);
+    AUDIO.playVoice('v-overshoot-2', { cooldownMs: 3200 });
+    const fireBtn = $('fire');
+    if (fireBtn) {
+      fireBtn.classList.remove('blocked');
+      void fireBtn.offsetWidth;
+      fireBtn.classList.add('blocked');
+    }
+    const attempted = aimedEnemy.progress + power;
+    const msg = aimedEnemy.progress > 0
+      ? `🚫 ${aimedEnemy.progress}+${power}=${attempted} 超过 ${aimedEnemy.max}，换小炮弹！`
+      : `🚫 +${power} 超过 ${aimedEnemy.max}，换小炮弹！`;
+    notify(msg);
+    label(p, '太大发不出！', '#ffd166');
     return;
   }
 
@@ -522,8 +553,8 @@ function tick(dt) {
   shake = Math.max(0, shake - dt * 23);
   for (let i = 0; i < bushShake.length; i++) bushShake[i] = Math.max(0, bushShake[i] - dt);
 
-  // 关卡倒计时（胜利过渡时不扣时，最后 20 秒语音提醒，归零触发超时失败）
-  if (!clearTime) {
+  // 每小局独立倒计时（波间选帮手或过关过渡时自动冻结，只剩 20 秒语音提醒，归零触发本小局重试）
+  if (!clearTime && countdown < 0) {
     timeLeft = Math.max(0, timeLeft - dt);
     if (timeLeft <= 20 && !lowTimeWarned) {
       lowTimeWarned = true;

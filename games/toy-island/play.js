@@ -868,20 +868,19 @@ function pauseGame() {
   if (!canSave) panel.append('当前浏览器无法保存进度');
 }
 
-// 关卡倒计时归零 -> 鼓励重试（保留已赚真钱、炮弹与乐园进度！）
+// 本小局倒计时归零 -> 直接重打当前这一小局（保留已打完的波次、真钱、炮弹与乐园成果！）
 function timeOutFail() {
   AUDIO.playSfx('sfx-bounce', 0.85);
   AUDIO.playVoice('v-time-up', { force: true });
-  show('⏰ 时间到啦！', '差一点点就打完啦，用大炮弹凑数字更快哦！');
+  show(`⏰ 第 ${wave} 小局时间到啦！`, '保留前面进度，用大炮弹凑数字更快哦！');
   panel.append(makeWalletStrip());
   const actions = document.createElement('div');
   actions.className = 'dialog-actions';
-  btn(actions, '🔄 重新挑战', () => {
-    failed = false;
+  btn(actions, '🔄 重打本小局', () => {
     resume();
-    begin();
+    retryCurrentWave();
     ready = true;
-    notify(`🪖 第 ${save.n} 关再战！`);
+    notify(`🪖 第 ${wave} 小局再战！`);
   }, true);
   btn(actions, '🛒 买强力炮弹', () => shop());
   btn(actions, '🏠 乐园基地', () => BASE_PARK.open(timeOutFail));

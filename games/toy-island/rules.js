@@ -282,9 +282,16 @@ function sceneForStage(n) {
   return SCENES[SCENE_KEYS[(Math.max(1, n) - 1) % SCENE_KEYS.length]] || SCENES.sunny;
 }
 
-// 关卡倒计时（秒）：普通关 120 秒，Boss 关 150 秒
+// 每一小局独立倒计时（秒）：从 120 秒起，随关卡算术难度、波次与 Boss 递增
+function waveTimeLimit(stageNum, waveNum = 1, isBoss = false) {
+  const tierBase = stageNum <= 2 ? 120 : stageNum <= 5 ? 140 : stageNum <= 8 ? 160 : 180;
+  const w = Math.max(1, Math.min(3, waveNum));
+  if (isBoss && w === 3) return tierBase + 60;
+  return tierBase + (w - 1) * 15;
+}
+
 function stageTimeLimit(n) {
-  return n % 4 === 0 ? 150 : 120;
+  return waveTimeLimit(n, 1, false);
 }
 
 function shellDeck(n) {
@@ -324,13 +331,17 @@ function pickEnemyTarget(stageNum, waveNum, isBoss, plateIdx = 0) {
  * 精准凑血判定：
  * - progress + power === target => exact（正好凑满，打爆！）
  * - progress + power < target   => partial（还没满，继续加）
- * - progress + power > target   => overshoot（打超了，清零重凑！）
+ * - progress + power > target   => overshoot（超出目标：保留原进度不清零，避免挫败感）
  */
 function applyShellHit(progress, target, power) {
   const next = progress + power;
   if (next === target) return { progress: target, outcome: 'exact', attempted: next };
   if (next < target) return { progress: next, outcome: 'partial', attempted: next };
-  return { progress: 0, outcome: 'overshoot', attempted: next };
+  return { progress, outcome: 'overshoot', attempted: next };
+}
+
+function wouldOvershoot(progress, target, power) {
+  return progress + power > target;
 }
 
 function heal(hp, d) {
@@ -401,6 +412,7 @@ if (typeof module !== 'undefined') {
     SCENES,
     pickRandomScene,
     sceneForStage,
+    waveTimeLimit,
     stageTimeLimit,
     BASE_BUILDINGS,
     TANK_SKINS,
@@ -418,6 +430,7 @@ if (typeof module !== 'undefined') {
     unlockedShopShells,
     pickEnemyTarget,
     applyShellHit,
+    wouldOvershoot,
     heal,
     money,
     splitToBills,

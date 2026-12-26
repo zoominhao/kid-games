@@ -1,21 +1,221 @@
-const arms=['星星炮','双管炮','冰冻炮','火焰炮','闪电炮','追踪弹'];
-const perks=['三连散射','加速履带','快速装填','吸金磁铁','钢铁装甲','急救包','闪电跳跃','冰霜弹','超大炮弹','反弹护盾','火花溅射','跟随无人机','火箭推进','赏金翻倍','幸运修理'];
-const pals=['🐰','🐶','🐼','🦊','🐲'];
-const talents=['加速','捡钱','维修','寻宝','喷火'];
-const rescues=[1,3,5,7,10];
-const places=['风车草原','小溪营地','松果山谷','螃蟹港','金沙绿洲','日落驿站','琥珀矿场','机械要塞','雪松镇','水晶冰原','极光码头','国王城堡'];
-const chiefs=['铁钳螃蟹','装甲蜈蚣','机械国王'];
-const hit=(hp,d)=>[Math.max(0,hp-d),d===hp?2:d>hp?1:0];
-const heal=(hp,d)=>Math.min(100,hp+d);
-const pay=(cash,price,given)=>given>cash||given<price?null:cash-price;
-function stage(n){return {zone:Math.floor((n-1)/4),boss:n%4===0,gun:Math.floor((n-1)/2),name:places[n-1]}}
-// Each pair is a pair of physical supply crates. The first contains the bonus.
-const clues=[
- ['跟着脚印找小兔','🐾','石','小兔留下的脚印！'],['给车库送圆轮胎','●','▲','圆形会滚动'],
- ['信号灯：红、蓝、红、接下来…','蓝','红','红蓝交替'],['双数站有护盾','8','7','8 能分成 4 和 4'],
- ['找更远的射程','45米','38米','45 比 38 大 7'],['补给车 9:20 出发，10 分钟后到','9:30','9:40','20 分加 10 分是 30 分'],
- ['12 个苹果平分给 3 只小狗，每只…','4 个','6 个','4 + 4 + 4 = 12'],['3 排炮台，每排 4 座','12 座','7 座','3 × 4 = 12'],
- ['给 shān 字路牌送信','山','水','山 shān · 水 shuǐ'],['油够走 60 米，哪条路能到？','55米','65米','60 − 55 = 5'],
- ['宝物没在树下，也没在桥边','塔','桥','排除桥和树，只剩塔'],['维修 25 分钟，从 8:45 到几点？','9:10','9:00','先过 15 分钟，再过 10 分钟']
+// 坦克小队核心规则：
+// 1. 精准凑血炮弹（加起来正好等于敌车生命值才击破，多了弹飞重置、少了累加）
+// 2. 风车罗盘方位营救（1-4关上下左右及斜向，5-12关东南西北及斜向）
+// 3. 真实中国人民币奖励与炮弹仓库付款找零
+
+const SHELL_TYPES = {
+  1:  { power: 1,  name: '1号小弹',   pack: 0, price: 0,    color: '#ffe45e', free: true },
+  2:  { power: 2,  name: '2号双豆弹', pack: 6, price: 100,  color: '#60efff', free: false },
+  3:  { power: 3,  name: '3号三棱弹', pack: 6, price: 150,  color: '#7dff8a', free: false },
+  5:  { power: 5,  name: '5号重锤弹', pack: 6, price: 250,  color: '#ff9f43', free: false },
+  10: { power: 10, name: '10号火箭弹', pack: 6, price: 500,  color: '#ff6b81', free: false },
+  20: { power: 20, name: '20号雷霆弹', pack: 6, price: 1000, color: '#c56cf0', free: false },
+  25: { power: 25, name: '25号王者弹', pack: 6, price: 1500, color: '#ff4757', free: false },
+};
+
+// 真实流通中国人民币（单位：分）
+const RMB_BILLS = [
+  { value: 10,    label: '1角',   kind: 'coin', bg: '#cfd8dc', sub: '兰花硬币' },
+  { value: 50,    label: '5角',   kind: 'coin', bg: '#f6c84c', sub: '荷花硬币' },
+  { value: 100,   label: '1元',   kind: 'bill', bg: '#6c9757', sub: '橄榄绿 · 西湖' },
+  { value: 500,   label: '5元',   kind: 'bill', bg: '#8b5da8', sub: '典雅紫 · 泰山' },
+  { value: 1000,  label: '10元',  kind: 'bill', bg: '#3775b8', sub: '科技蓝 · 瞿塘峡' },
+  { value: 2000,  label: '20元',  kind: 'bill', bg: '#c17739', sub: '暖赭棕 · 桂林' },
+  { value: 5000,  label: '50元',  kind: 'bill', bg: '#2b9475', sub: '翠蓝绿 · 布达拉宫' },
+  { value: 10000, label: '100元', kind: 'bill', bg: '#d43f45', sub: '中国红 · 大会堂' },
 ];
-if(typeof module!=='undefined')module.exports={hit,pay,heal,stage,perks,arms,clues};
+
+// 以中央风车 (640, 390) 为参照的 8 个安全营救方位点（保证桌面与手机视口内完整可见）
+const RESCUE_DIRECTIONS = {
+  everydayCardinal: [
+    { key: 'up',    label: '正上方', voice: 'v-dir-up',    x: 640, y: 188 },
+    { key: 'down',  label: '正下方', voice: 'v-dir-down',  x: 640, y: 608 },
+    { key: 'left',  label: '正左边', voice: 'v-dir-left',  x: 330, y: 400 },
+    { key: 'right', label: '正右边', voice: 'v-dir-right', x: 950, y: 400 },
+  ],
+  everydayDiagonal: [
+    { key: 'ul', label: '左上方', voice: 'v-dir-ul', x: 380, y: 196 },
+    { key: 'ur', label: '右上方', voice: 'v-dir-ur', x: 900, y: 196 },
+    { key: 'dl', label: '左下方', voice: 'v-dir-dl', x: 380, y: 602 },
+    { key: 'dr', label: '右下方', voice: 'v-dir-dr', x: 900, y: 602 },
+  ],
+  compassCardinal: [
+    { key: 'n', label: '正北方', voice: 'v-dir-n', x: 640, y: 188 },
+    { key: 's', label: '正南方', voice: 'v-dir-s', x: 640, y: 608 },
+    { key: 'w', label: '正西方', voice: 'v-dir-w', x: 330, y: 400 },
+    { key: 'e', label: '正东方', voice: 'v-dir-e', x: 950, y: 400 },
+  ],
+  compassDiagonal: [
+    { key: 'nw', label: '西北方', voice: 'v-dir-nw', x: 380, y: 196 },
+    { key: 'ne', label: '东北方', voice: 'v-dir-ne', x: 900, y: 196 },
+    { key: 'sw', label: '西南方', voice: 'v-dir-sw', x: 380, y: 602 },
+    { key: 'se', label: '东南方', voice: 'v-dir-se', x: 900, y: 602 },
+  ],
+};
+
+function rescueDirectionSet(stageNum) {
+  if (stageNum <= 2) return RESCUE_DIRECTIONS.everydayCardinal;
+  if (stageNum <= 4) return RESCUE_DIRECTIONS.everydayDiagonal;
+  if (stageNum <= 6) return RESCUE_DIRECTIONS.compassCardinal;
+  return RESCUE_DIRECTIONS.compassDiagonal;
+}
+
+function usesCompass(stageNum) {
+  return stageNum >= 5;
+}
+
+const INITIAL_AMMO = { 2: 8, 3: 6, 5: 6, 10: 4, 20: 2, 25: 2 };
+
+// 仅保留纯辅助强化，绝不产生乱扣血副伤害破坏精准凑数
+const perks = [
+  '加速履带',
+  '吸金磁铁',
+  '钢铁装甲',
+  '急救包',
+  '冰霜减速',
+  '反弹护盾',
+  '赏金翻倍',
+  '幸运修理',
+  '炮弹补给箱',
+];
+
+const pals = ['🐰', '🐶', '🐼', '🦊', '🐲'];
+const palNames = ['小兔', '小狗', '熊猫', '狐狸', '小龙'];
+const talents = ['加速', '捡钱', '维修', '寻路', '护盾'];
+const rescues = [1, 3, 5, 7, 10];
+const waveAnimals = [
+  { icon: '🐰', name: '小兔' },
+  { icon: '🐶', name: '小狗' },
+  { icon: '🐼', name: '熊猫' },
+  { icon: '🦊', name: '狐狸' },
+  { icon: '🐲', name: '小龙' },
+  { icon: '🐱', name: '小猫' },
+  { icon: '🐥', name: '小鸡' },
+  { icon: '🐻', name: '小熊' },
+];
+
+const places = [
+  '风车草原', '小溪营地', '松果山谷', '螃蟹港',
+  '金沙绿洲', '日落驿站', '琥珀矿场', '机械要塞',
+  '雪松镇', '水晶冰原', '极光码头', '国王城堡',
+];
+const chiefs = ['铁钳螃蟹', '装甲蜈蚣', '机械国王'];
+
+function shellDeck(n) {
+  if (n <= 2) return [1, 2, 3, 5];     // 10 以内
+  if (n <= 5) return [1, 2, 5, 10];    // 20 以内
+  if (n <= 8) return [1, 5, 10, 20];   // 50 以内
+  return [1, 5, 10, 25];               // 100 以内
+}
+
+function unlockedShopShells(n) {
+  const list = [2, 3, 5];
+  if (n >= 3) list.push(10);
+  if (n >= 6) list.push(20);
+  if (n >= 9) list.push(25);
+  return list;
+}
+
+function pickEnemyTarget(stageNum, waveNum, isBoss, plateIdx = 0) {
+  if (isBoss) {
+    if (stageNum <= 4) return [12, 15, 20][plateIdx % 3];
+    if (stageNum <= 8) return [25, 35, 50][plateIdx % 3];
+    return [50, 75, 100][plateIdx % 3];
+  }
+  const pools = stageNum === 1
+    ? (waveNum === 1 ? [4, 5, 6] : [5, 6, 7, 8, 9, 10])
+    : stageNum === 2
+      ? [5, 6, 7, 8, 9, 10]
+      : stageNum <= 5
+        ? [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20]
+        : stageNum <= 8
+          ? [15, 16, 20, 21, 25, 26, 30, 31, 35, 40, 45, 50]
+          : [25, 30, 35, 36, 40, 45, 50, 55, 60, 75, 80, 90, 100];
+  return pools[Math.floor(Math.random() * pools.length)];
+}
+
+/**
+ * 精准凑血判定：
+ * - progress + power === target => exact（正好凑满，打爆！）
+ * - progress + power < target   => partial（还没满，继续加）
+ * - progress + power > target   => overshoot（打超了，清零重凑！）
+ */
+function applyShellHit(progress, target, power) {
+  const next = progress + power;
+  if (next === target) return { progress: target, outcome: 'exact', attempted: next };
+  if (next < target) return { progress: next, outcome: 'partial', attempted: next };
+  return { progress: 0, outcome: 'overshoot', attempted: next };
+}
+
+function heal(hp, d) {
+  return Math.min(100, hp + d);
+}
+
+function money(fen) {
+  const v = Math.max(0, Math.round(fen));
+  const yuan = Math.floor(v / 100);
+  const jiao = Math.floor((v % 100) / 10);
+  const f = v % 10;
+  return `${yuan ? yuan + '元' : ''}${jiao ? jiao + '角' : ''}${f ? f + '分' : ''}` || '0元';
+}
+
+function splitToBills(fen) {
+  let rem = Math.max(0, Math.round(fen));
+  const out = [];
+  const desc = [...RMB_BILLS].sort((a, b) => b.value - a.value);
+  for (const b of desc) {
+    while (rem >= b.value) {
+      out.push(b);
+      rem -= b.value;
+    }
+  }
+  return out;
+}
+
+function rescueReward(stageNum, waveNum, isBoss) {
+  if (isBoss && waveNum === 3) {
+    if (stageNum <= 4) return 2000;  // 20元
+    if (stageNum <= 8) return 5000;  // 50元
+    return 10000;                    // 100元
+  }
+  if (stageNum <= 2) return [150, 200, 500][Math.min(2, waveNum - 1)];     // 1元5角, 2元, 5元
+  if (stageNum <= 5) return [500, 600, 1000][Math.min(2, waveNum - 1)];    // 5元, 6元, 10元
+  if (stageNum <= 8) return [1000, 1500, 2000][Math.min(2, waveNum - 1)];  // 10元, 15元, 20元
+  return [2000, 3000, 5000][Math.min(2, waveNum - 1)];                     // 20元, 30元, 50元
+}
+
+function pay(cash, price, given) {
+  if (given > cash || given < price) return null;
+  return cash - price;
+}
+
+function stage(n) {
+  return {
+    zone: Math.floor((n - 1) / 4),
+    boss: n % 4 === 0,
+    deck: shellDeck(n),
+    name: places[n - 1] || places[0],
+  };
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = {
+    SHELL_TYPES,
+    RMB_BILLS,
+    RESCUE_DIRECTIONS,
+    rescueDirectionSet,
+    usesCompass,
+    INITIAL_AMMO,
+    perks,
+    shellDeck,
+    unlockedShopShells,
+    pickEnemyTarget,
+    applyShellHit,
+    heal,
+    money,
+    splitToBills,
+    rescueReward,
+    pay,
+    stage,
+  };
+}

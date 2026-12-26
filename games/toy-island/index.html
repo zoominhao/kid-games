@@ -1,10 +1,36 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>坦克小队 · 夺回玩具岛</title><link rel="stylesheet" href="style.css"></head>
-<body><main aria-label="坦克小队：夺回玩具岛">
-<canvas id="field" aria-label="坦克战场，方向键移动，空格连发，按 P 暂停"></canvas>
-<header><div id="life"><div id="bar"></div><b id="hp"></b></div><b id="level"></b><button id="wallet" aria-label="钱包与补给车"></button><button id="pause" aria-label="暂停和设置">Ⅱ</button></header>
-<div id="hint" data-ga-goal></div><div id="toast" role="status" data-ga-confirmed="fire"></div>
-<div id="pad"><i></i></div><button id="fire" data-ga-action="fire"><span data-ga-prompt="fire">开炮</span></button><button id="special" hidden></button>
-<section id="offer"></section><dialog id="panel"></dialog></main>
-<script src="rules.js"></script><script src="battle.js"></script><script src="draw.js"></script><script src="play.js"></script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <title>坦克小队 · 精准炮弹与人民币冒险</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main aria-label="坦克小队：夺回玩具岛">
+    <canvas id="field" aria-label="坦克战场，方向键或摇杆移动，1到4切换炮弹，空格开炮，按 P 暂停"></canvas>
+    <header>
+      <div id="life"><div id="bar"></div><b id="hp"></b></div>
+      <b id="level"></b>
+      <button id="wallet" aria-label="钱包与炮弹仓库"></button>
+      <button id="pause" aria-label="暂停和设置">Ⅱ</button>
+    </header>
+    <div id="hint" data-ga-goal></div>
+    <div id="toast" role="status" data-ga-confirmed="fire"></div>
+    <div id="pad" aria-label="移动摇杆"><i></i></div>
+    <nav id="rack" aria-label="炮弹选择栏"></nav>
+    <button id="fire" data-ga-action="fire">
+      <span data-ga-prompt="fire">开炮</span>
+      <em id="fire-val">+1</em>
+    </button>
+    <button id="special" hidden></button>
+    <section id="offer"></section>
+    <dialog id="panel"></dialog>
+  </main>
+  <script src="rules.js"></script>
+  <script src="audio.js"></script>
+  <script src="battle.js"></script>
+  <script src="draw.js"></script>
+  <script src="play.js"></script>
+</body>
+</html>

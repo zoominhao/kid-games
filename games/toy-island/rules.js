@@ -25,43 +25,71 @@ const RMB_BILLS = [
   { value: 10000, label: '100元', kind: 'bill', bg: '#d43f45', img: './assets/rmb/rmb-10000.jpg' },
 ];
 
-// 以中央风车 (640, 390) 为参照的 8 个安全营救方位点（保证桌面与手机视口内完整可见）
+// 以中央风车 (640, 390) 及左右木桥 (210, 426) / (1070, 426) 为参照的营救方位点
 const RESCUE_DIRECTIONS = {
   everydayCardinal: [
-    { key: 'up',    label: '正上方', voice: 'v-dir-up',    x: 640, y: 188 },
-    { key: 'down',  label: '正下方', voice: 'v-dir-down',  x: 640, y: 608 },
-    { key: 'left',  label: '正左边', voice: 'v-dir-left',  x: 330, y: 400 },
-    { key: 'right', label: '正右边', voice: 'v-dir-right', x: 950, y: 400 },
+    { key: 'up',    ref: 'windmill', label: '风车 · 正上方', voice: 'v-dir-up',    x: 640, y: 188 },
+    { key: 'down',  ref: 'windmill', label: '风车 · 正下方', voice: 'v-dir-down',  x: 640, y: 608 },
+    { key: 'left',  ref: 'windmill', label: '风车 · 正左边', voice: 'v-dir-left',  x: 330, y: 400 },
+    { key: 'right', ref: 'windmill', label: '风车 · 正右边', voice: 'v-dir-right', x: 950, y: 400 },
   ],
   everydayDiagonal: [
-    { key: 'ul', label: '左上方', voice: 'v-dir-ul', x: 380, y: 196 },
-    { key: 'ur', label: '右上方', voice: 'v-dir-ur', x: 900, y: 196 },
-    { key: 'dl', label: '左下方', voice: 'v-dir-dl', x: 380, y: 602 },
-    { key: 'dr', label: '右下方', voice: 'v-dir-dr', x: 900, y: 602 },
+    { key: 'ul', ref: 'windmill', label: '风车 · 左上方', voice: 'v-dir-ul', x: 380, y: 196 },
+    { key: 'ur', ref: 'windmill', label: '风车 · 右上方', voice: 'v-dir-ur', x: 900, y: 196 },
+    { key: 'dl', ref: 'windmill', label: '风车 · 左下方', voice: 'v-dir-dl', x: 380, y: 602 },
+    { key: 'dr', ref: 'windmill', label: '风车 · 右下方', voice: 'v-dir-dr', x: 900, y: 602 },
+  ],
+  everydayBridge: [
+    { key: 'lb-up',   ref: 'lbridge', label: '左木桥 · 正上方', voice: 'v-dir-lbridge-up',   x: 210,  y: 175 },
+    { key: 'lb-down', ref: 'lbridge', label: '左木桥 · 正下方', voice: 'v-dir-lbridge-down', x: 210,  y: 668 },
+    { key: 'rb-up',   ref: 'rbridge', label: '右木桥 · 正上方', voice: 'v-dir-rbridge-up',   x: 1070, y: 175 },
+    { key: 'rb-down', ref: 'rbridge', label: '右木桥 · 正下方', voice: 'v-dir-rbridge-down', x: 1070, y: 668 },
   ],
   compassCardinal: [
-    { key: 'n', label: '正北方', voice: 'v-dir-n', x: 640, y: 188 },
-    { key: 's', label: '正南方', voice: 'v-dir-s', x: 640, y: 608 },
-    { key: 'w', label: '正西方', voice: 'v-dir-w', x: 330, y: 400 },
-    { key: 'e', label: '正东方', voice: 'v-dir-e', x: 950, y: 400 },
+    { key: 'n', ref: 'windmill', label: '风车 · 正北方', voice: 'v-dir-n', x: 640, y: 188 },
+    { key: 's', ref: 'windmill', label: '风车 · 正南方', voice: 'v-dir-s', x: 640, y: 608 },
+    { key: 'w', ref: 'windmill', label: '风车 · 正西方', voice: 'v-dir-w', x: 330, y: 400 },
+    { key: 'e', ref: 'windmill', label: '风车 · 正东方', voice: 'v-dir-e', x: 950, y: 400 },
   ],
   compassDiagonal: [
-    { key: 'nw', label: '西北方', voice: 'v-dir-nw', x: 380, y: 196 },
-    { key: 'ne', label: '东北方', voice: 'v-dir-ne', x: 900, y: 196 },
-    { key: 'sw', label: '西南方', voice: 'v-dir-sw', x: 380, y: 602 },
-    { key: 'se', label: '东南方', voice: 'v-dir-se', x: 900, y: 602 },
+    { key: 'nw', ref: 'windmill', label: '风车 · 西北方', voice: 'v-dir-nw', x: 380, y: 196 },
+    { key: 'ne', ref: 'windmill', label: '风车 · 东北方', voice: 'v-dir-ne', x: 900, y: 196 },
+    { key: 'sw', ref: 'windmill', label: '风车 · 西南方', voice: 'v-dir-sw', x: 380, y: 602 },
+    { key: 'se', ref: 'windmill', label: '风车 · 东南方', voice: 'v-dir-se', x: 900, y: 602 },
+  ],
+  compassBridge: [
+    { key: 'lb-n', ref: 'lbridge', label: '左木桥 · 正北方', voice: 'v-dir-lbridge-n', x: 210,  y: 175 },
+    { key: 'lb-s', ref: 'lbridge', label: '左木桥 · 正南方', voice: 'v-dir-lbridge-s', x: 210,  y: 668 },
+    { key: 'rb-n', ref: 'rbridge', label: '右木桥 · 正北方', voice: 'v-dir-rbridge-n', x: 1070, y: 175 },
+    { key: 'rb-s', ref: 'rbridge', label: '右木桥 · 正南方', voice: 'v-dir-rbridge-s', x: 1070, y: 668 },
   ],
 };
 
+// 渐进复杂方位：
+// 1关：风车 4 基本方位（4帐篷）
+// 2关：风车 8 方位同屏（8帐篷）
+// 3-4关：左右木桥 + 风车斜向 8 方位（多参照物切换）
+// 5-6关：指南针 8 方位同屏（东南西北 + 东北/西北/东南/西南）
+// 7-12关：左右木桥指南针 + 风车指南针斜向 8 方位
 function rescueDirectionSet(stageNum) {
-  if (stageNum <= 2) return RESCUE_DIRECTIONS.everydayCardinal;
-  if (stageNum <= 4) return RESCUE_DIRECTIONS.everydayDiagonal;
-  if (stageNum <= 6) return RESCUE_DIRECTIONS.compassCardinal;
-  return RESCUE_DIRECTIONS.compassDiagonal;
+  if (stageNum === 1) return RESCUE_DIRECTIONS.everydayCardinal;
+  if (stageNum === 2) return [...RESCUE_DIRECTIONS.everydayCardinal, ...RESCUE_DIRECTIONS.everydayDiagonal];
+  if (stageNum <= 4) return [...RESCUE_DIRECTIONS.everydayBridge, ...RESCUE_DIRECTIONS.everydayDiagonal];
+  if (stageNum <= 6) return [...RESCUE_DIRECTIONS.compassCardinal, ...RESCUE_DIRECTIONS.compassDiagonal];
+  return [...RESCUE_DIRECTIONS.compassBridge, ...RESCUE_DIRECTIONS.compassDiagonal];
 }
 
 function usesCompass(stageNum) {
   return stageNum >= 5;
+}
+
+function usesBridgeLandmark(stageNum) {
+  return (stageNum >= 3 && stageNum <= 4) || stageNum >= 7;
+}
+
+// +1 免费炮弹有 2.0 秒装填冷却，防止一直狂按 +1；花钱买的大炮弹保持 0.28 秒爽快射速
+function shellCooldown(power) {
+  return power === 1 ? 2.0 : 0.28;
 }
 
 const INITIAL_AMMO = { 2: 8, 3: 6, 5: 6, 10: 4, 20: 2, 25: 2 };
@@ -205,6 +233,8 @@ if (typeof module !== 'undefined') {
     RESCUE_DIRECTIONS,
     rescueDirectionSet,
     usesCompass,
+    usesBridgeLandmark,
+    shellCooldown,
     INITIAL_AMMO,
     perks,
     shellDeck,

@@ -8,7 +8,10 @@ const rand = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
 let p, enemies, shots, blocks, drops, fx, t, info, wave, countdown, clearTime, shake, buffs, focusTarget, aimedEnemy;
 let selectedShell = 1;
+let oneCd = 0;
 let rescueMission = null; // { animal, dir, reward, isPartner, partnerId, startedAt }
+let rescueAnims = [];     // [{ animal, sx, sy, age, dur }]
+let tankTrail = [];       // [{ x, y, body }] for smooth articulated toy trailer
 
 const has = (i) => buffs[i] || 0;
 
@@ -46,10 +49,12 @@ function selectShell(power, silent = false) {
 function begin() {
   info = stage(save.n);
   t = wave = shake = clearTime = 0;
+  oneCd = 0;
   countdown = -1;
   focusTarget = null;
   aimedEnemy = null;
   rescueMission = null;
+  rescueAnims = [];
   enemies = [];
   shots = [];
   blocks = [];
@@ -63,8 +68,9 @@ function begin() {
 
   p = {
     x: 640, y: 545, hp: 100, a: -Math.PI / 2, body: -Math.PI / 2,
-    cd: 0, immune: 2.2, kick: 0, shield: 0, charge: 0,
+    cd: 0, immune: 2.2, kick: 0, shield: 0, charge: 0, cheer: 0,
   };
+  tankTrail = Array.from({ length: 14 }, (_, i) => ({ x: p.x, y: p.y + i * 6, body: p.body }));
   if (save.homes.includes(0)) p.shield = 6;
   if (save.homes.includes(4)) p.charge = 50;
 
@@ -174,7 +180,7 @@ function startDirectionalRescue() {
   }));
 
   shots = [];
-  notify(`📣 ${animal.icon} 风车 · ${chosen.label}（奖 ${money(reward)}）`);
+  notify(`📣 ${animal.icon} ${chosen.label}（奖 ${money(reward)}）`);
   AUDIO.playVoice(chosen.voice, { force: true });
 }
 
@@ -266,6 +272,7 @@ function damage(e, power) {
 
   e.progress = e.max;
   e.hp = 0;
+  p.cheer = 0.45;
   shake = e.boss ? 10 : 4;
   burst(e, '#ff9f43', 24);
   fx.push({ x: e.x, y: e.y, ring: true, color: '#ffdf49', life: 0.42, maxLife: 0.42, a: 0, v: 0 });
@@ -297,12 +304,21 @@ function playerStep(dt) {
   if (x || y) {
     p.body = Math.atan2(y, x);
     const spd = 212 + 26 * has(0) + (save.pal === 0 ? 22 : 0);
+    const ox = p.x, oy = p.y;
     move(p, p.body, dt * spd * Math.min(1, Math.hypot(x, y)));
+    if (Math.hypot(p.x - ox, p.y - oy) > 0.5) {
+      const head = tankTrail[0];
+      if (!head || dist(head, p) >= 6) {
+        tankTrail.unshift({ x: p.x, y: p.y, body: p.body });
+        if (tankTrail.length > 26) tankTrail.pop();
+      }
+    }
     if (Math.floor(t * 16) !== Math.floor((t - dt) * 16)) {
       fx.push({ ...shift(p, p.body, -19), a: p.body, v: 0, life: 0.5, track: true });
     }
   }
-  for (const k of ['immune', 'kick', 'cd', 'shield']) {
+  oneCd = Math.max(0, oneCd - dt);
+  for (const k of ['immune', 'kick', 'cd', 'shield', 'cheer']) {
     p[k] = Math.max(0, p[k] - dt * (k === 'kick' ? 7 : 1));
   }
   aim();
@@ -326,13 +342,21 @@ function pressFire() {
   }
 
   const power = selectedShell;
+  // +1 免费炮弹有 2 秒冷却，防无脑狂按；其他付费大炮弹不受 +1 CD 限制
+  if (power === 1 && oneCd > 0) {
+    AUDIO.playSfx('sfx-select', 0.35);
+    return;
+  }
+
   const spec = SHELL_TYPES[power];
   if (!spec.free) {
     save.ammo[power] = Math.max(0, (save.ammo[power] || 0) - 1);
     store();
+  } else {
+    oneCd = shellCooldown(1);
   }
 
-  p.cd = 0.28;
+  p.cd = shellCooldown(power === 1 ? 2 : power);
   shoot(p, p.a, 540, power, false);
   AUDIO.playSfx('sfx-shoot', 0.72);
 
@@ -460,6 +484,15 @@ function tick(dt) {
     f.life -= dt;
   }
   fx = fx.filter((f) => f.life > 0);
+  // 营救演出动画：先在原地跳起冒爱心欢呼，再沿抛物线跃入坦克座舱！
+  for (const a of rescueAnims) {
+    a.age += dt;
+    if (a.age >= a.dur && !a.landed) {
+      a.landed = true;
+      onAnimalBoarded(a.animal);
+    }
+  }
+  rescueAnims = rescueAnims.filter((a) => !a.landed);
   missionStep(dt);
   nextGroup(dt);
   if (clearTime && (clearTime -= dt) <= 0) finish();

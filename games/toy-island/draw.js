@@ -147,6 +147,12 @@ function landscape() {
     rect(x - 31, 243, 62, 362, 29, '#43bbd5', '#b3f3eb', 4);
     for (let y = 265; y < 590; y += 35) rect(x - 15 + 9 * Math.cos(y + t), y, 24, 4, 2, '#a0edf1');
     for (let i = -2; i <= 2; i++) rect(x - 50 + i * 21, 400, 20, 53, 4, '#eaa059', '#915533');
+    // 左右木桥地标牌（进入多参照物关卡或营救阶段高亮提示）
+    const activeBridge = rescueMission && ((x === 210 && rescueMission.dir.ref === 'lbridge') || (x === 1070 && rescueMission.dir.ref === 'rbridge'));
+    if (usesBridgeLandmark(save.n) || activeBridge) {
+      rect(x - 36, 458, 72, 24, 9, activeBridge ? '#ffce44' : '#18354bdd', '#fffce8', 2);
+      text(x === 210 ? '左木桥' : '右木桥', x, 471, 13, activeBridge ? '#18354b' : '#fffce8', '');
+    }
   }
   for (let i = 0; i < 17; i++) {
     tree(55 + i * 72, 47 + 12 * Math.sin(i), pal);
@@ -385,6 +391,98 @@ function drawMiniCompass() {
   c.restore();
 }
 
+// 救出 4 只以上小动物时，坦克车尾自动挂上敞篷玩具小拖车拉着小伙伴一起走！
+function drawTankTrailer() {
+  const rescued = save.rescued || [];
+  if (rescued.length <= 3) return;
+  const passengers = rescued.slice(3);
+  const anchor = tankTrail[Math.min(tankTrail.length - 1, 9)] || shift(p, p.body, -58);
+  const hitch = shift(p, p.body, -26);
+  const trailerAngle = Math.atan2(hitch.y - anchor.y, hitch.x - anchor.x);
+
+  // 拖车牵引杆
+  line(hitch.x, hitch.y, anchor.x, anchor.y, '#223440', 6);
+  line(hitch.x, hitch.y, anchor.x, anchor.y, '#ffce44', 2.5);
+
+  const cheerBounce = p.cheer > 0 ? Math.abs(Math.sin(t * 20)) * 6 : Math.sin(t * 6) * 1.5;
+  local(anchor, trailerAngle, () => {
+    // 阴影与车轮
+    rect(-30, -18, 56, 40, 10, '#11293738');
+    for (const wy of [-21, 21]) {
+      rect(-22, wy - 4, 16, 8, 3, '#223440', ink);
+      rect(6, wy - 4, 16, 8, 3, '#223440', ink);
+    }
+    // 敞篷玩具拖车斗
+    rect(-30, -19, 54, 38, 10, '#ff9f43', ink, 3);
+    rect(-25, -14, 44, 28, 7, '#fff3c4', '#b45309', 2);
+  });
+
+  // 拖车乘客（最多画 6 位在车斗里，更多时车尾挂金色 +N 牌）
+  const shown = passengers.slice(0, 6);
+  const slots = [
+    [-14, -7], [0, -7], [14, -7],
+    [-14, 8],  [0, 8],  [14, 8],
+  ];
+  const cos = Math.cos(trailerAngle), sin = Math.sin(trailerAngle);
+  shown.forEach((a, idx) => {
+    const [lx, ly] = slots[idx];
+    const wx = anchor.x + lx * cos - ly * sin;
+    const wy = anchor.y + lx * sin + ly * cos - cheerBounce - (idx % 2) * 1.5;
+    text(a.icon, wx, wy, 17, cream, '');
+  });
+  if (passengers.length > 6) {
+    const tail = shift(anchor, trailerAngle, -34);
+    rect(tail.x - 16, tail.y - 10, 32, 20, 8, '#ffce44', ink, 2);
+    text(`+${passengers.length - 6}`, tail.x, tail.y + 1, 12, ink, '');
+  }
+}
+
+// 前 3 只救出的小动物直接坐在坦克敞篷座舱/护栏旁跟着一起战斗！
+function drawTankPassengers() {
+  const rescued = (save.rescued || []).slice(0, 3);
+  if (!rescued.length) return;
+  const cheerBounce = p.cheer > 0 ? Math.abs(Math.sin(t * 22)) * 8 : Math.sin(t * 5.5) * 1.8;
+  const seats = [
+    [-22, -14],
+    [-22, 14],
+    [-28, 0],
+  ];
+  const cos = Math.cos(p.body), sin = Math.sin(p.body);
+  rescued.forEach((a, idx) => {
+    const [lx, ly] = seats[idx];
+    const wx = p.x + lx * cos - ly * sin;
+    const wy = p.y + lx * sin + ly * cos - cheerBounce;
+    circle(wx, wy + 2, 11, '#fff3c4dd', ink, 2);
+    text(a.icon, wx, wy, 18, cream, '');
+  });
+}
+
+// 营救演出动画：破帐篷跳起冒爱心欢呼 -> 抛物线跃入坦克座舱！
+function drawRescueAnims() {
+  for (const a of rescueAnims) {
+    const jumpEnd = 0.6;
+    if (a.age < jumpEnd) {
+      const k = a.age / jumpEnd;
+      const hop = Math.sin(k * Math.PI * 2) * 14;
+      const scale = 1 + 0.45 * Math.sin(k * Math.PI);
+      const y = a.sy - 12 - Math.abs(hop);
+      circle(a.sx, y, 24 * scale, '#ffdf4944', '#ffdf49', 3);
+      text(a.animal.icon, a.sx, y, Math.round(32 * scale), cream, '');
+      text('❤️', a.sx - 24, y - 24 - k * 14, 16, cream, '');
+      text('✨', a.sx + 24, y - 20 - k * 16, 16, cream, '');
+    } else {
+      const k = clamp((a.age - jumpEnd) / (a.dur - jumpEnd), 0, 1);
+      const ease = 1 - Math.pow(1 - k, 2);
+      const x = a.sx + (p.x - a.sx) * ease;
+      const arc = Math.sin(k * Math.PI) * 110;
+      const y = a.sy + (p.y - a.sy) * ease - arc;
+      circle(x, y, 20, '#fff3c488', '#ffce44', 2.5);
+      text(a.animal.icon, x, y, Math.round(32 - 8 * k), cream, '');
+      text('✨', x - 14, y + 12, 14, cream, '');
+    }
+  }
+}
+
 function draw() {
   const w = innerWidth / cam.s;
   const h = innerHeight / cam.s;
@@ -400,10 +498,10 @@ function draw() {
   landscape();
   supplies();
   for (const e of enemies) tank(e);
+  drawTankTrailer();
   tank(p);
-
-  if (save.pal >= 0) text(pals[save.pal], p.x - 40, p.y + 27 + Math.sin(t * 5) * 3, 25, cream, '');
-  if (save.names[save.pal]) text(save.names[save.pal], p.x - 40, p.y + 49, 13);
+  drawTankPassengers();
+  drawRescueAnims();
 
   for (const b of shots) {
     const tail = shift(b, b.a, -20);

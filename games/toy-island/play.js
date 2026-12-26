@@ -7,6 +7,7 @@ let save = {
   cash: 150, // 启动资金 1元5角
   pal: -1,
   friends: [],
+  rescued: [], // 所有已坐上坦克的小动物 [{ icon, name }]
   sound: true,
   homes: [],
   names: {},
@@ -20,6 +21,7 @@ try {
   Object.assign(save, loaded);
   if (!save.ammo || typeof save.ammo !== 'object') save.ammo = { ...INITIAL_AMMO };
   if (!Array.isArray(save.giftedShells)) save.giftedShells = [];
+  if (!Array.isArray(save.rescued)) save.rescued = [];
 } catch {
   canSave = false;
 }
@@ -93,6 +95,7 @@ function renderRack() {
     const stock = getStock(power);
     const b = document.createElement('button');
     b.type = 'button';
+    b.dataset.power = String(power);
     b.className = 'shell-btn' + (selectedShell === power ? ' active' : '') + (stock <= 0 ? ' empty' : '');
     b.setAttribute('aria-label', `${spec.name}，数值${power}，剩余${spec.free ? '无限' : stock + '发'}`);
 
@@ -109,7 +112,10 @@ function renderRack() {
     stockTag.className = 'shell-stock';
     stockTag.textContent = spec.free ? '∞ 免费' : stock > 0 ? `×${stock}发` : '🛒 去买';
 
-    b.append(keyTag, orb, stockTag);
+    const cdMask = document.createElement('span');
+    cdMask.className = 'cd-mask';
+
+    b.append(keyTag, orb, stockTag, cdMask);
     b.onclick = () => {
       unlock();
       selectShell(power);
@@ -117,8 +123,25 @@ function renderRack() {
     rack.append(b);
   });
 
+  updateCooldownUi();
+}
+
+function updateCooldownUi() {
+  const oneBtn = rack?.querySelector('[data-power="1"]');
+  const cdTotal = shellCooldown(1);
+  if (oneBtn) {
+    const cooling = oneCd > 0.02;
+    oneBtn.classList.toggle('cooling', cooling);
+    const mask = oneBtn.querySelector('.cd-mask');
+    const stockTag = oneBtn.querySelector('.shell-stock');
+    if (mask) mask.style.height = cooling ? `${Math.min(100, (oneCd / cdTotal) * 100)}%` : '0%';
+    if (stockTag) stockTag.textContent = cooling ? `⏳ ${oneCd.toFixed(1)}s` : '∞ 免费';
+  }
+  const fireBtn = $('fire');
   const fireVal = $('fire-val');
-  if (fireVal) fireVal.textContent = `+${selectedShell}`;
+  const blockedByOneCd = selectedShell === 1 && oneCd > 0.02;
+  if (fireBtn) fireBtn.classList.toggle('cooling', blockedByOneCd);
+  if (fireVal) fireVal.textContent = blockedByOneCd ? `⏳ ${oneCd.toFixed(1)}s` : `+${selectedShell}`;
 }
 
 function bindControls() {
@@ -210,6 +233,7 @@ function bindControls() {
 
   $('pause').onclick = pauseGame;
   $('wallet').onclick = () => shop();
+  $('crew').onclick = crewModal;
   $('special').onclick = special;
   panel.oncancel = (e) => {
     e.preventDefault();
@@ -255,6 +279,22 @@ function spawnBillBurst(origin, fen) {
   });
 }
 
+function onAnimalBoarded(animal) {
+  save.rescued.push({ icon: animal.icon, name: animal.name });
+  store();
+  p.cheer = 0.65;
+  burst(p, '#ffdf49', 18);
+  AUDIO.playSfx('sfx-select', 0.8);
+  label(p, `${animal.icon} 上车啦！共${save.rescued.length}只`, '#ffdf49');
+  const crewBtn = $('crew');
+  if (crewBtn) {
+    crewBtn.classList.remove('pop');
+    void crewBtn.offsetWidth;
+    crewBtn.classList.add('pop');
+  }
+  hud();
+}
+
 function inspectTent(m) {
   if (m.done || m.checked) return;
 
@@ -265,12 +305,12 @@ function inspectTent(m) {
     AUDIO.playVoice('v-tent-empty', { force: true });
     label(m, '空的', '#ffd166');
     if (rescueMission) {
-      notify(`⛺ 空的 · 去风车【${rescueMission.dir.label}】`);
+      notify(`⛺ 空的 · 去【${rescueMission.dir.label}】`);
     }
     return;
   }
 
-  // 找对正确方位的营地，成功救出小动物！
+  // 找对正确方位的营地：彩色礼花爆开 + 真钱飞出 + 小动物欢呼跃入坦克座舱！
   const mission = rescueMission;
   rescueMission = null;
   markers.forEach((x) => { x.done = true; });
@@ -283,18 +323,22 @@ function inspectTent(m) {
   }
   store();
 
-  burst(m, '#ffea65', 32);
+  // 彩色礼花 + 庆典光环 + 真钞飞出 + 飞扑上车动画
+  ['#ff6b6b', '#ffce44', '#60efff', '#7dff8a', '#c56cf0'].forEach((col) => burst(m, col, 8));
+  fx.push({ x: m.x, y: m.y, ring: true, color: '#ffdf49', life: 0.6, maxLife: 0.6, a: 0, v: 0 });
   spawnBillBurst(m, mission.reward);
+  rescueAnims.push({ animal: mission.animal, sx: m.x, sy: m.y, age: 0, dur: 1.35, landed: false });
+
   AUDIO.playSfx('sfx-coin', 0.9);
   AUDIO.playVoice(rand(['v-rescue-1', 'v-rescue-2']), { force: true });
   label(m, `${mission.animal.icon} +${money(mission.reward)}`, '#ffdf49');
   notify(`🎉 ${mission.animal.icon} +${money(mission.reward)}`);
 
   if (wave < 3) {
-    countdown = 4.2;
+    countdown = 4.6;
     offerPerks();
   } else {
-    clearTime = 2.6;
+    clearTime = 2.8;
   }
 }
 
@@ -334,7 +378,7 @@ function missionStep(dt) {
 
 function missionHint() {
   if (rescueMission) {
-    return `🔊 ${rescueMission.animal.icon} 风车 · ${rescueMission.dir.label}（奖 ${money(rescueMission.reward)}）`;
+    return `🔊 ${rescueMission.animal.icon} ${rescueMission.dir.label}（奖 ${money(rescueMission.reward)}）`;
   }
   if (aimedEnemy) {
     const e = aimedEnemy;
@@ -347,6 +391,14 @@ function hud() {
   $('hp').textContent = `♥ ${p.hp}/100`;
   $('bar').style.width = p.hp + '%';
   $('level').textContent = `第${save.n}关 · ${wave}/3`;
+
+  const crewBtn = $('crew');
+  if (crewBtn) {
+    const count = save.rescued.length;
+    const latest = count ? save.rescued[count - 1].icon : '🐾';
+    crewBtn.textContent = `${latest} ${count}只`;
+  }
+
   const wBtn = $('wallet');
   wBtn.textContent = `💰 ${money(save.cash)} · 🛒`;
   const lowPaidAmmo = info.deck.some((v) => !SHELL_TYPES[v].free && getStock(v) === 0);
@@ -355,6 +407,8 @@ function hud() {
   $('special').hidden = save.n < 2;
   $('special').disabled = p.charge < 100;
   $('special').textContent = p.charge >= 100 ? '❄️ 冰冻波' : `❄️ ${p.charge}%`;
+
+  updateCooldownUi();
 
   if (!ready) {
     $('hint').innerHTML = '<b data-ga-copy="title">🪖 坦克小队</b><span data-ga-copy="subtitle">选炮弹凑数字 · 救动物赚真钱</span>';
@@ -365,6 +419,30 @@ function hud() {
     : hiddenInGrass()
       ? '🌿 隐身'
       : missionHint();
+}
+
+// 坦克乘客舱图鉴（纯视觉展示所有已救出坐进坦克/小拖车的小动物，激励收集）
+function crewModal() {
+  unlock();
+  const count = save.rescued.length;
+  show(`🚌 坦克乘客舱 · 已救 ${count} 只`);
+
+  const grid = document.createElement('div');
+  grid.className = 'crew-grid';
+  const totalSlots = Math.max(12, Math.ceil((count + 2) / 6) * 6);
+  for (let i = 0; i < totalSlots; i++) {
+    const seat = document.createElement('div');
+    const a = save.rescued[i];
+    seat.className = 'crew-seat' + (a ? ' filled' : ' empty');
+    if (a) {
+      seat.innerHTML = `<span class="seat-icon">${a.icon}</span><span class="seat-num">#${i + 1}</span>`;
+    } else {
+      seat.innerHTML = '<span class="seat-empty">?</span>';
+    }
+    grid.append(seat);
+  }
+  panel.append(grid);
+  btn(panel, '⬅️ 回战场', resume, true);
 }
 
 function btn(where, title, action, gold = false) {
@@ -758,6 +836,14 @@ function victory() {
 function finish() {
   completed = true;
   clearTime = 0;
+  // 若有正在飞扑进车的小动物，先让它完成上车计入乘客舱
+  for (const a of rescueAnims) {
+    if (!a.landed) {
+      a.landed = true;
+      save.rescued.push({ icon: a.animal.icon, name: a.animal.name });
+    }
+  }
+  rescueAnims = [];
   const clearBonus = (save.homes.includes(3) ? 500 : 200) + drops.reduce((s, d) => s + (d.cash || 0), 0);
   save.cash += clearBonus;
   save.wins++;

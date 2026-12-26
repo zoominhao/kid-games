@@ -100,6 +100,22 @@ header button {
   color: var(--ink);
 }
 
+#crew {
+  background: linear-gradient(#ff9f43, #e67e22);
+  color: #fffce8;
+  white-space: nowrap;
+}
+
+#crew.pop {
+  animation: crewPop 0.55s cubic-bezier(0.22, 1.5, 0.36, 1);
+}
+
+@keyframes crewPop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.28); box-shadow: 0 0 0 6px #ffce44aa, 0 4px var(--edge); }
+  100% { transform: scale(1); }
+}
+
 #wallet {
   margin-left: auto;
   white-space: nowrap;
@@ -189,6 +205,10 @@ header button {
   padding: 0;
 }
 
+#fire.cooling {
+  filter: grayscale(0.55) brightness(0.85);
+}
+
 #fire em {
   font-style: normal;
   font-size: clamp(13px, 2.2vmin, 18px);
@@ -232,6 +252,7 @@ header button {
 
 .shell-btn {
   position: relative;
+  overflow: hidden;
   min-width: clamp(60px, 11vmin, 88px);
   min-height: clamp(64px, 11.5vmin, 90px);
   padding: 6px 6px 5px;
@@ -289,6 +310,73 @@ header button {
 .shell-btn.empty .shell-stock {
   color: #ffd166;
   font-weight: 900;
+}
+
+.shell-btn .cd-mask {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0%;
+  background: #09263bbb;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.shell-btn.cooling .shell-stock {
+  position: relative;
+  z-index: 3;
+  color: #ffdf49;
+  font-weight: 900;
+}
+
+/* 坦克乘客舱收集图鉴 */
+.crew-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+
+.crew-seat {
+  position: relative;
+  height: 74px;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 2.5px solid var(--edge);
+}
+
+.crew-seat.filled {
+  background: linear-gradient(180deg, #fff8d6 0%, #ffe699 100%);
+  box-shadow: 0 3px #15304a33;
+}
+
+.crew-seat.empty {
+  background: #f2ebd4;
+  border-style: dashed;
+  border-color: #c2b083;
+}
+
+.seat-icon {
+  font-size: 32px;
+  line-height: 1;
+}
+
+.seat-num {
+  position: absolute;
+  top: 3px;
+  right: 6px;
+  font-size: 11px;
+  color: #8a5a18;
+  font-weight: 900;
+}
+
+.seat-empty {
+  font-size: 22px;
+  color: #b7a477;
 }
 
 #offer {

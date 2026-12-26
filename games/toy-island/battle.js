@@ -309,7 +309,6 @@ function damage(e, power) {
     return;
   }
 
-  const allOnes = onlyOneShellKill(e.hits, e.max);
   e.progress = e.max;
   e.hp = 0;
   p.cheer = 0.45;
@@ -317,17 +316,10 @@ function damage(e, power) {
   burst(e, '#ff9f43', 24);
   fx.push({ x: e.x, y: e.y, ring: true, color: '#ffdf49', life: 0.42, maxLife: 0.42, a: 0, v: 0 });
   AUDIO.playSfx('sfx-boom', 0.85);
-
-  if (allOnes) {
-    AUDIO.playVoice('v-only-one', { force: true });
-    label(e, '全用+1 · 无金币！', '#ffb4a2');
-    notify('⚠️ 全用+1没有金币奖励！换大炮弹赚人民币');
-  } else {
-    AUDIO.playVoice(rand(['v-exact-1', 'v-exact-2', 'v-exact-3']), { cooldownMs: 2200 });
-    label(e, `正好 ${e.max}！击破！`, '#ffdf49');
-    const coinBonus = (e.boss ? 500 : save.n >= 5 ? 100 : 50) * (1 + has(6));
-    drops.push({ ...point(e.x, e.y), cash: coinBonus, age: 0 });
-  }
+  AUDIO.playVoice(rand(['v-exact-1', 'v-exact-2', 'v-exact-3']), { cooldownMs: 2200 });
+  label(e, `正好 ${e.max}！击破！`, '#ffdf49');
+  const coinBonus = (e.boss ? 500 : save.n >= 5 ? 100 : 50) * (1 + has(6));
+  drops.push({ ...point(e.x, e.y), cash: coinBonus, age: 0 });
   p.charge = Math.min(100, p.charge + 35);
   if (has(7)) repair(6);
 }

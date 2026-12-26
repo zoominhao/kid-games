@@ -153,11 +153,38 @@ const waveAnimals = [
 ];
 
 const places = [
-  '风车草原', '小溪营地', '松果山谷', '螃蟹港',
-  '金沙绿洲', '日落驿站', '琥珀矿场', '机械要塞',
-  '雪松镇', '水晶冰原', '极光码头', '国王城堡',
+  '晴朗风车草原', '细雨荷塘小溪', '星夜萤火营地', '金沙螃蟹要塞',
+  '阳光松果山谷', '雨雾莲花驿站', '月光琥珀矿场', '极光机械冰原',
+  '雪松冬日小镇', '圣诞糖果雪镇', '极光水晶码头', '圣诞国王城堡',
 ];
-const chiefs = ['铁钳螃蟹', '装甲蜈蚣', '机械国王'];
+const chiefs = ['巨钳铁甲蟹', '装甲蜈蚣王', '圣诞机械大王'];
+
+// 6 大天气 / 昼夜 / 节日主题场景（12 关轮换不重样，支持随时切换圣诞主题）
+const SCENES = {
+  sunny:  { id: 'sunny',  label: '晴朗草原', weather: 'clear', night: false, sea: '#39aecb', ground: '#82cb67', dark: '#529346', tree1: '#328b55', tree2: '#57af55', river: '#43bbd5', rim: '#ffe4a5', earth: '#b6864c' },
+  rain:   { id: 'rain',   label: '细雨荷塘', weather: 'rain',  night: false, sea: '#287a96', ground: '#5fae66', dark: '#397343', tree1: '#236647', tree2: '#3f8f5c', river: '#2f8fb3', rim: '#c7dfca', earth: '#6c7c66' },
+  night:  { id: 'night',  label: '星夜营地', weather: 'night', night: true,  sea: '#12294a', ground: '#2a5a4d', dark: '#1a3b34', tree1: '#153a38', tree2: '#235952', river: '#1b4f78', rim: '#7da1b8', earth: '#2c3d4f' },
+  desert: { id: 'desert', label: '金沙绿洲', weather: 'clear', night: false, sea: '#2fa2be', ground: '#f5ca74', dark: '#bc8145', tree1: '#358852', tree2: '#5cb85c', river: '#37b4cc', rim: '#fff0be', earth: '#b57b3d' },
+  snow:   { id: 'snow',   label: '极光雪原', weather: 'snow',  night: false, sea: '#2d7fa3', ground: '#e2f4ff', dark: '#8bbdd9', tree1: '#2e6f87', tree2: '#5ba0b8', river: '#60bfe0', rim: '#ffffff', earth: '#7ea6bf' },
+  xmas:   { id: 'xmas',   label: '圣诞雪镇', weather: 'snow',  night: false, sea: '#1f5c8a', ground: '#eef8ff', dark: '#8ebad9', tree1: '#1f6f4a', tree2: '#2e9964', river: '#59bce0', rim: '#ffd97d', earth: '#9e3a3a', festive: true },
+};
+
+const STAGE_SCENE_ORDER = [
+  'sunny', 'rain', 'night', 'desert',
+  'sunny', 'rain', 'night', 'snow',
+  'snow', 'xmas', 'snow', 'xmas',
+];
+
+function sceneForStage(n, forceXmas = false) {
+  if (forceXmas) return SCENES.xmas;
+  const key = STAGE_SCENE_ORDER[(Math.max(1, n) - 1) % STAGE_SCENE_ORDER.length];
+  return SCENES[key] || SCENES.sunny;
+}
+
+// 关卡倒计时（秒）：普通关 120 秒，Boss 关 150 秒
+function stageTimeLimit(n) {
+  return n % 4 === 0 ? 150 : 120;
+}
 
 function shellDeck(n) {
   if (n <= 2) return [1, 2, 3, 5];     // 10 以内
@@ -247,12 +274,15 @@ function pay(cash, price, given) {
   return cash - price;
 }
 
-function stage(n) {
+function stage(n, forceXmas = false) {
+  const sc = sceneForStage(n, forceXmas);
   return {
     zone: Math.floor((n - 1) / 4),
     boss: n % 4 === 0,
+    scene: sc,
+    timeLimit: stageTimeLimit(n),
     deck: shellDeck(n),
-    name: places[n - 1] || places[0],
+    name: forceXmas ? '🎄 圣诞雪镇' : (places[n - 1] || places[0]),
   };
 }
 
@@ -267,6 +297,9 @@ if (typeof module !== 'undefined') {
     shellCooldown,
     onlyOneShellKill,
     rescueRewardAfterMisses,
+    SCENES,
+    sceneForStage,
+    stageTimeLimit,
     BASE_BUILDINGS,
     TANK_SKINS,
     INITIAL_AMMO,

@@ -10,6 +10,7 @@ let save = {
   rescued: [],     // 当前坐在坦克/拖车上的小动物 [{ icon, name }]
   parkAnimals: [], // 已放回基地乐园安家的小动物 [{ icon, name }]
   skin: 0,         // 坦克涂装皮肤 id
+  xmasMode: false, // 可随时开启圣诞节日雪镇主题
   sound: true,
   homes: [],
   names: {},
@@ -61,7 +62,7 @@ function unlock() {
   if (!ready) {
     ready = true;
     $('fire').firstElementChild.removeAttribute('data-ga-prompt');
-    AUDIO.playVoice('v-welcome', { force: true });
+    AUDIO.playVoice(info?.scene?.id === 'xmas' ? 'v-xmas-welcome' : 'v-welcome', { force: true });
   }
 }
 
@@ -433,10 +434,34 @@ function missionHint() {
   return '';
 }
 
+function formatTimer(sec) {
+  const s = Math.max(0, Math.ceil(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `⏱️ ${m}:${String(r).padStart(2, '0')}`;
+}
+
 function hud() {
-  $('hp').textContent = `♥ ${p.hp}/100`;
+  $('hp').textContent = `♥ ${p.hp}`;
   $('bar').style.width = p.hp + '%';
-  $('level').textContent = `第${save.n}关 · ${wave}/3`;
+  $('level').textContent = `第${save.n}关·${wave}/3`;
+
+  const timerEl = $('timer');
+  if (timerEl) {
+    timerEl.textContent = formatTimer(timeLeft);
+    timerEl.classList.toggle('urgent', timeLeft <= 20);
+  }
+
+  const boss = enemies.find((e) => e.boss && e.hp > 0);
+  const bossBar = $('bossbar');
+  if (bossBar) {
+    bossBar.hidden = !boss;
+    if (boss) {
+      $('boss-name').textContent = `👾 ${chiefs[info.zone]} ${'◆'.repeat(boss.plates + 1)}`;
+      $('boss-fill').style.width = `${clamp((boss.progress / boss.max) * 100, 0, 100)}%`;
+      $('boss-num').textContent = boss.progress > 0 ? `${boss.progress} / ${boss.max}` : `目标 ${boss.max}`;
+    }
+  }
 
   const crewBtn = $('crew');
   if (crewBtn) {
@@ -832,6 +857,15 @@ function pauseGame() {
   const actions = document.createElement('div');
   actions.className = 'dialog-actions';
   btn(actions, '▶️ 继续', resume, true);
+  btn(actions, save.xmasMode ? '🎄 圣诞主题：开' : '🎄 切圣诞主题', () => {
+    save.xmasMode = !save.xmasMode;
+    store();
+    info = stage(save.n, Boolean(save.xmasMode));
+    if (save.xmasMode) AUDIO.playVoice('v-xmas-welcome', { force: true });
+    hud();
+    draw();
+    pauseGame();
+  });
   btn(actions, save.sound ? '🔊 声音开' : '🔇 声音关', () => {
     save.sound = !save.sound;
     if (!save.sound) AUDIO.stopVoice();
@@ -842,6 +876,26 @@ function pauseGame() {
   btn(actions, '🏠 基地', () => base(pauseGame));
   panel.append(actions);
   if (!canSave) panel.append('当前浏览器无法保存进度');
+}
+
+// 关卡倒计时归零 -> 鼓励重试（保留已赚真钱、炮弹与乐园进度！）
+function timeOutFail() {
+  AUDIO.playSfx('sfx-bounce', 0.85);
+  AUDIO.playVoice('v-time-up', { force: true });
+  show('⏰ 时间到啦！', '差一点点就打完啦，用大炮弹凑数字更快哦！');
+  panel.append(makeWalletStrip());
+  const actions = document.createElement('div');
+  actions.className = 'dialog-actions';
+  btn(actions, '🔄 重新挑战', () => {
+    failed = false;
+    resume();
+    begin();
+    ready = true;
+    notify(`🪖 第 ${save.n} 关再战！`);
+  }, true);
+  btn(actions, '🛒 买强力炮弹', () => shop());
+  btn(actions, '🏠 乐园基地', () => BASE_PARK.open(timeOutFail));
+  panel.append(actions);
 }
 
 function victory() {

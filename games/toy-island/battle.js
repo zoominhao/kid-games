@@ -9,6 +9,10 @@ const rand = (arr) => arr[Math.floor(Math.random() * arr.length)];
 let p, enemies, shots, blocks, drops, fx, t, info, wave, countdown, clearTime, shake, buffs, focusTarget, aimedEnemy;
 let selectedShell = 1;
 let oneCd = 0;
+let timeLeft = 120;
+let lowTimeWarned = false;
+let failed = false;
+let bushShake = [];
 let rescueMission = null; // { animal, dir, reward, isPartner, partnerId, startedAt }
 let rescueAnims = [];     // [{ animal, sx, sy, age, dur }]
 let tankTrail = [];       // [{ x, y, body }] for smooth articulated toy trailer
@@ -47,9 +51,13 @@ function selectShell(power, silent = false) {
 }
 
 function begin() {
-  info = stage(save.n);
+  info = stage(save.n, Boolean(save.xmasMode));
   t = wave = shake = clearTime = 0;
   oneCd = 0;
+  timeLeft = info.timeLimit;
+  lowTimeWarned = false;
+  failed = false;
+  bushShake = grass.map(() => 0);
   countdown = -1;
   focusTarget = null;
   aimedEnemy = null;
@@ -68,11 +76,18 @@ function begin() {
 
   p = {
     x: 640, y: 545, hp: 100, a: -Math.PI / 2, body: -Math.PI / 2,
-    cd: 0, immune: 2.2, kick: 0, shield: 0, charge: 0, cheer: 0,
+    cd: 0, immune: 2.2, kick: 0, shield: 0, charge: 0, cheer: 0, wheel: 0,
   };
   tankTrail = Array.from({ length: 14 }, (_, i) => ({ x: p.x, y: p.y + i * 6, body: p.body }));
   if (save.homes.includes(0)) p.shield = 6;
   if (save.homes.includes(4)) p.charge = 50;
+
+  // 中央风车 / 圣诞树实体碰撞（坦克和炮弹不能直接碾穿！）
+  blocks.push({ x: 640, y: 390, r: 28, hp: Infinity, kind: 'landmark' });
+
+  // 场景主题实体岩石/装饰障碍物（不可碾压）
+  blocks.push({ x: 485, y: 255, r: 22, hp: Infinity, kind: 'rock', variant: 0 });
+  blocks.push({ x: 795, y: 555, r: 22, hp: Infinity, kind: 'rock', variant: 1 });
 
   const flip = save.n % 2 ? 1 : -1;
   for (const side of [-1, 1]) {
@@ -321,12 +336,23 @@ function playerStep(dt) {
     const spd = 212 + 26 * has(0) + (save.pal === 0 ? 22 : 0);
     const ox = p.x, oy = p.y;
     move(p, p.body, dt * spd * Math.min(1, Math.hypot(x, y)));
-    if (Math.hypot(p.x - ox, p.y - oy) > 0.5) {
+    const moved = Math.hypot(p.x - ox, p.y - oy);
+    if (moved > 0.5) {
+      p.wheel = (p.wheel || 0) + moved * 0.25;
       const head = tankTrail[0];
       if (!head || dist(head, p) >= 6) {
         tankTrail.unshift({ x: p.x, y: p.y, body: p.body });
         if (tankTrail.length > 26) tankTrail.pop();
       }
+      // 坦克钻过草丛时，草丛沙沙晃动并抖落树叶！
+      grass.forEach(([gx, gy], idx) => {
+        if (Math.abs(p.x - gx - 32) < 52 && Math.abs(p.y - gy) < 28) {
+          bushShake[idx] = 0.45;
+          if (Math.random() < 0.22) {
+            fx.push({ x: p.x + (Math.random() - 0.5) * 28, y: p.y - 8, a: Math.random() * TAU, v: 36, color: '#a3e635', life: 0.45 });
+          }
+        }
+      });
     }
     if (Math.floor(t * 16) !== Math.floor((t - dt) * 16)) {
       fx.push({ ...shift(p, p.body, -19), a: p.body, v: 0, life: 0.5, track: true });
@@ -487,8 +513,26 @@ function nextGroup(dt) {
 }
 
 function tick(dt) {
+  if (failed || completed) return;
   t += dt;
   shake = Math.max(0, shake - dt * 23);
+  for (let i = 0; i < bushShake.length; i++) bushShake[i] = Math.max(0, bushShake[i] - dt);
+
+  // 关卡倒计时（胜利过渡时不扣时，最后 20 秒语音提醒，归零触发超时失败）
+  if (!clearTime) {
+    timeLeft = Math.max(0, timeLeft - dt);
+    if (timeLeft <= 20 && !lowTimeWarned) {
+      lowTimeWarned = true;
+      AUDIO.playVoice('v-time-low', { force: true });
+      notify('⏰ 只剩 20 秒！快加油！');
+    }
+    if (timeLeft <= 0) {
+      failed = true;
+      timeOutFail();
+      return;
+    }
+  }
+
   playerStep(dt);
   for (const e of enemies) enemyStep(e, dt);
   for (const b of shots) bulletStep(b, dt);

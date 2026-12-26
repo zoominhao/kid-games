@@ -118,6 +118,75 @@ header button {
   100% { transform: scale(1); }
 }
 
+#timer {
+  background: #15304ae8;
+  color: #fffce8;
+  white-space: nowrap;
+}
+
+#timer.urgent {
+  background: #dc2626;
+  color: #fff;
+  border-color: #fef08a;
+  animation: timerPulse 0.65s ease-in-out infinite;
+}
+
+@keyframes timerPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.09); }
+}
+
+#bossbar {
+  position: absolute;
+  top: calc(max(10px, env(safe-area-inset-top)) + 54px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(360px, 86vw);
+  background: #1b102ae8;
+  border: 2.5px solid #ffce44;
+  border-radius: 16px;
+  padding: 5px 10px 7px;
+  box-shadow: 0 5px #09263baa;
+  text-align: center;
+  pointer-events: none;
+  z-index: 5;
+}
+
+#bossbar[hidden] {
+  display: none;
+}
+
+#boss-name {
+  display: block;
+  font-size: 13px;
+  color: #ffdf49;
+  margin-bottom: 3px;
+}
+
+.boss-track {
+  position: relative;
+  height: 20px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #3b1d3d;
+  border: 1.5px solid #fff6;
+}
+
+#boss-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0%;
+  background: linear-gradient(90deg, #ff6b6b, #ffce44);
+  transition: width 0.18s ease;
+}
+
+#boss-num {
+  position: relative;
+  font-size: 13px;
+  line-height: 20px;
+  text-shadow: 0 1px 2px #000;
+}
+
 #snd {
   background: linear-gradient(#27b884, #148763);
   color: #fffce8;
@@ -848,54 +917,122 @@ p {
 
 @media (max-width: 620px) {
   header {
-    gap: 4px;
+    flex-wrap: wrap;
+    row-gap: 5px;
+    column-gap: 5px;
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
   }
   header > b, header button, #life {
-    padding: 6px 7px;
+    padding: 5px 8px;
     font-size: 12.5px;
+    min-height: 36px;
+    min-width: 36px;
+    border-radius: 12px;
+  }
+  #life {
+    width: 72px;
+  }
+  #level, #timer {
+    white-space: nowrap;
+  }
+  #snd {
+    margin-left: auto;
+  }
+  #crew {
+    order: 6;
+    flex: 1 1 auto;
+    text-align: center;
+  }
+  #wallet {
+    order: 7;
+    margin-left: 0;
+    flex: 1 1 auto;
+    text-align: center;
+  }
+  #hint {
+    top: calc(max(10px, env(safe-area-inset-top)) + 84px);
+    padding: 5px 12px;
+    font-size: 13px;
+  }
+  #bossbar {
+    top: calc(max(10px, env(safe-area-inset-top)) + 84px);
   }
   #pad {
-    width: 100px;
+    width: 96px;
     bottom: calc(var(--safe) + 8px);
   }
   #fire {
-    width: 90px;
+    width: 88px;
     bottom: calc(var(--safe) + 10px);
     font-size: 17px;
   }
   #rack {
-    bottom: calc(var(--safe) + 114px);
+    bottom: calc(var(--safe) + 108px);
     gap: 6px;
     padding: 5px 6px;
   }
   .shell-btn {
     min-width: 64px;
-    min-height: 62px;
+    min-height: 60px;
   }
   #special {
-    bottom: calc(var(--safe) + 188px);
+    bottom: calc(var(--safe) + 180px);
   }
   #offer {
-    bottom: calc(var(--safe) + 190px);
+    bottom: calc(var(--safe) + 182px);
     max-width: 96vw;
   }
 }
 
-@media (max-height: 490px) {
-  #hint {
-    top: 56px;
-    padding: 4px 10px;
+@media (max-height: 460px) {
+  header {
+    gap: 5px;
+    top: max(6px, env(safe-area-inset-top));
+  }
+  header > b, header button, #life {
+    padding: 4px 8px;
+    font-size: 12px;
+    min-height: 34px;
+    min-width: 34px;
+    border-radius: 12px;
+  }
+  #life {
+    width: 78px;
+  }
+  #hint, #bossbar {
+    top: calc(max(6px, env(safe-area-inset-top)) + 40px);
+    padding: 3px 10px;
+    font-size: 12px;
+  }
+  #pad {
+    width: 92px;
+    left: max(14px, env(safe-area-inset-left));
+    bottom: calc(var(--safe) + 6px);
+  }
+  #fire {
+    width: 86px;
+    right: max(14px, env(safe-area-inset-right));
+    bottom: calc(var(--safe) + 8px);
+    font-size: 16px;
   }
   #rack {
     bottom: calc(var(--safe) + 6px);
     gap: 5px;
+    padding: 4px 6px;
   }
   .shell-btn {
     min-width: 54px;
     min-height: 54px;
-    padding: 4px;
+    padding: 3px;
+  }
+  #special {
+    bottom: calc(var(--safe) + 100px);
+    right: max(14px, env(safe-area-inset-right));
+    font-size: 12px;
+    padding: 4px 10px;
   }
   dialog {
-    padding: 12px;
+    padding: 10px 12px;
   }
 }

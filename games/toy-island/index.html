@@ -12,11 +12,16 @@
     <header>
       <div id="life"><div id="bar"></div><b id="hp"></b></div>
       <b id="level"></b>
+      <b id="timer" aria-label="关卡倒计时"></b>
       <button id="crew" aria-label="打开小动物乐园基地"></button>
       <button id="wallet" aria-label="钱包与炮弹仓库"></button>
       <button id="snd" aria-label="声音开关">🔊</button>
       <button id="pause" aria-label="暂停和设置">Ⅱ</button>
     </header>
+    <div id="bossbar" hidden>
+      <b id="boss-name"></b>
+      <div class="boss-track"><div id="boss-fill"></div><span id="boss-num"></span></div>
+    </div>
     <div id="hint" data-ga-goal></div>
     <div id="toast" role="status" data-ga-confirmed="fire"></div>
     <div id="pad" aria-label="移动摇杆"><i></i></div>

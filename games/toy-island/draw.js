@@ -33,7 +33,10 @@ function resize() {
   const d = Math.min(2, devicePixelRatio || 1);
   canvas.width = vw * d;
   canvas.height = vh * d;
+  canvas.style.width = `${vw}px`;
+  canvas.style.height = `${vh}px`;
   c.setTransform(d, 0, 0, d, 0, 0);
+  if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
 
   // iPad（横屏/竖屏）及桌面大屏：完整展示整座玩具岛（风车 + 左右木桥 + 全部8个方位营地不裁切）
   const isTabletOrDesktop = vw >= 700 || Math.min(vw, vh) >= 600;
@@ -315,8 +318,9 @@ function tank(o) {
   const me = o === p;
   const boss = o.boss;
   const isAimed = !me && o === aimedEnemy;
+  const skin = (typeof TANK_SKINS !== 'undefined' && TANK_SKINS[save.skin || 0]) || { body: '#209deb', top: '#69d5ff' };
   const paint = me
-    ? ['#209deb', '#69d5ff']
+    ? [skin.body, skin.top]
     : [
         ['#e84538', '#ff8c59'],
         ['#f17327', '#ffbb44'],

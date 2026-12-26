@@ -7,7 +7,9 @@ let save = {
   cash: 150, // 启动资金 1元5角
   pal: -1,
   friends: [],
-  rescued: [], // 所有已坐上坦克的小动物 [{ icon, name }]
+  rescued: [],     // 当前坐在坦克/拖车上的小动物 [{ icon, name }]
+  parkAnimals: [], // 已放回基地乐园安家的小动物 [{ icon, name }]
+  skin: 0,         // 坦克涂装皮肤 id
   sound: true,
   homes: [],
   names: {},
@@ -22,6 +24,7 @@ try {
   if (!save.ammo || typeof save.ammo !== 'object') save.ammo = { ...INITIAL_AMMO };
   if (!Array.isArray(save.giftedShells)) save.giftedShells = [];
   if (!Array.isArray(save.rescued)) save.rescued = [];
+  if (!Array.isArray(save.parkAnimals)) save.parkAnimals = [];
 } catch {
   canSave = false;
 }
@@ -148,7 +151,19 @@ function bindControls() {
   const pad = $('pad');
   const fire = $('fire');
 
+  // 彻底阻止 iPad Safari 双击缩放、焦点滚屏与双指缩放导致整屏偏移
+  const blockZoom = (el) => {
+    if (!el) return;
+    el.addEventListener('touchstart', (e) => { if (!panel.open) e.preventDefault(); }, { passive: false });
+    el.addEventListener('dblclick', (e) => e.preventDefault());
+  };
+  blockZoom(pad);
+  blockZoom(fire);
+  blockZoom(canvas);
+  document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+
   pad.onpointerdown = (e) => {
+    e.preventDefault();
     unlock();
     padId = e.pointerId;
     pad.setPointerCapture(padId);
@@ -165,8 +180,11 @@ function bindControls() {
 
   fire.onpointerdown = (e) => {
     if (e.button !== 0) return;
+    e.preventDefault();
+    fire.blur();
     fire.classList.add('held');
     pressFire();
+    if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
   };
   fire.onpointerup = fire.onpointercancel = fire.onpointerleave = () => {
     fire.classList.remove('held');
@@ -176,6 +194,7 @@ function bindControls() {
   };
 
   canvas.onpointerdown = (e) => {
+    e.preventDefault();
     unlock();
     const pos = point(e.clientX / cam.s + cam.x, e.clientY / cam.s + cam.y);
     const picked = enemies.find((o) => dist(o, pos) < 62);
@@ -233,7 +252,7 @@ function bindControls() {
 
   $('pause').onclick = pauseGame;
   $('wallet').onclick = () => shop();
-  $('crew').onclick = crewModal;
+  $('crew').onclick = () => BASE_PARK.open(resume);
   $('special').onclick = special;
   panel.oncancel = (e) => {
     e.preventDefault();
@@ -396,9 +415,10 @@ function hud() {
 
   const crewBtn = $('crew');
   if (crewBtn) {
-    const count = save.rescued.length;
-    const latest = count ? save.rescued[count - 1].icon : '🐾';
-    crewBtn.textContent = `${latest} ${count}只`;
+    const onboard = save.rescued.length;
+    const total = onboard + save.parkAnimals.length;
+    const latest = onboard ? save.rescued[onboard - 1].icon : (save.parkAnimals.length ? save.parkAnimals[save.parkAnimals.length - 1].icon : '🏠');
+    crewBtn.textContent = onboard > 0 ? `${latest} 车${onboard}·园${save.parkAnimals.length}` : `${latest} 乐园${total}`;
   }
 
   const wBtn = $('wallet');
@@ -497,6 +517,7 @@ function show(title, desc = '') {
 }
 
 function resume() {
+  if (typeof BASE_PARK !== 'undefined') BASE_PARK.stopLoop();
   panel.close();
   document.activeElement?.blur();
 }
@@ -641,7 +662,7 @@ function shop(highlightPower = null) {
 }
 
 // 真实人民币收银台：8张真实第五套人民币照片直接点击付款 + 图形化找零
-function checkout(title, artHtml, price, apply) {
+function checkout(title, artHtml, price, apply, afterReturn = null) {
   const placed = [];
 
   const redraw = () => {
@@ -735,7 +756,7 @@ function checkout(title, artHtml, price, apply) {
       placed.length = 0;
       redraw();
     });
-    btn(actions, '⬅️ 返回', () => shop());
+    btn(actions, '⬅️ 返回', () => (afterReturn ? afterReturn() : shop()));
     const confirmBtn = btn(actions, '✅ 买！', () => {
       const rest = pay(save.cash, price, given);
       if (rest === null) return;
@@ -745,7 +766,8 @@ function checkout(title, artHtml, price, apply) {
       AUDIO.playSfx('sfx-coin', 0.9);
       AUDIO.playVoice(diff > 0 ? 'v-buy-change' : 'v-buy-ok', { force: true });
       notify(diff > 0 ? `✅ ${title} · 找回 ${money(diff)}` : `✅ ${title}`);
-      if (completed) victory();
+      if (afterReturn) afterReturn();
+      else if (completed) victory();
       else resume();
       hud();
     }, true);
@@ -754,6 +776,10 @@ function checkout(title, artHtml, price, apply) {
   };
 
   redraw();
+}
+
+function base(back) {
+  BASE_PARK.open(back);
 }
 
 function pauseGame() {
@@ -774,53 +800,15 @@ function pauseGame() {
   if (!canSave) panel.append('当前浏览器无法保存进度');
 }
 
-const buildings = ['车库', '动物乐园', '修理厂', '金币银行', '火箭塔', '实验室'];
-function base(back) {
-  show(
-    '🏠 我的基地',
-    save.homes.length
-      ? save.homes.map((i) => ['🏠', '🎪', '🏭', '🏦', '🚀', '🔬'][i] + buildings[i]).join('　')
-      : '',
-  );
-  for (const id of save.friends) {
-    btn(panel, pals[id] + (save.names[id] || talents[id]), () => {
-      save.pal = id;
-      store();
-      base(back);
-    }, id === save.pal);
-  }
-  if (save.pal >= 0) {
-    btn(panel, '✏️ 起名', () => {
-      const name = prompt('伙伴名字（最多6字）', save.names[save.pal] || '');
-      if (name?.trim()) {
-        save.names[save.pal] = name.trim().slice(0, 6);
-        store();
-        base(back);
-      }
-    });
-  }
-  panel.append(document.createElement('br'));
-  const k = save.homes.length;
-  const cost = 500 + 500 * k;
-  if (k < buildings.length) {
-    const b = btn(panel, `建${buildings[k]} · ${money(cost)}`, () => {
-      save.cash -= cost;
-      save.homes.push(k);
-      store();
-      AUDIO.playSfx('sfx-coin', 0.8);
-      base(back);
-    });
-    b.disabled = save.cash < cost;
-  }
-  btn(panel, '⬅️ 返回', back, true);
-}
-
 function victory() {
   show(save.n === 12 ? '🏆 全通关！' : `🎉 第 ${save.n} 关胜利！`);
   panel.append(makeWalletStrip());
   const actions = document.createElement('div');
   actions.className = 'dialog-actions';
-  btn(actions, '🛒 买炮弹', () => shop(), true);
+  if (save.rescued.length > 0) {
+    btn(actions, `🏠 回乐园放 ${save.rescued.length} 只下车`, () => BASE_PARK.open(victory), true);
+  }
+  btn(actions, '🛒 买炮弹', () => shop(), save.rescued.length === 0);
   btn(actions, save.n === 12 ? '🔄 再玩一次' : `➡️ 第 ${save.n + 1} 关`, () => {
     save.n = (save.n % 12) + 1;
     save.won = false;
@@ -831,7 +819,9 @@ function victory() {
     ready = true;
     notify(`🪖 第 ${save.n} 关`);
   });
-  btn(actions, '🏠 基地', () => base(victory));
+  if (save.rescued.length === 0) {
+    btn(actions, '🏠 乐园基地', () => BASE_PARK.open(victory));
+  }
   panel.append(actions);
 }
 

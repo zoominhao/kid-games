@@ -92,6 +92,24 @@ function shellCooldown(power) {
   return power === 1 ? 2.0 : 0.28;
 }
 
+// 基地 6 座可视化建筑（走真实人民币收银台购买，永久显示在乐园小岛上）
+const BASE_BUILDINGS = [
+  { id: 0, icon: '🏠', name: '坦克车库',   price: 500,  x: 165, y: 125, perk: '开局护盾' },
+  { id: 1, icon: '🎡', name: '动物游乐场', price: 1000, x: 450, y: 112, perk: '长效护盾' },
+  { id: 2, icon: '🔧', name: '修理厂',     price: 1500, x: 735, y: 125, perk: '自动回血' },
+  { id: 3, icon: '🏦', name: '金币银行',   price: 2000, x: 165, y: 315, perk: '奖金升级' },
+  { id: 4, icon: '❄️', name: '冰冻水晶塔', price: 2500, x: 735, y: 315, perk: '开局充能' },
+  { id: 5, icon: '🎨', name: '涂装工坊',   price: 3000, x: 450, y: 278, perk: '坦克皮肤' },
+];
+
+// 4 套坦克皮肤（经典蓝星默认可用，建成涂装工坊后解锁全部炫酷涂装）
+const TANK_SKINS = [
+  { id: 0, name: '蓝星', body: '#209deb', top: '#69d5ff', star: '#fff599' },
+  { id: 1, name: '金龙', body: '#d97706', top: '#fcd34d', star: '#fffbeb' },
+  { id: 2, name: '糖果', body: '#ec4899', top: '#f9a8d4', star: '#fef08a' },
+  { id: 3, name: '森林', body: '#15803d', top: '#86efac', star: '#fde047' },
+];
+
 const INITIAL_AMMO = { 2: 8, 3: 6, 5: 6, 10: 4, 20: 2, 25: 2 };
 
 // 仅保留纯辅助强化，绝不产生乱扣血副伤害破坏精准凑数
@@ -235,6 +253,8 @@ if (typeof module !== 'undefined') {
     usesCompass,
     usesBridgeLandmark,
     shellCooldown,
+    BASE_BUILDINGS,
+    TANK_SKINS,
     INITIAL_AMMO,
     perks,
     shellDeck,

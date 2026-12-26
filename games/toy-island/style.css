@@ -17,7 +17,7 @@
   touch-action: none;
 }
 
-body, main, canvas {
+html, body, main, #field {
   position: fixed;
   inset: 0;
   width: 100%;
@@ -25,6 +25,7 @@ body, main, canvas {
   height: 100dvh;
   margin: 0;
   overflow: hidden;
+  overscroll-behavior: none;
   background: #39aecb;
 }
 
@@ -329,6 +330,59 @@ header button {
   z-index: 3;
   color: #ffdf49;
   font-weight: 900;
+}
+
+/* 小动物乐园基地地图与皮肤条 */
+.base-stat {
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--ink);
+  background: #f5edd0;
+  border: 2px solid #d9c58e;
+  border-radius: 999px;
+  padding: 5px 14px;
+  display: inline-block;
+  margin-bottom: 8px;
+}
+
+.park-wrap {
+  width: 100%;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 3px solid var(--edge);
+  box-shadow: 0 5px #15304a44;
+  background: #39aecb;
+}
+
+.park-canvas {
+  position: static;
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 900 / 520;
+  cursor: pointer;
+}
+
+.skin-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.skin-btn {
+  min-height: 36px;
+  padding: 5px 12px;
+  font-size: 14px;
+  border-radius: 12px;
+  color: #fff;
+  text-shadow: 0 1px 2px #0006;
+}
+
+.skin-btn.active {
+  outline: 3px solid var(--gold);
+  transform: translateY(-2px);
 }
 
 /* 坦克乘客舱收集图鉴 */

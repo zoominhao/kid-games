@@ -1,134 +1,185 @@
-// Studio Human Voice & Real Toy SFX Audio Player (Sampo Audio Lab MP3s)
-// Zero browser speechSynthesis & zero Web Audio oscillators!
+// Studio Human Voice & Real Toy SFX Engine (Web Audio API decoded AudioBuffers)
+// Eliminates iPad Safari <audio> autoplay blocks and media pipeline stalls!
 
 const AUDIO = (() => {
-  let voicePlayer = null;
-  const sfxPool = [];
-  let sfxCursor = 0;
+  let ctx = null;
   let unlocked = false;
+  const bufferCache = new Map();
+  const loadingMap = new Map();
+  let currentVoiceSrc = null;
+  let voiceSeq = 0;
   let lastVoiceAt = 0;
   let lastVoiceKey = '';
-  let voiceSeq = 0;
 
-  function ensurePlayers() {
-    if (typeof window === 'undefined' || typeof Audio === 'undefined') return;
-    if (!voicePlayer) {
-      voicePlayer = new Audio();
-      voicePlayer.preload = 'auto';
-      voicePlayer.playsInline = true;
-      voicePlayer.volume = 0.95;
+  function ensureCtx() {
+    if (typeof window === 'undefined') return null;
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) ctx = new AC();
     }
-    if (!sfxPool.length) {
-      for (let i = 0; i < 4; i++) {
-        const a = new Audio();
-        a.preload = 'auto';
-        a.playsInline = true;
-        a.volume = 0.7;
-        sfxPool.push(a);
-      }
+    if (ctx && ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
     }
+    return ctx;
   }
 
   function unlock() {
-    ensurePlayers();
-    if (unlocked || !sfxPool.length) return;
-    unlocked = true;
-    const p = sfxPool[0];
-    if (p && p.paused && !p.src) {
-      p.muted = true;
-      p.src = './voices/sfx-select.mp3';
-      p.play().then(() => {
-        p.pause();
-        p.currentTime = 0;
-        p.muted = false;
-      }).catch(() => {
-        p.muted = false;
-      });
+    const ac = ensureCtx();
+    if (!ac) return;
+    if (ac.state === 'suspended') ac.resume().catch(() => {});
+    if (!unlocked) {
+      unlocked = true;
+      try {
+        // 播放 1 帧静音采样，彻底解锁 iPad Safari 的 Web Audio 输出
+        const buf = ac.createBuffer(1, 1, 22050);
+        const src = ac.createBufferSource();
+        src.buffer = buf;
+        src.connect(ac.destination);
+        src.start(0);
+      } catch {}
+      // 预热高频音效，保证首枪 0 延迟
+      ['sfx-shoot', 'sfx-hit', 'sfx-bounce', 'sfx-boom', 'sfx-select', 'sfx-coin', 'sfx-win', 'v-welcome'].forEach(loadClip);
     }
   }
 
-  function playSfx(name, volume = 0.7) {
-    if (typeof save !== 'undefined' && !save.sound) return;
-    ensurePlayers();
-    if (!sfxPool.length) return;
-    const player = sfxPool[sfxCursor % sfxPool.length];
-    sfxCursor++;
+  // 全局任意一次触屏/点击即刻自动解锁 iPad 声音
+  if (typeof document !== 'undefined') {
+    const autoUnlock = () => unlock();
+    document.addEventListener('touchstart', autoUnlock, { capture: true, passive: true });
+    document.addEventListener('pointerdown', autoUnlock, { capture: true, passive: true });
+    document.addEventListener('keydown', autoUnlock, { capture: true, passive: true });
+  }
+
+  function loadClip(name) {
+    if (!name) return Promise.resolve(null);
+    if (bufferCache.has(name)) return Promise.resolve(bufferCache.get(name));
+    if (loadingMap.has(name)) return loadingMap.get(name);
+    const ac = ensureCtx();
+    if (!ac || typeof fetch === 'undefined') return Promise.resolve(null);
+
+    const p = fetch(`./voices/${name}.mp3`)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.arrayBuffer();
+      })
+      .then((ab) => new Promise((resolve, reject) => {
+        // 兼容旧版 Safari 回调式与新版 Promise 式 decodeAudioData
+        let done = false;
+        const ok = (buf) => { if (!done) { done = true; resolve(buf); } };
+        const fail = (err) => { if (!done) { done = true; reject(err); } };
+        const ret = ac.decodeAudioData(ab, ok, fail);
+        if (ret && typeof ret.then === 'function') ret.then(ok, fail);
+      }))
+      .then((decoded) => {
+        bufferCache.set(name, decoded);
+        loadingMap.delete(name);
+        return decoded;
+      })
+      .catch(() => {
+        loadingMap.delete(name);
+        return null;
+      });
+
+    loadingMap.set(name, p);
+    return p;
+  }
+
+  function playBuffer(buf, volume = 0.85, onEnd = null) {
+    const ac = ensureCtx();
+    if (!ac || !buf) {
+      if (onEnd) onEnd();
+      return null;
+    }
     try {
-      player.pause();
-      player.muted = false;
-      player.volume = volume;
-      player.src = `./voices/${name}.mp3`;
-      player.currentTime = 0;
-      const pr = player.play();
-      if (pr && typeof pr.catch === 'function') pr.catch(() => {});
-    } catch {}
+      const src = ac.createBufferSource();
+      const gain = ac.createGain();
+      src.buffer = buf;
+      gain.gain.value = volume;
+      src.connect(gain);
+      gain.connect(ac.destination);
+      src.onended = () => {
+        try { src.disconnect(); gain.disconnect(); } catch {}
+        if (onEnd) onEnd();
+      };
+      src.start(0);
+      return src;
+    } catch {
+      if (onEnd) onEnd();
+      return null;
+    }
+  }
+
+  function stopVoice() {
+    voiceSeq++;
+    if (currentVoiceSrc) {
+      try {
+        currentVoiceSrc.onended = null;
+        currentVoiceSrc.stop(0);
+        currentVoiceSrc.disconnect();
+      } catch {}
+      currentVoiceSrc = null;
+    }
+  }
+
+  function playSfx(name, volume = 0.72) {
+    if (typeof save !== 'undefined' && !save.sound) return;
+    unlock();
+    loadClip(name).then((buf) => {
+      if (!buf || (typeof save !== 'undefined' && !save.sound)) return;
+      playBuffer(buf, volume);
+    });
   }
 
   function playVoice(clipId, { force = false, cooldownMs = 1400 } = {}) {
     if (typeof save !== 'undefined' && !save.sound) return;
     if (!clipId) return;
-    ensurePlayers();
-    if (!voicePlayer) return;
+    unlock();
     const now = Date.now();
-    if (!force && !voicePlayer.paused && now - lastVoiceAt < cooldownMs) return;
+    if (!force && currentVoiceSrc && now - lastVoiceAt < cooldownMs) return;
     if (!force && clipId === lastVoiceKey && now - lastVoiceAt < 3200) return;
     lastVoiceAt = now;
     lastVoiceKey = clipId;
-    voiceSeq++;
-    try {
-      voicePlayer.onended = null;
-      voicePlayer.pause();
-      voicePlayer.muted = false;
-      voicePlayer.src = `./voices/${clipId}.mp3`;
-      voicePlayer.currentTime = 0;
-      const pr = voicePlayer.play();
-      if (pr && typeof pr.catch === 'function') pr.catch(() => {});
-    } catch {}
+    stopVoice();
+    const seq = voiceSeq;
+    loadClip(clipId).then((buf) => {
+      if (seq !== voiceSeq || !buf || (typeof save !== 'undefined' && !save.sound)) return;
+      currentVoiceSrc = playBuffer(buf, 0.96, () => {
+        if (seq === voiceSeq) currentVoiceSrc = null;
+      });
+    });
   }
 
-  // 队列连续播报多条真人语音（兼容 iPad Safari 单 Audio 连续切换）
+  // 队列连续播报多条真人语音（基于 Web Audio，在 iPad Safari 100% 稳定续播）
   function playVoiceSequence(clipIds, { force = true } = {}) {
     if (typeof save !== 'undefined' && !save.sound) return;
     const queue = (clipIds || []).filter(Boolean);
     if (!queue.length) return;
-    ensurePlayers();
-    if (!voicePlayer) return;
+    unlock();
     const now = Date.now();
-    if (!force && !voicePlayer.paused && now - lastVoiceAt < 1000) return;
+    if (!force && currentVoiceSrc && now - lastVoiceAt < 1000) return;
     lastVoiceAt = now;
     lastVoiceKey = queue.join(',');
-    const seq = ++voiceSeq;
+    stopVoice();
+    const seq = voiceSeq;
+    // 并行预加载队列里所有音频，衔接无缝零停顿
+    queue.forEach(loadClip);
 
     let idx = 0;
-    const playNext = () => {
+    const next = () => {
       if (seq !== voiceSeq || idx >= queue.length) {
-        if (voicePlayer) voicePlayer.onended = null;
+        if (seq === voiceSeq) currentVoiceSrc = null;
         return;
       }
-      const clip = queue[idx++];
-      try {
-        voicePlayer.pause();
-        voicePlayer.muted = false;
-        voicePlayer.src = `./voices/${clip}.mp3`;
-        voicePlayer.currentTime = 0;
-        voicePlayer.onended = () => {
-          if (seq === voiceSeq) playNext();
-        };
-        const pr = voicePlayer.play();
-        if (pr && typeof pr.catch === 'function') pr.catch(() => {});
-      } catch {}
+      const id = queue[idx++];
+      loadClip(id).then((buf) => {
+        if (seq !== voiceSeq || (typeof save !== 'undefined' && !save.sound)) return;
+        if (!buf) { next(); return; }
+        currentVoiceSrc = playBuffer(buf, 0.96, () => {
+          if (seq === voiceSeq) next();
+        });
+      });
     };
-    playNext();
-  }
-
-  function stopVoice() {
-    voiceSeq++;
-    if (!voicePlayer) return;
-    try {
-      voicePlayer.onended = null;
-      voicePlayer.pause();
-      voicePlayer.currentTime = 0;
-    } catch {}
+    next();
   }
 
   return { unlock, playSfx, playVoice, playVoiceSequence, stopVoice };

@@ -92,6 +92,18 @@ function shellCooldown(power) {
   return power === 1 ? 2.0 : 0.28;
 }
 
+// 如果敌人生命值 >= 3 且全程只用 +1 小炮弹磨死，不给金币奖励（引导换大炮弹凑数）
+function onlyOneShellKill(hits, target) {
+  return target >= 3 && Array.isArray(hits) && hits.length > 0 && hits.every((v) => v === 1);
+}
+
+// 营救找错帐篷惩罚：第1次不扣，第2次奖金减半（按1角取整），第3次及以上归零
+function rescueRewardAfterMisses(baseReward, misses) {
+  if (misses <= 1) return baseReward;
+  if (misses === 2) return Math.max(10, Math.floor(baseReward / 2 / 10) * 10);
+  return 0;
+}
+
 // 基地 6 座可视化建筑（走真实人民币收银台购买，永久显示在乐园小岛上）
 const BASE_BUILDINGS = [
   { id: 0, icon: '🏠', name: '坦克车库',   price: 500,  x: 165, y: 125, perk: '开局护盾' },
@@ -253,6 +265,8 @@ if (typeof module !== 'undefined') {
     usesCompass,
     usesBridgeLandmark,
     shellCooldown,
+    onlyOneShellKill,
+    rescueRewardAfterMisses,
     BASE_BUILDINGS,
     TANK_SKINS,
     INITIAL_AMMO,

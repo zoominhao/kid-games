@@ -149,54 +149,97 @@ function drawWindmillCompass() {
   });
 }
 
-function landscape() {
-  const pal = themes[info.zone];
-  rect(-2500, -1600, 6400, 4200, 0, '#39aecb');
-  for (let i = 0; i < 90; i++) {
-    rect((i * 239) % 1700 - 220 + Math.sin(t + i) * 8, (i * 107) % 1100 - 100, 30, 5, 3, '#ffffff4d');
-  }
-  rect(0, 14, W, H, 86, '#b6864c', '#a3eddf', 12);
-  rect(0, 0, W, H, 86, pal[0], '#ffe4a5', 12);
+// 离屏地形缓存：把 700+ 静态草叶/小花/树木/河道/桥面一次性画好，每帧只 blit 1 次，大幅提升 iPad 帧率！
+const terrainCaches = {};
+const CACHE_PAD = 80;
+const CACHE_SCALE = 1.5;
+
+function getTerrainCache(zone) {
+  if (terrainCaches[zone]) return terrainCaches[zone];
+  const off = document.createElement('canvas');
+  off.width = Math.round((W + CACHE_PAD * 2) * CACHE_SCALE);
+  off.height = Math.round((H + CACHE_PAD * 2) * CACHE_SCALE);
+  const g = off.getContext('2d');
+  g.setTransform(CACHE_SCALE, 0, 0, CACHE_SCALE, CACHE_PAD * CACHE_SCALE, CACHE_PAD * CACHE_SCALE);
+  const pal = themes[zone];
+
+  const gRect = (x, y, w, h, r, col, lc = '', sz = 2) => {
+    g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = col; g.fill();
+    if (lc) { g.lineWidth = sz; g.strokeStyle = lc; g.stroke(); }
+  };
+  const gCirc = (x, y, r, col, lc = '', sz = 2) => {
+    g.beginPath(); g.arc(x, y, r, 0, TAU); g.fillStyle = col; g.fill();
+    if (lc) { g.lineWidth = sz; g.strokeStyle = lc; g.stroke(); }
+  };
+  const gLine = (x, y, u, v, col, w) => {
+    g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(u, v); g.stroke();
+  };
+  const gTree = (x, y) => {
+    gCirc(x + 5, y + 7, 22, '#22453732');
+    gRect(x - 5, y - 14, 10, 25, 4, '#945333');
+    gCirc(x, y - 14, 24, pal[3]);
+    gCirc(x, y - 21, 22, pal[4]);
+    gCirc(x - 6, y - 27, 13, zone === 2 ? 'white' : '#ffffff39');
+    gCirc(x + 11, y - 25, 4, '#fff5a8');
+  };
+
+  gRect(0, 14, W, H, 86, '#b6864c', '#a3eddf', 12);
+  gRect(0, 0, W, H, 86, pal[0], '#ffe4a5', 12);
   for (let x = 78; x < W - 50; x += 86) {
     for (let y = 82; y < H - 50; y += 86) {
-      if ((x + y) % 172 === 160) rect(x - 40, y - 40, 86, 86, 0, '#ffffff0b');
+      if ((x + y) % 172 === 160) gRect(x - 40, y - 40, 86, 86, 0, '#ffffff0b');
       const a = x + Math.sin(y * x) * 30;
       const b = y + Math.cos(x + y) * 28;
-      line(a, b, a - 3, b - 6, pal[2] + '70', 3);
-      line(a + 4, b, a + 7, b - 4, pal[2] + '70', 3);
+      gLine(a, b, a - 3, b - 6, pal[2] + '70', 3);
+      gLine(a + 4, b, a + 7, b - 4, pal[2] + '70', 3);
       if (Math.sin(x * y) > 0.75) {
-        circle(a + 14, b, 4, cream);
-        circle(a + 14, b, 2, '#ffb331');
+        gCirc(a + 14, b, 4, cream);
+        gCirc(a + 14, b, 2, '#ffb331');
       }
     }
   }
   for (const x of [210, 1070]) {
-    rect(x - 34, 235, 68, 378, 32, pal[2]);
-    rect(x - 31, 243, 62, 362, 29, '#43bbd5', '#b3f3eb', 4);
-    for (let y = 265; y < 590; y += 35) rect(x - 15 + 9 * Math.cos(y + t), y, 24, 4, 2, '#a0edf1');
-    for (let i = -2; i <= 2; i++) rect(x - 50 + i * 21, 400, 20, 53, 4, '#eaa059', '#915533');
-    // 左右木桥地标牌（进入多参照物关卡或营救阶段高亮提示）
-    const activeBridge = rescueMission && ((x === 210 && rescueMission.dir.ref === 'lbridge') || (x === 1070 && rescueMission.dir.ref === 'rbridge'));
-    if (usesBridgeLandmark(save.n) || activeBridge) {
-      rect(x - 36, 458, 72, 24, 9, activeBridge ? '#ffce44' : '#18354bdd', '#fffce8', 2);
-      text(x === 210 ? '左木桥' : '右木桥', x, 471, 13, activeBridge ? '#18354b' : '#fffce8', '');
-    }
+    gRect(x - 34, 235, 68, 378, 32, pal[2]);
+    gRect(x - 31, 243, 62, 362, 29, '#43bbd5', '#b3f3eb', 4);
+    for (let i = -2; i <= 2; i++) gRect(x - 50 + i * 21, 400, 20, 53, 4, '#eaa059', '#915533');
   }
   for (let i = 0; i < 17; i++) {
-    tree(55 + i * 72, 47 + 12 * Math.sin(i), pal);
-    tree(55 + i * 72, 827 + 9 * Math.cos(i), pal);
+    gTree(55 + i * 72, 47 + 12 * Math.sin(i));
+    gTree(55 + i * 72, 827 + 9 * Math.cos(i));
   }
   for (let y = 126; y < 780; y += 76) {
-    tree(26, y, pal);
-    tree(W - 27, y, pal);
+    gTree(26, y);
+    gTree(W - 27, y);
   }
   for (const [x, y] of grass) {
     for (let j = 0; j < 6; j++) {
       const dx = x + j * 13;
       const dy = y + Math.sin(j) * 5;
-      circle(dx, dy + 3, 14, pal[3]);
-      circle(dx, dy - 3, 13, pal[4]);
-      circle(dx - 3, dy - 8, 5, '#ffffff44');
+      gCirc(dx, dy + 3, 14, pal[3]);
+      gCirc(dx, dy - 3, 13, pal[4]);
+      gCirc(dx - 3, dy - 8, 5, '#ffffff44');
+    }
+  }
+  terrainCaches[zone] = off;
+  return off;
+}
+
+function landscape() {
+  rect(-2500, -1600, 6400, 4200, 0, '#39aecb');
+  for (let i = 0; i < 42; i++) {
+    rect((i * 317) % 1680 - 200 + Math.sin(t + i) * 8, (i * 151) % 1080 - 100, 30, 5, 3, '#ffffff44');
+  }
+
+  // 1 次 drawImage 绘制全部静态岛屿、草地、树木、河道与木桥
+  const cached = getTerrainCache(info.zone);
+  c.drawImage(cached, -CACHE_PAD, -CACHE_PAD, W + CACHE_PAD * 2, H + CACHE_PAD * 2);
+
+  for (const x of [210, 1070]) {
+    for (let y = 265; y < 590; y += 52) rect(x - 15 + 8 * Math.cos(y + t), y, 22, 4, 2, '#a0edf1');
+    const activeBridge = rescueMission && ((x === 210 && rescueMission.dir.ref === 'lbridge') || (x === 1070 && rescueMission.dir.ref === 'rbridge'));
+    if (usesBridgeLandmark(save.n) || activeBridge) {
+      rect(x - 36, 458, 72, 24, 9, activeBridge ? '#ffce44' : '#18354bdd', '#fffce8', 2);
+      text(x === 210 ? '左木桥' : '右木桥', x, 471, 13, activeBridge ? '#18354b' : '#fffce8', '');
     }
   }
 
@@ -280,8 +323,8 @@ function drawMysteryTent(m) {
     return;
   }
 
-  // 超过 15 秒未找到，给正确方位亮一圈温柔的金色雷达波纹帮一把
-  const showRadarHelp = m.correct && rescueMission && (t - rescueMission.startedAt > 15);
+  // 超过 15 秒未找到或找错 3 次后，给正确方位亮一圈金色雷达波纹防卡关
+  const showRadarHelp = m.correct && rescueMission && ((t - rescueMission.startedAt > 15) || rescueMission.misses >= 3);
   if (showRadarHelp) {
     const pulse = 36 + 10 * Math.sin(t * 6);
     circle(m.x, y, pulse, '#ffdf4935', '#ffdf49', 4);
@@ -570,8 +613,8 @@ function draw() {
   }
   c.globalAlpha = 1;
 
-  // 敌人屏外指示箭头（营救阶段不提前剧透正确方位，仅 15 秒温柔兜底后才亮箭头）
-  const radarTargets = rescueMission && (t - rescueMission.startedAt > 15)
+  // 敌人屏外指示箭头（营救阶段不提前剧透正确方位，仅 15 秒或找错 3 次后才亮箭头）
+  const radarTargets = rescueMission && ((t - rescueMission.startedAt > 15) || rescueMission.misses >= 3)
     ? markers.filter((m) => !m.done && m.correct)
     : [];
   for (const o of [...enemies, ...radarTargets]) {

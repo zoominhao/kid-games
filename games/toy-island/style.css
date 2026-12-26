@@ -118,6 +118,16 @@ header button {
   100% { transform: scale(1); }
 }
 
+#snd {
+  background: linear-gradient(#27b884, #148763);
+  color: #fffce8;
+}
+
+#snd.muted {
+  background: #64748b;
+  opacity: 0.85;
+}
+
 #wallet {
   margin-left: auto;
   white-space: nowrap;

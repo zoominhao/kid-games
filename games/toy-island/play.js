@@ -162,21 +162,24 @@ function bindControls() {
   blockZoom(canvas);
   document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
 
-  pad.onpointerdown = (e) => {
-    e.preventDefault();
-    unlock();
-    padId = e.pointerId;
-    pad.setPointerCapture(padId);
-    drag(e);
-  };
-  pad.onpointermove = drag;
-  pad.onlostpointercapture = (e) => {
+  const releasePad = (e) => {
     if (e.pointerId === padId) {
       padId = null;
       stick.x = stick.y = 0;
       pad.firstElementChild.style.transform = '';
     }
   };
+  pad.onpointerdown = (e) => {
+    e.preventDefault();
+    unlock();
+    padId = e.pointerId;
+    try { pad.setPointerCapture(padId); } catch {}
+    drag(e);
+  };
+  pad.onpointermove = drag;
+  pad.onpointerup = pad.onpointercancel = pad.onlostpointercapture = releasePad;
+  window.addEventListener('pointerup', releasePad);
+  window.addEventListener('pointercancel', releasePad);
 
   fire.onpointerdown = (e) => {
     if (e.button !== 0) return;
@@ -253,6 +256,19 @@ function bindControls() {
   $('pause').onclick = pauseGame;
   $('wallet').onclick = () => shop();
   $('crew').onclick = () => BASE_PARK.open(resume);
+  $('snd').onclick = () => {
+    save.sound = !save.sound;
+    store();
+    if (save.sound) {
+      AUDIO.unlock();
+      AUDIO.playSfx('sfx-coin', 0.8);
+      notify('🔊 声音已开启');
+    } else {
+      AUDIO.stopVoice();
+      notify('🔇 已静音');
+    }
+    hud();
+  };
   $('special').onclick = special;
   panel.oncancel = (e) => {
     e.preventDefault();
@@ -320,18 +336,28 @@ function inspectTent(m) {
   if (!m.correct) {
     m.checked = true;
     burst(m, '#cbd5e1', 12);
-    AUDIO.playSfx('sfx-bounce', 0.65);
+    AUDIO.playSfx('sfx-bounce', 0.72);
     label(m, '空的', '#ffd166');
     if (rescueMission) {
-      AUDIO.playVoiceSequence(['v-tent-empty', rescueMission.dir.voice], { force: true });
-      notify(`⛺ 空的 · 去【${rescueMission.dir.label}】`);
+      rescueMission.misses++;
+      rescueMission.reward = rescueRewardAfterMisses(rescueMission.baseReward, rescueMission.misses);
+      if (rescueMission.misses === 1) {
+        AUDIO.playVoiceSequence(['v-tent-empty', rescueMission.dir.voice], { force: true });
+        notify(`⛺ 空的 · 去【${rescueMission.dir.label}】`);
+      } else if (rescueMission.misses === 2) {
+        AUDIO.playVoiceSequence(['v-wrong-half', rescueMission.dir.voice], { force: true });
+        notify(`⚠️ 找错2次！奖金减半 → ${money(rescueMission.reward)}`);
+      } else {
+        AUDIO.playVoiceSequence(['v-wrong-zero', rescueMission.dir.voice], { force: true });
+        notify('💔 找错3次！奖金归零，跟光圈去救吧！');
+      }
     } else {
       AUDIO.playVoice('v-tent-empty', { force: true });
     }
     return;
   }
 
-  // 找对正确方位的营地：彩色礼花爆开 + 真钱飞出 + 小动物欢呼跃入坦克座舱！
+  // 找对正确方位的营地：彩色礼花爆开 + 真钱飞出（若有奖金）+ 小动物欢呼跃入坦克座舱！
   const mission = rescueMission;
   rescueMission = null;
   markers.forEach((x) => { x.done = true; });
@@ -344,16 +370,15 @@ function inspectTent(m) {
   }
   store();
 
-  // 彩色礼花 + 庆典光环 + 真钞飞出 + 飞扑上车动画
   ['#ff6b6b', '#ffce44', '#60efff', '#7dff8a', '#c56cf0'].forEach((col) => burst(m, col, 8));
   fx.push({ x: m.x, y: m.y, ring: true, color: '#ffdf49', life: 0.6, maxLife: 0.6, a: 0, v: 0 });
-  spawnBillBurst(m, mission.reward);
+  if (mission.reward > 0) spawnBillBurst(m, mission.reward);
   rescueAnims.push({ animal: mission.animal, sx: m.x, sy: m.y, age: 0, dur: 1.35, landed: false });
 
   AUDIO.playSfx('sfx-coin', 0.9);
   AUDIO.playVoice(rand(['v-rescue-1', 'v-rescue-2']), { force: true });
-  label(m, `${mission.animal.icon} +${money(mission.reward)}`, '#ffdf49');
-  notify(`🎉 ${mission.animal.icon} +${money(mission.reward)}`);
+  label(m, mission.reward > 0 ? `${mission.animal.icon} +${money(mission.reward)}` : `${mission.animal.icon} 得救啦！`, '#ffdf49');
+  notify(mission.reward > 0 ? `🎉 ${mission.animal.icon} +${money(mission.reward)}` : `🎉 ${mission.animal.icon} 安全救出（下次别找错拿奖金）`);
 
   if (wave < 3) {
     countdown = 4.6;
@@ -426,6 +451,12 @@ function hud() {
   const lowPaidAmmo = info.deck.some((v) => !SHELL_TYPES[v].free && getStock(v) === 0);
   wBtn.classList.toggle('pulse', lowPaidAmmo && save.cash >= 100);
 
+  const sndBtn = $('snd');
+  if (sndBtn) {
+    sndBtn.textContent = save.sound ? '🔊' : '🔇';
+    sndBtn.classList.toggle('muted', !save.sound);
+  }
+
   $('special').hidden = save.n < 2;
   $('special').disabled = p.charge < 100;
   $('special').textContent = p.charge >= 100 ? '❄️ 冰冻波' : `❄️ ${p.charge}%`;
@@ -483,6 +514,7 @@ function offerPerks(previous = []) {
   const choices = perks.map((_, i) => i).filter((i) => !has(i));
   if (!choices.length) return;
   perkTime = t + 5;
+  AUDIO.playVoice('v-perk-offer', { cooldownMs: 4500 });
   for (let j = 0; j < Math.min(3, choices.length); j++) {
     const i = previous[j] ?? choices.splice(Math.floor(Math.random() * choices.length), 1)[0];
     btn(offer, perks[i], () => {
@@ -661,9 +693,12 @@ function shop(highlightPower = null) {
   btn(panel, completed ? '⬅️ 返回' : '⬅️ 回战场', completed ? victory : resume, true);
 }
 
-// 真实人民币收银台：8张真实第五套人民币照片直接点击付款 + 图形化找零
+// 真实人民币收银台：8张真实第五套人民币照片直接点击付款 + 图形化找零 + 全程真人语音引导
 function checkout(title, artHtml, price, apply, afterReturn = null) {
   const placed = [];
+  let announcedReady = false;
+  let announcedMore = false;
+  AUDIO.playVoice('v-checkout-open', { force: true });
 
   const redraw = () => {
     const given = placed.reduce((s, b) => s + b.value, 0);
@@ -743,7 +778,15 @@ function checkout(title, artHtml, price, apply, afterReturn = null) {
       b.append(im, tag);
       b.onclick = () => {
         placed.push(bill);
-        AUDIO.playSfx('sfx-coin', 0.5);
+        const nextGiven = placed.reduce((s, x) => s + x.value, 0);
+        AUDIO.playSfx('sfx-coin', 0.55);
+        if (nextGiven >= price && !announcedReady) {
+          announcedReady = true;
+          AUDIO.playVoice('v-checkout-ready', { force: true });
+        } else if (nextGiven < price && !announcedMore) {
+          announcedMore = true;
+          AUDIO.playVoice('v-checkout-more', { cooldownMs: 3500 });
+        }
         redraw();
       };
       rmbGrid.append(b);
@@ -784,6 +827,7 @@ function base(back) {
 
 function pauseGame() {
   show(`🪖 第 ${save.n} 关 · ${info.name}`);
+  AUDIO.playVoice('v-pause-open', { cooldownMs: 3000 });
   panel.append(makeWalletStrip());
   const actions = document.createElement('div');
   actions.className = 'dialog-actions';
@@ -848,13 +892,15 @@ function finish() {
 
 let prev = 0;
 function frame(now) {
-  const dt = Math.min(0.035, (now - prev) / 1000);
-  prev = now;
-  if (!panel.open) {
-    if (ready) tick(dt);
-    draw();
-  }
   requestAnimationFrame(frame);
+  const dt = Math.min(0.035, prev ? (now - prev) / 1000 : 0.016);
+  prev = now;
+  try {
+    if (!panel.open) {
+      if (ready) tick(dt);
+      draw();
+    }
+  } catch {}
 }
 
 resize();

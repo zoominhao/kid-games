@@ -464,6 +464,130 @@ header button {
   transform: translateY(-2px);
 }
 
+/* 3合1进化高亮按钮 & 公平分零食互动野餐桌 */
+.evolve-btn {
+  background: linear-gradient(90deg, #ff6b81, #ff9f43, #ffce44);
+  color: #15304a;
+  animation: evolveGlow 1.1s ease-in-out infinite;
+}
+
+@keyframes evolveGlow {
+  0%, 100% { box-shadow: inset 0 3px #ffffff55, 0 4px var(--edge); }
+  50% { box-shadow: 0 0 0 5px #ffce4488, inset 0 3px #ffffff88, 0 4px var(--edge); }
+}
+
+.evolve-btn[hidden] {
+  display: none;
+}
+
+.feed-basket {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 54px;
+  background: #f5edd0;
+  border: 2.5px dashed #d9a441;
+  border-radius: 18px;
+  padding: 10px 12px;
+  margin: 6px 0 12px;
+}
+
+.snack-item {
+  font-size: 28px;
+  line-height: 1;
+}
+
+.feed-win-eq {
+  font-size: 18px;
+  color: #0e7c58;
+}
+
+.feed-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  margin: 8px 0 12px;
+}
+
+.feed-bowl-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 8px;
+  border-radius: 20px;
+  background: #fff;
+  border: 3px solid var(--edge);
+  box-shadow: 0 4px #15304a2e;
+}
+
+.feed-bowl-card.short {
+  border-color: #ef4444;
+  background: #fff1f2;
+  animation: timerPulse 0.65s ease-in-out 2;
+}
+
+.feed-bowl-card.happy {
+  border-color: #22c55e;
+  background: #f0fdf4;
+}
+
+.feed-animal {
+  font-size: 38px;
+  line-height: 1;
+}
+
+.feed-bowl-btn {
+  width: 100%;
+  min-height: 62px;
+  padding: 6px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fff8d6 0%, #ffe699 100%);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  margin: 0;
+}
+
+.bowl-snacks {
+  font-size: 22px;
+  line-height: 1.1;
+  word-break: break-all;
+}
+
+.bowl-empty {
+  font-size: 14px;
+  color: #8a5a18;
+}
+
+.bowl-num {
+  font-size: 15px;
+  color: #15304a;
+}
+
+.bowl-minus {
+  min-height: 30px;
+  padding: 3px 10px;
+  font-size: 12px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #334155;
+  box-shadow: 0 2px #94a3b8;
+  margin: 0;
+}
+
+.pout-tag {
+  font-size: 13px;
+  font-weight: 900;
+  color: #dc2626;
+}
+
 /* 坦克乘客舱收集图鉴 */
 .crew-grid {
   display: grid;

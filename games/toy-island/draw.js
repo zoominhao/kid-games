@@ -176,12 +176,19 @@ function getTerrainCache(sc) {
     }
   } else if (sc.id === 'xmas') {
     for (const [gx, gy] of [[295, 205], [985, 205], [295, 640], [985, 640]]) {
-      // 圣诞红白糖果拐杖
       g.strokeStyle = '#ef4444'; g.lineWidth = 7; g.lineCap = 'round';
       g.beginPath(); g.moveTo(gx, gy + 14); g.lineTo(gx, gy - 8); g.arc(gx + 8, gy - 8, 8, Math.PI, 0, false); g.stroke();
       g.strokeStyle = '#fff'; g.lineWidth = 3; g.setLineDash([5, 5]);
       g.beginPath(); g.moveTo(gx, gy + 14); g.lineTo(gx, gy - 8); g.arc(gx + 8, gy - 8, 8, Math.PI, 0, false); g.stroke();
       g.setLineDash([]);
+    }
+  } else if (sc.id === 'spring') {
+    // 🧧 新春灯会：四角红金福字中国结地砖 + 盛开桃花
+    for (const [fx, fy] of [[295, 205], [985, 205], [295, 640], [985, 640]]) {
+      g.save(); g.translate(fx, fy); g.rotate(Math.PI / 4);
+      gRect(-14, -14, 28, 28, 4, '#dc2626', '#ffce44', 2.5);
+      g.restore();
+      gCirc(fx, fy, 4, '#ffce44');
     }
   }
 
@@ -275,7 +282,6 @@ function drawCentralLandmark() {
       for (const [ty, bw, bh] of [[-4, 34, 26], [-22, 27, 24], [-38, 20, 22]]) {
         c.beginPath(); c.moveTo(0, ty - bh); c.lineTo(bw, ty + 14); c.lineTo(-bw, ty + 14); c.closePath(); c.fill(); c.stroke();
       }
-      // 闪烁圣诞彩灯
       const bulbCols = ['#ff4757', '#ffce44', '#60efff', '#ff85c0'];
       const blink = Math.floor(t * 3.5);
       [[-14, 2], [14, 2], [0, -8], [-11, -18], [11, -18], [0, -32]].forEach(([bx, by], i) => {
@@ -283,6 +289,17 @@ function drawCentralLandmark() {
         circle(bx, by, 4.5, col, '#fff', 1.2);
       });
       text('★', 0, -58, 22, '#ffdf49', '#b45309');
+    } else if (sc.id === 'spring') {
+      // 🧧 新春灯会：中央巨型喜庆红金花灯亭！
+      circle(0, 20, 30, '#7f1d1d33');
+      rect(-22, -6, 44, 32, 6, '#dc2626', '#ffce44', 2.5);
+      c.fillStyle = '#b91c1c'; c.strokeStyle = '#ffce44'; c.lineWidth = 2.5;
+      c.beginPath(); c.moveTo(-34, -4); c.lineTo(0, -36); c.lineTo(34, -4); c.closePath(); c.fill(); c.stroke();
+      const sway = Math.sin(t * 3) * 3;
+      circle(-22 + sway, 4, 8, '#ef4444', '#ffce44', 2);
+      circle(22 - sway, 4, 8, '#ef4444', '#ffce44', 2);
+      text('福', 0, 10, 20, '#ffdf49', '#7f1d1d');
+      circle(0, -40, 6, '#ffce44', '#7f1d1d', 2);
     } else {
       // 经典风车（带实体底座阴影，夜里亮暖黄窗灯）
       circle(0, 20, 28, '#15304a33');
@@ -311,6 +328,18 @@ function drawThemeObstacle(b) {
       rect(-20, -4, 40, 8, 0, '#ffce44');
       circle(-6, -21, 5, '#ffce44', ink, 1.5);
       circle(6, -21, 5, '#ffce44', ink, 1.5);
+    } else if (sc.id === 'spring') {
+      // 🧧 新春红金鞭炮灯笼堆 / 金元宝障碍
+      if (b.variant) {
+        rect(-22, -4, 44, 20, 9, '#f59e0b', '#7c2d12', 2.5);
+        circle(0, -6, 13, '#fde047', '#b45309', 2.5);
+        text('¥', 0, -5, 13, '#9a241b', '');
+      } else {
+        circle(0, -2, 18, '#dc2626', '#ffce44', 2.5);
+        rect(-8, -22, 16, 6, 2, '#ffce44', ink, 1.5);
+        rect(-8, 14, 16, 6, 2, '#ffce44', ink, 1.5);
+        text('福', 0, -1, 15, '#ffdf49', '#7f1d1d');
+      }
     } else if (sc.id === 'snow') {
       circle(0, 5, 19, '#ffffff', ink, 2.5);
       circle(0, -13, 13, '#ffffff', ink, 2.5);
@@ -359,7 +388,7 @@ function landscape() {
   const cached = getTerrainCache(sc);
   c.drawImage(cached, -CACHE_PAD, -CACHE_PAD, W + CACHE_PAD * 2, H + CACHE_PAD * 2);
 
-  // 圣诞岛屿彩灯串（动态闪烁）
+  // 圣诞彩灯串 / 新春大红灯笼串（动态闪烁）
   if (sc.id === 'xmas') {
     const cols = ['#ff4757', '#ffce44', '#2ed573', '#38bdf8'];
     const blink = Math.floor(t * 3);
@@ -367,6 +396,12 @@ function landscape() {
       const col = cols[(i + blink) % cols.length];
       circle(100 + i * 64, 10, 5, col, '#fff', 1.5);
       circle(100 + i * 64, H - 8, 5, cols[(i + blink + 2) % cols.length], '#fff', 1.5);
+    }
+  } else if (sc.id === 'spring') {
+    for (let i = 0; i < 12; i++) {
+      const sway = Math.sin(t * 3 + i) * 3;
+      circle(110 + i * 96 + sway, 12, 8, '#ef4444', '#ffce44', 2);
+      circle(110 + i * 96 - sway, H - 10, 8, '#ef4444', '#ffce44', 2);
     }
   }
 
@@ -758,6 +793,13 @@ function drawWeatherOverlay(vw, vh) {
       const sx = ((i * 149 + Math.sin(t * 1.4 + i) * 32) % vw + vw) % vw;
       const sy = ((i * 89 + t * (45 + (i % 3) * 18)) % vh);
       circle(sx, sy, 2.2 + (i % 3) * 1.1, 'rgba(255,255,255,0.82)');
+    }
+  } else if (sc.weather === 'petals') {
+    // 🧧 新春飘落桃花瓣与金色星屑
+    for (let i = 0; i < 36; i++) {
+      const px = ((i * 163 + Math.sin(t * 1.6 + i) * 38) % vw + vw) % vw;
+      const py = ((i * 97 + t * (38 + (i % 3) * 14)) % vh);
+      circle(px, py, 3 + (i % 2) * 1.2, i % 3 === 0 ? 'rgba(255,215,0,0.85)' : 'rgba(244,114,182,0.82)');
     }
   } else if (sc.night) {
     c.fillStyle = 'rgba(8, 20, 48, 0.22)';

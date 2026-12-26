@@ -122,6 +122,106 @@ const TANK_SKINS = [
   { id: 3, name: '森林', body: '#15803d', top: '#86efac', star: '#fde047' },
 ];
 
+// 乐园动物成长与上限保护：
+// - lv 1: 宝宝, lv 2: 星星队长 ⭐, lv 3: 皇冠大明星 👑（会定时吐真钱）
+// - 3 只同种同级可合体进化，同时草地最多展示 16 只（优先高阶），超出自动住进小屋轮班
+const PARK_MAX_VISIBLE = 16;
+const FEED_SNACKS = ['🍎', '🍓', '🥕', '🍪', '🍌', '🍑'];
+
+function normalizeParkAnimal(a) {
+  return {
+    icon: a.icon,
+    name: a.name || '小动物',
+    lv: clampLv(a.lv || 1),
+    exp: Math.max(0, Number(a.exp) || 0),
+  };
+}
+
+function clampLv(v) {
+  return Math.max(1, Math.min(3, Math.floor(v || 1)));
+}
+
+// 查找可进行 3 合 1 进化的同种同级动物（lv < 3）
+function findEvolvableGroup(list) {
+  const counts = new Map();
+  for (const raw of list || []) {
+    const a = normalizeParkAnimal(raw);
+    if (a.lv >= 3) continue;
+    const key = `${a.icon}:${a.lv}`;
+    const entry = counts.get(key) || { icon: a.icon, name: a.name, lv: a.lv, count: 0 };
+    entry.count++;
+    counts.set(key, entry);
+  }
+  for (const entry of counts.values()) {
+    if (entry.count >= 3) return entry;
+  }
+  return null;
+}
+
+// 执行 3 合 1 进化：移除 3 只 (icon, lv)，新增 1 只 (icon, lv + 1)
+function evolveGroup(list, icon, lv) {
+  if (lv >= 3) return null;
+  const arr = (list || []).map(normalizeParkAnimal);
+  let removed = 0;
+  let name = '小动物';
+  const next = [];
+  for (const a of arr) {
+    if (removed < 3 && a.icon === icon && a.lv === lv) {
+      removed++;
+      name = a.name;
+    } else {
+      next.push(a);
+    }
+  }
+  if (removed < 3) return null;
+  const evolved = { icon, name, lv: lv + 1, exp: 0 };
+  next.push(evolved);
+  return { list: next, evolved };
+}
+
+// 喂食成长：每喂饱一次 exp + 1，lv1 满 3 次升 lv2，lv2 满 5 次升 lv3
+function growAnimal(a, gain = 1) {
+  const cur = normalizeParkAnimal(a);
+  if (cur.lv >= 3) return { animal: cur, leveledUp: false };
+  cur.exp += gain;
+  const need = cur.lv === 1 ? 3 : 5;
+  if (cur.exp >= need) {
+    cur.lv += 1;
+    cur.exp = 0;
+    return { animal: cur, leveledUp: true };
+  }
+  return { animal: cur, leveledUp: false };
+}
+
+// 选取活跃展示在乐园草地上的动物（上限 16 只，高阶优先）
+function visibleParkAnimals(list, cap = PARK_MAX_VISIBLE) {
+  const sorted = (list || [])
+    .map((raw, idx) => ({ ...normalizeParkAnimal(raw), _idx: idx }))
+    .sort((a, b) => b.lv - a.lv || a._idx - b._idx);
+  return sorted.slice(0, cap);
+}
+
+// 公平分零食（平均分 / 乘除启蒙）：2~4 只动物平分 6~12 个零食
+function generateFairFeedRound(parkList) {
+  const pool = (parkList && parkList.length)
+    ? parkList.map(normalizeParkAnimal)
+    : [{ icon: '🐰', name: '小兔', lv: 1, exp: 0 }, { icon: '🐶', name: '小狗', lv: 1, exp: 0 }, { icon: '🐼', name: '熊猫', lv: 1, exp: 0 }];
+  const count = Math.min(4, Math.max(2, pool.length >= 4 ? (Math.random() < 0.5 ? 3 : 4) : pool.length));
+  const diners = [];
+  for (let i = 0; i < count; i++) diners.push(pool[i % pool.length]);
+  const per = count === 4 ? [2, 3][Math.floor(Math.random() * 2)] : [2, 3, 4][Math.floor(Math.random() * 3)];
+  const total = count * per;
+  const snack = FEED_SNACKS[Math.floor(Math.random() * FEED_SNACKS.length)];
+  return { diners, total, per, snack, bowls: Array(count).fill(0), reward: count * 50 };
+}
+
+function checkFairShare(bowls, remaining) {
+  if (remaining > 0) return { ok: false, reason: 'remaining' };
+  const first = bowls[0];
+  const allEqual = bowls.length > 0 && bowls.every((v) => v === first);
+  return allEqual ? { ok: true, per: first } : { ok: false, reason: 'unfair' };
+}
+
 const INITIAL_AMMO = { 2: 8, 3: 6, 5: 6, 10: 4, 20: 2, 25: 2 };
 
 // 仅保留纯辅助强化，绝不产生乱扣血副伤害破坏精准凑数
@@ -159,26 +259,27 @@ const places = [
 ];
 const chiefs = ['巨钳铁甲蟹', '装甲蜈蚣王', '圣诞机械大王'];
 
-// 6 大天气 / 昼夜 / 节日主题场景（12 关轮换不重样，支持随时切换圣诞主题）
+// 7 大天气 / 昼夜 / 节日主题场景（每关自动随机惊喜切换，不连续重复）
 const SCENES = {
-  sunny:  { id: 'sunny',  label: '晴朗草原', weather: 'clear', night: false, sea: '#39aecb', ground: '#82cb67', dark: '#529346', tree1: '#328b55', tree2: '#57af55', river: '#43bbd5', rim: '#ffe4a5', earth: '#b6864c' },
-  rain:   { id: 'rain',   label: '细雨荷塘', weather: 'rain',  night: false, sea: '#287a96', ground: '#5fae66', dark: '#397343', tree1: '#236647', tree2: '#3f8f5c', river: '#2f8fb3', rim: '#c7dfca', earth: '#6c7c66' },
-  night:  { id: 'night',  label: '星夜营地', weather: 'night', night: true,  sea: '#12294a', ground: '#2a5a4d', dark: '#1a3b34', tree1: '#153a38', tree2: '#235952', river: '#1b4f78', rim: '#7da1b8', earth: '#2c3d4f' },
-  desert: { id: 'desert', label: '金沙绿洲', weather: 'clear', night: false, sea: '#2fa2be', ground: '#f5ca74', dark: '#bc8145', tree1: '#358852', tree2: '#5cb85c', river: '#37b4cc', rim: '#fff0be', earth: '#b57b3d' },
-  snow:   { id: 'snow',   label: '极光雪原', weather: 'snow',  night: false, sea: '#2d7fa3', ground: '#e2f4ff', dark: '#8bbdd9', tree1: '#2e6f87', tree2: '#5ba0b8', river: '#60bfe0', rim: '#ffffff', earth: '#7ea6bf' },
-  xmas:   { id: 'xmas',   label: '圣诞雪镇', weather: 'snow',  night: false, sea: '#1f5c8a', ground: '#eef8ff', dark: '#8ebad9', tree1: '#1f6f4a', tree2: '#2e9964', river: '#59bce0', rim: '#ffd97d', earth: '#9e3a3a', festive: true },
+  sunny:  { id: 'sunny',  label: '晴朗草原', weather: 'clear',  night: false, sea: '#39aecb', ground: '#82cb67', dark: '#529346', tree1: '#328b55', tree2: '#57af55', river: '#43bbd5', rim: '#ffe4a5', earth: '#b6864c' },
+  rain:   { id: 'rain',   label: '细雨荷塘', weather: 'rain',   night: false, sea: '#287a96', ground: '#5fae66', dark: '#397343', tree1: '#236647', tree2: '#3f8f5c', river: '#2f8fb3', rim: '#c7dfca', earth: '#6c7c66' },
+  night:  { id: 'night',  label: '星夜营地', weather: 'night',  night: true,  sea: '#12294a', ground: '#2a5a4d', dark: '#1a3b34', tree1: '#153a38', tree2: '#235952', river: '#1b4f78', rim: '#7da1b8', earth: '#2c3d4f' },
+  desert: { id: 'desert', label: '金沙绿洲', weather: 'clear',  night: false, sea: '#2fa2be', ground: '#f5ca74', dark: '#bc8145', tree1: '#358852', tree2: '#5cb85c', river: '#37b4cc', rim: '#fff0be', earth: '#b57b3d' },
+  snow:   { id: 'snow',   label: '极光雪原', weather: 'snow',   night: false, sea: '#2d7fa3', ground: '#e2f4ff', dark: '#8bbdd9', tree1: '#2e6f87', tree2: '#5ba0b8', river: '#60bfe0', rim: '#ffffff', earth: '#7ea6bf' },
+  xmas:   { id: 'xmas',   label: '圣诞雪镇', weather: 'snow',   night: false, sea: '#1f5c8a', ground: '#eef8ff', dark: '#8ebad9', tree1: '#1f6f4a', tree2: '#2e9964', river: '#59bce0', rim: '#ffd97d', earth: '#9e3a3a', festive: true },
+  spring: { id: 'spring', label: '新春灯会', weather: 'petals', night: false, sea: '#1e4a73', ground: '#f6d38b', dark: '#b94a3e', tree1: '#c0392b', tree2: '#f472b6', river: '#359ec4', rim: '#ff4d4f', earth: '#8c2323', festive: true },
 };
 
-const STAGE_SCENE_ORDER = [
-  'sunny', 'rain', 'night', 'desert',
-  'sunny', 'rain', 'night', 'snow',
-  'snow', 'xmas', 'snow', 'xmas',
-];
+const SCENE_KEYS = Object.keys(SCENES);
 
-function sceneForStage(n, forceXmas = false) {
-  if (forceXmas) return SCENES.xmas;
-  const key = STAGE_SCENE_ORDER[(Math.max(1, n) - 1) % STAGE_SCENE_ORDER.length];
-  return SCENES[key] || SCENES.sunny;
+function pickRandomScene(prevId = null) {
+  const pool = SCENE_KEYS.filter((k) => k !== prevId);
+  const key = pool[Math.floor(Math.random() * pool.length)] || 'sunny';
+  return SCENES[key];
+}
+
+function sceneForStage(n) {
+  return SCENES[SCENE_KEYS[(Math.max(1, n) - 1) % SCENE_KEYS.length]] || SCENES.sunny;
 }
 
 // 关卡倒计时（秒）：普通关 120 秒，Boss 关 150 秒
@@ -274,15 +375,15 @@ function pay(cash, price, given) {
   return cash - price;
 }
 
-function stage(n, forceXmas = false) {
-  const sc = sceneForStage(n, forceXmas);
+function stage(n, chosenScene = null) {
+  const sc = chosenScene || sceneForStage(n);
   return {
     zone: Math.floor((n - 1) / 4),
     boss: n % 4 === 0,
     scene: sc,
     timeLimit: stageTimeLimit(n),
     deck: shellDeck(n),
-    name: forceXmas ? '🎄 圣诞雪镇' : (places[n - 1] || places[0]),
+    name: sc.label,
   };
 }
 
@@ -298,10 +399,19 @@ if (typeof module !== 'undefined') {
     onlyOneShellKill,
     rescueRewardAfterMisses,
     SCENES,
+    pickRandomScene,
     sceneForStage,
     stageTimeLimit,
     BASE_BUILDINGS,
     TANK_SKINS,
+    PARK_MAX_VISIBLE,
+    normalizeParkAnimal,
+    findEvolvableGroup,
+    evolveGroup,
+    growAnimal,
+    visibleParkAnimals,
+    generateFairFeedRound,
+    checkFairShare,
     INITIAL_AMMO,
     perks,
     shellDeck,

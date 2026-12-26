@@ -50,8 +50,12 @@ function selectShell(power, silent = false) {
   hud();
 }
 
+let lastSceneId = null;
+
 function begin() {
-  info = stage(save.n, Boolean(save.xmasMode));
+  const randomScene = pickRandomScene(lastSceneId);
+  lastSceneId = randomScene.id;
+  info = stage(save.n, randomScene);
   t = wave = shake = clearTime = 0;
   oneCd = 0;
   timeLeft = info.timeLimit;

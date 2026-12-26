@@ -10,7 +10,6 @@ let save = {
   rescued: [],     // 当前坐在坦克/拖车上的小动物 [{ icon, name }]
   parkAnimals: [], // 已放回基地乐园安家的小动物 [{ icon, name }]
   skin: 0,         // 坦克涂装皮肤 id
-  xmasMode: false, // 可随时开启圣诞节日雪镇主题
   sound: true,
   homes: [],
   names: {},
@@ -857,15 +856,6 @@ function pauseGame() {
   const actions = document.createElement('div');
   actions.className = 'dialog-actions';
   btn(actions, '▶️ 继续', resume, true);
-  btn(actions, save.xmasMode ? '🎄 圣诞主题：开' : '🎄 切圣诞主题', () => {
-    save.xmasMode = !save.xmasMode;
-    store();
-    info = stage(save.n, Boolean(save.xmasMode));
-    if (save.xmasMode) AUDIO.playVoice('v-xmas-welcome', { force: true });
-    hud();
-    draw();
-    pauseGame();
-  });
   btn(actions, save.sound ? '🔊 声音开' : '🔇 声音关', () => {
     save.sound = !save.sound;
     if (!save.sound) AUDIO.stopVoice();

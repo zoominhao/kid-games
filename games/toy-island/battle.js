@@ -174,7 +174,7 @@ function startDirectionalRescue() {
   }));
 
   shots = [];
-  notify(`📣 ${animal.icon}${animal.name}呼救：我在风车的【${chosen.label}】！救出得 ${money(reward)}`);
+  notify(`📣 ${animal.icon} 风车 · ${chosen.label}（奖 ${money(reward)}）`);
   AUDIO.playVoice(chosen.voice, { force: true });
 }
 
@@ -242,8 +242,8 @@ function damage(e, power) {
     fx.push({ x: e.x, y: e.y, ring: true, color: '#ff5252', life: 0.45, maxLife: 0.45, a: 0, v: 0 });
     AUDIO.playSfx('sfx-bounce', 0.8);
     AUDIO.playVoice(rand(['v-overshoot-1', 'v-overshoot-2']), { cooldownMs: 3600 });
-    label(e, `打超 ${res.attempted}>${e.max} 重置!`, '#ff8a80');
-    notify(`打超啦！${res.attempted} 超过了 ${e.max}，敌人护盾弹回 0`);
+    label(e, `${res.attempted} > ${e.max} 重置!`, '#ff8a80');
+    notify(`💢 ${res.attempted} > ${e.max} · 重置!`);
     return;
   }
 
@@ -338,7 +338,7 @@ function pressFire() {
 
   if (!spec.free && getStock(power) === 0) {
     selectedShell = 1;
-    notify(`${power}号炮弹用光啦！点右上角去炮弹仓库买`);
+    notify(`🛒 +${power} 炮弹空了`);
     AUDIO.playVoice('v-no-ammo', { cooldownMs: 4000 });
   }
   renderRack();

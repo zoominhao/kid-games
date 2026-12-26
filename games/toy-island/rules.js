@@ -13,16 +13,16 @@ const SHELL_TYPES = {
   25: { power: 25, name: '25号王者弹', pack: 6, price: 1500, color: '#ff4757', free: false },
 };
 
-// 真实流通中国人民币（单位：分）
+// 真实流通中国人民币（单位：分，配最新版第五套人民币实拍样图）
 const RMB_BILLS = [
-  { value: 10,    label: '1角',   kind: 'coin', bg: '#cfd8dc', sub: '兰花硬币' },
-  { value: 50,    label: '5角',   kind: 'coin', bg: '#f6c84c', sub: '荷花硬币' },
-  { value: 100,   label: '1元',   kind: 'bill', bg: '#6c9757', sub: '橄榄绿 · 西湖' },
-  { value: 500,   label: '5元',   kind: 'bill', bg: '#8b5da8', sub: '典雅紫 · 泰山' },
-  { value: 1000,  label: '10元',  kind: 'bill', bg: '#3775b8', sub: '科技蓝 · 瞿塘峡' },
-  { value: 2000,  label: '20元',  kind: 'bill', bg: '#c17739', sub: '暖赭棕 · 桂林' },
-  { value: 5000,  label: '50元',  kind: 'bill', bg: '#2b9475', sub: '翠蓝绿 · 布达拉宫' },
-  { value: 10000, label: '100元', kind: 'bill', bg: '#d43f45', sub: '中国红 · 大会堂' },
+  { value: 10,    label: '1角',   kind: 'coin', bg: '#cfd8dc', img: './assets/rmb/rmb-10.png' },
+  { value: 50,    label: '5角',   kind: 'coin', bg: '#f6c84c', img: './assets/rmb/rmb-50.png' },
+  { value: 100,   label: '1元',   kind: 'bill', bg: '#6c9757', img: './assets/rmb/rmb-100.jpg' },
+  { value: 500,   label: '5元',   kind: 'bill', bg: '#8b5da8', img: './assets/rmb/rmb-500.jpg' },
+  { value: 1000,  label: '10元',  kind: 'bill', bg: '#3775b8', img: './assets/rmb/rmb-1000.jpg' },
+  { value: 2000,  label: '20元',  kind: 'bill', bg: '#c17739', img: './assets/rmb/rmb-2000.jpg' },
+  { value: 5000,  label: '50元',  kind: 'bill', bg: '#2b9475', img: './assets/rmb/rmb-5000.jpg' },
+  { value: 10000, label: '100元', kind: 'bill', bg: '#d43f45', img: './assets/rmb/rmb-10000.jpg' },
 ];
 
 // 以中央风车 (640, 390) 为参照的 8 个安全营救方位点（保证桌面与手机视口内完整可见）

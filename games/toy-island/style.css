@@ -305,17 +305,17 @@ header button {
   padding: 6px 12px;
 }
 
-/* 弹窗 & 炮弹仓库 & 真实人民币收银台 */
+/* 弹窗 & 图文炮弹仓库 & 真实人民币实拍图收银台 */
 dialog {
   border: 4px solid var(--edge);
   box-shadow: 0 10px 30px #08283caa, 0 8px var(--edge);
   border-radius: 26px;
-  width: min(620px, 95vw);
-  max-height: 90dvh;
+  width: min(680px, 95vw);
+  max-height: 92dvh;
   overflow: auto;
   background: var(--ice);
   color: var(--ink);
-  padding: 18px 18px 20px;
+  padding: 14px 16px 16px;
   text-align: center;
 }
 
@@ -328,15 +328,25 @@ dialog::backdrop {
 }
 
 dialog button {
-  margin: 5px 4px;
+  margin: 4px;
 }
 
-h1, h2, p {
-  margin: 6px 0 12px;
+h1, h2 {
+  margin: 2px 0 8px;
+  font-size: clamp(19px, 3vmin, 25px);
 }
 
 p {
-  line-height: 1.55;
+  margin: 4px 0 10px;
+  line-height: 1.45;
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
 }
 
 .wallet-strip {
@@ -348,180 +358,312 @@ p {
   background: #f5edd0;
   border: 2px solid #d9c58e;
   border-radius: 16px;
-  padding: 8px 10px;
-  margin: 8px 0 12px;
-  font-size: 14px;
+  padding: 7px 10px;
+  margin: 6px 0 10px;
+  font-size: 16px;
 }
 
+.wallet-more {
+  font-size: 13px;
+  color: #5b6d82;
+}
+
+/* 真实人民币小图（钱包/标价/托盘/找零通用） */
+.rmb-thumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+}
+
+.rmb-thumb.bill img {
+  height: 28px;
+  width: auto;
+  border-radius: 4px;
+  border: 1.5px solid #15304a66;
+  box-shadow: 0 2px 4px #0003;
+  display: block;
+}
+
+.rmb-thumb.coin img {
+  height: 28px;
+  width: 28px;
+  border-radius: 50%;
+  box-shadow: 0 2px 4px #0003;
+  display: block;
+}
+
+.rmb-thumb.removable {
+  cursor: pointer;
+  transition: transform 0.1s ease;
+}
+
+.rmb-thumb.removable:hover {
+  transform: scale(1.08);
+}
+
+/* 玩具炮弹仓库货架 */
 .shop-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(156px, 1fr));
-  gap: 8px;
-  margin: 10px 0 14px;
+  grid-template-columns: repeat(auto-fit, minmax(146px, 1fr));
+  gap: 10px;
+  margin: 8px 0 12px;
 }
 
 .shop-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  padding: 10px 8px;
-  border-radius: 18px;
-  border: 2.5px solid var(--edge);
-  background: #ffffff;
+  padding: 10px 8px 8px;
+  border-radius: 20px;
+  border: 3px solid var(--edge);
+  background: linear-gradient(180deg, #ffffff 0%, #f5f9ff 100%);
   color: var(--ink);
-  box-shadow: 0 4px #15304a33;
+  box-shadow: 0 5px #15304a33;
   margin: 0;
-  min-height: 96px;
+  min-height: 126px;
 }
 
-.shop-card .card-top {
+.shop-card.highlight {
+  border-color: #e63946;
+  box-shadow: 0 0 0 3px #e6394655, 0 5px #15304a33;
+}
+
+.stock-pill {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  font-size: 12px;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1.5px solid #7dd3fc;
+}
+
+.stock-pill.zero {
+  background: #fee2e2;
+  color: #b91c1c;
+  border-color: #fca5a5;
+}
+
+.card-art {
+  width: 100%;
+  display: grid;
+  place-items: center;
+  padding-top: 8px;
+}
+
+.crate-svg {
+  width: 106px;
+  height: 68px;
+  display: block;
+}
+
+.extra-art {
+  font-size: 46px;
+  line-height: 64px;
+  padding-top: 6px;
+}
+
+.card-price-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 100%;
+  background: #fff3c4;
+  border: 2px solid #e0a82e;
+  border-radius: 14px;
+  padding: 4px 6px;
+  color: #9a241b;
+  font-size: 15px;
+}
+
+.card-price-row b {
+  white-space: nowrap;
+  line-height: 1.1;
+}
+
+.price-bills {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.card-price-row .rmb-thumb.bill img {
+  height: 18px;
+}
+
+.card-price-row .rmb-thumb.coin img {
+  height: 18px;
+  width: 18px;
+}
+
+/* 真实人民币收银台 */
+.checkout-summary {
+  background: #f5edd0;
+  border: 2.5px solid #d9c58e;
+  border-radius: 18px;
+  padding: 8px 10px;
+  margin: 4px 0 10px;
+}
+
+.checkout-top {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.checkout-item {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 16px;
-}
-
-.shop-card .card-orb {
-  display: inline-grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
+  background: #fff;
   border: 2px solid var(--edge);
-  color: var(--ink);
-  font-weight: 900;
-  font-size: 15px;
-}
-
-.shop-card .card-meta {
-  font-size: 12px;
-  color: #466580;
-}
-
-.shop-card .card-price {
-  font-size: 15px;
-  font-weight: 900;
+  border-radius: 14px;
+  padding: 4px 10px;
+  font-size: 17px;
   color: #b8332a;
-  background: #fff2cc;
-  padding: 2px 10px;
-  border-radius: 999px;
-  border: 1.5px solid #e0a82e;
 }
 
-.checkout-summary {
-  background: #f5edd0;
-  border: 2px solid #d9c58e;
-  border-radius: 18px;
-  padding: 10px 12px;
-  margin: 8px 0 12px;
-  text-align: center;
+.checkout-item .crate-svg {
+  width: 66px;
+  height: 44px;
 }
 
-.checkout-summary .money-row {
+.checkout-emoji {
+  font-size: 32px;
+  line-height: 1;
+}
+
+.checkout-meta {
   display: flex;
-  justify-content: space-around;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-size: 16px;
-  margin-bottom: 6px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  font-size: 15px;
 }
 
-.checkout-summary .status-ok {
+.checkout-meta > span {
+  margin-right: 10px;
+}
+
+.status-ok {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
   color: #0e7c58;
   font-weight: 900;
+  font-size: 15px;
 }
 
-.checkout-summary .status-need {
+.status-need {
   color: #c2410c;
   font-weight: 900;
+  font-size: 15px;
 }
 
 .tray-bills {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
-  gap: 5px;
-  min-height: 32px;
-  margin-top: 6px;
+  gap: 6px;
+  min-height: 40px;
+  margin-top: 8px;
+  padding: 6px;
+  border-radius: 12px;
+  background: #fffdf4;
+  border: 2px dashed #cfb77a;
 }
 
+.tray-bills .rmb-thumb.bill img {
+  height: 34px;
+}
+
+.tray-bills .rmb-thumb.coin img {
+  height: 34px;
+  width: 34px;
+}
+
+.tray-hint {
+  font-size: 14px;
+  color: #8a7340;
+}
+
+/* 8 张真实第五套人民币点击付款区 */
 .rmb-grid {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
   gap: 8px;
-  margin: 10px 0 12px;
+  margin: 8px 0 10px;
 }
 
-/* 仿真人民币纸币 & 硬币样式 */
-.rmb-btn, .rmb-chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  font-weight: 900;
-  border: 2px solid var(--edge);
-  color: #fff;
-  text-shadow: 0 1px 2px #0006;
-}
-
-.rmb-btn.bill {
-  min-width: 112px;
-  min-height: 54px;
-  border-radius: 10px;
-  padding: 6px 10px;
-  flex-direction: column;
-  align-items: flex-start;
+.rmb-photo-btn {
   position: relative;
-  box-shadow: inset 0 0 0 2px #ffffff55, 0 4px var(--edge);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 5px;
+  margin: 0;
+  background: #ffffff;
+  border: 2.5px solid var(--edge);
+  border-radius: 14px;
+  box-shadow: 0 4px #15304a44;
+  color: var(--ink);
+  min-width: 0;
+  min-height: 0;
 }
 
-.rmb-btn.bill .rmb-val {
-  font-size: 18px;
+.rmb-photo-btn.bill {
+  width: clamp(128px, 26vw, 152px);
+}
+
+.rmb-photo-btn.bill img {
+  width: 100%;
+  aspect-ratio: 2.08 / 1;
+  object-fit: cover;
+  border-radius: 7px;
+  display: block;
+}
+
+.rmb-photo-btn.coin {
+  width: 80px;
+  border-radius: 18px;
+}
+
+.rmb-photo-btn.coin img {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  object-fit: contain;
+  display: block;
+}
+
+.rmb-photo-btn .rmb-tag {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--ink);
   line-height: 1.1;
 }
 
-.rmb-btn.bill .rmb-sub {
-  font-size: 11px;
-  opacity: 0.92;
-}
-
-.rmb-btn.coin {
-  width: 66px;
-  height: 66px;
-  min-width: 66px;
-  border-radius: 50%;
-  flex-direction: column;
-  justify-content: center;
-  padding: 4px;
-  color: #2b2109;
-  text-shadow: none;
-  box-shadow: inset 0 3px #ffffffaa, 0 4px var(--edge);
-}
-
-.rmb-btn.coin .rmb-val {
-  font-size: 16px;
-}
-
-.rmb-btn.coin .rmb-sub {
-  font-size: 10px;
-  opacity: 0.8;
-}
-
-.rmb-chip {
-  font-size: 12px;
-  padding: 3px 8px;
-  border-radius: 8px;
-  border-width: 1.5px;
-  box-shadow: 0 2px #09263b44;
-}
-
-.rmb-chip.coin {
-  border-radius: 999px;
-  color: #2b2109;
-  text-shadow: none;
+.rmb-photo-btn:disabled {
+  opacity: 0.34;
+  filter: grayscale(0.75);
 }
 
 @media (max-width: 620px) {

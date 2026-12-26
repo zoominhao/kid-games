@@ -263,9 +263,9 @@ function inspectTent(m) {
     burst(m, '#cbd5e1', 12);
     AUDIO.playSfx('sfx-bounce', 0.65);
     AUDIO.playVoice('v-tent-empty', { force: true });
-    label(m, '空的！', '#ffd166');
+    label(m, '空的', '#ffd166');
     if (rescueMission) {
-      notify(`这个帐篷是空的！再去风车的【${rescueMission.dir.label}】找找吧`);
+      notify(`⛺ 空的 · 去风车【${rescueMission.dir.label}】`);
     }
     return;
   }
@@ -287,9 +287,8 @@ function inspectTent(m) {
   spawnBillBurst(m, mission.reward);
   AUDIO.playSfx('sfx-coin', 0.9);
   AUDIO.playVoice(rand(['v-rescue-1', 'v-rescue-2']), { force: true });
-  const billText = splitToBills(mission.reward).map((b) => b.label).join(' + ');
-  label(m, `${mission.animal.icon} 得救！+${money(mission.reward)}`, '#ffdf49');
-  notify(`救出${mission.animal.name}！获得真实人民币 ${money(mission.reward)}（${billText}）`);
+  label(m, `${mission.animal.icon} +${money(mission.reward)}`, '#ffdf49');
+  notify(`🎉 ${mission.animal.icon} +${money(mission.reward)}`);
 
   if (wave < 3) {
     countdown = 4.2;
@@ -335,38 +334,36 @@ function missionStep(dt) {
 
 function missionHint() {
   if (rescueMission) {
-    return `🔊 ${rescueMission.animal.icon}${rescueMission.animal.name}在风车的【${rescueMission.dir.label}】！去营救领 ${money(rescueMission.reward)}（点我重听）`;
+    return `🔊 ${rescueMission.animal.icon} 风车 · ${rescueMission.dir.label}（奖 ${money(rescueMission.reward)}）`;
   }
   if (aimedEnemy) {
     const e = aimedEnemy;
-    return e.progress > 0
-      ? `瞄准中：已积 ${e.progress} / 目标 ${e.max}（选正好凑满的炮弹！）`
-      : `瞄准中：目标数字 ${e.max}（加起来正好等于 ${e.max} 就能打爆！）`;
+    return e.progress > 0 ? `🎯 ${e.progress} / ${e.max}` : `🎯 目标 ${e.max}`;
   }
-  return '选下方数字炮弹凑满敌车生命值，打爆全部守卫去营救小动物！';
+  return '';
 }
 
 function hud() {
   $('hp').textContent = `♥ ${p.hp}/100`;
   $('bar').style.width = p.hp + '%';
-  $('level').textContent = `第${save.n}关 · ${innerWidth > 560 ? info.name + ' ' : ''}${wave}/3`;
+  $('level').textContent = `第${save.n}关 · ${wave}/3`;
   const wBtn = $('wallet');
-  wBtn.textContent = `¥ ${(save.cash / 100).toFixed(2)} · 仓库`;
+  wBtn.textContent = `💰 ${money(save.cash)} · 🛒`;
   const lowPaidAmmo = info.deck.some((v) => !SHELL_TYPES[v].free && getStock(v) === 0);
   wBtn.classList.toggle('pulse', lowPaidAmmo && save.cash >= 100);
 
   $('special').hidden = save.n < 2;
   $('special').disabled = p.charge < 100;
-  $('special').textContent = p.charge >= 100 ? '❄️ 冰冻护盾波' : `❄️ ${p.charge}%`;
+  $('special').textContent = p.charge >= 100 ? '❄️ 冰冻波' : `❄️ ${p.charge}%`;
 
   if (!ready) {
-    $('hint').innerHTML = '<b data-ga-copy="title">坦克小队</b><span data-ga-copy="subtitle">凑满敌车数字打爆它，听方位救动物赢人民币！</span>';
+    $('hint').innerHTML = '<b data-ga-copy="title">🪖 坦克小队</b><span data-ga-copy="subtitle">选炮弹凑数字 · 救动物赚真钱</span>';
     return;
   }
   $('hint').textContent = perkTime
-    ? `选一个战地帮手 · ${Math.ceil(perkTime - t)} 秒后自动装备`
+    ? `✨ 选帮手 · ${Math.ceil(perkTime - t)}s`
     : hiddenInGrass()
-      ? '躲在草丛里啦，敌人看不见你'
+      ? '🌿 隐身'
       : missionHint();
 }
 
@@ -405,14 +402,17 @@ function offerPerks(previous = []) {
   }
 }
 
-function show(title, desc) {
+function show(title, desc = '') {
   resetControls();
   panel.replaceChildren();
   const h = document.createElement('h2');
-  const s = document.createElement('p');
   h.textContent = title;
-  s.textContent = desc;
-  panel.append(h, s);
+  panel.append(h);
+  if (desc) {
+    const s = document.createElement('p');
+    s.textContent = desc;
+    panel.append(s);
+  }
   if (!panel.open) panel.showModal();
 }
 
@@ -421,33 +421,63 @@ function resume() {
   document.activeElement?.blur();
 }
 
-function makeBillChip(bill) {
-  const chip = document.createElement('span');
-  chip.className = `rmb-chip ${bill.kind}`;
-  chip.style.background = bill.bg;
-  chip.textContent = bill.label;
-  return chip;
+// 真实人民币小图标签（用于钱包条、已放托盘、找零展示）
+function makeRmbThumb(bill, clickable = false) {
+  const wrap = document.createElement('span');
+  wrap.className = `rmb-thumb ${bill.kind}${clickable ? ' removable' : ''}`;
+  const im = document.createElement('img');
+  im.src = bill.img;
+  im.alt = bill.label;
+  im.draggable = false;
+  wrap.append(im);
+  return wrap;
+}
+
+// 玩具炮弹箱 SVG 插画（看图秒懂炮弹数值与数量，无需读字）
+function ammoCrateSvg(power, color, pack = 6) {
+  return `<svg class="crate-svg" viewBox="0 0 116 74" aria-hidden="true">
+    <g>
+      <rect x="20" y="6" width="18" height="34" rx="9" fill="${color}" stroke="#15304a" stroke-width="3"/>
+      <rect x="49" y="2" width="18" height="38" rx="9" fill="${color}" stroke="#15304a" stroke-width="3"/>
+      <rect x="78" y="6" width="18" height="34" rx="9" fill="${color}" stroke="#15304a" stroke-width="3"/>
+      <circle cx="29" cy="14" r="3" fill="#ffffff99"/>
+      <circle cx="58" cy="10" r="3" fill="#ffffff99"/>
+      <circle cx="87" cy="14" r="3" fill="#ffffff99"/>
+      <rect x="10" y="28" width="96" height="40" rx="10" fill="#d98a3c" stroke="#15304a" stroke-width="3.5"/>
+      <rect x="14" y="32" width="88" height="10" rx="4" fill="#f3b664"/>
+      <rect x="33" y="34" width="50" height="28" rx="9" fill="#15304a"/>
+      <text x="58" y="54" text-anchor="middle" fill="${color}" font-size="21" font-weight="900" font-family="system-ui,sans-serif">+${power}</text>
+      <rect x="82" y="48" width="28" height="18" rx="9" fill="#ffce44" stroke="#15304a" stroke-width="2.5"/>
+      <text x="96" y="61" text-anchor="middle" fill="#15304a" font-size="11" font-weight="900" font-family="system-ui,sans-serif">×${pack}</text>
+    </g>
+  </svg>`;
 }
 
 function makeWalletStrip() {
   const wrap = document.createElement('div');
   wrap.className = 'wallet-strip';
   const lead = document.createElement('b');
-  lead.textContent = `我的钱包 ${money(save.cash)}：`;
+  lead.textContent = `💰 ${money(save.cash)}`;
   wrap.append(lead);
   const bills = splitToBills(save.cash);
   if (!bills.length) {
-    wrap.append('空空如也，去营救小动物赢人民币吧！');
+    wrap.append(' 0元');
   } else {
-    bills.slice(0, 10).forEach((b) => wrap.append(makeBillChip(b)));
-    if (bills.length > 10) wrap.append(` 等共 ${bills.length} 张/枚`);
+    bills.slice(0, 8).forEach((b) => wrap.append(makeRmbThumb(b)));
+    if (bills.length > 8) {
+      const more = document.createElement('span');
+      more.className = 'wallet-more';
+      more.textContent = `+${bills.length - 8}`;
+      wrap.append(more);
+    }
   }
   return wrap;
 }
 
+// 炮弹仓库：极简图文货架（大号炮弹箱插画 + 真实人民币标价）
 function shop(highlightPower = null) {
   unlock();
-  show('炮弹仓库 · 用真实人民币买炮弹', '选一种炮弹箱或补给，用真实面额的纸币和硬币付款吧！');
+  show('🛒 炮弹仓库');
   AUDIO.playVoice('v-shop-open', { cooldownMs: 4000 });
   panel.append(makeWalletStrip());
 
@@ -456,114 +486,136 @@ function shop(highlightPower = null) {
 
   for (const power of unlockedShopShells(save.n)) {
     const spec = SHELL_TYPES[power];
+    const stock = getStock(power);
     const card = document.createElement('button');
     card.type = 'button';
-    card.className = 'shop-card';
-    if (highlightPower === power) card.style.borderColor = '#e63946';
+    card.className = 'shop-card' + (highlightPower === power ? ' highlight' : '');
     card.disabled = save.cash < spec.price;
+    card.setAttribute('aria-label', `${spec.name} ${spec.pack}发 ${money(spec.price)}`);
 
-    const top = document.createElement('div');
-    top.className = 'card-top';
-    const orb = document.createElement('span');
-    orb.className = 'card-orb';
-    orb.style.background = spec.color;
-    orb.textContent = `+${power}`;
-    const name = document.createElement('b');
-    name.textContent = `${spec.name} ×${spec.pack}发`;
-    top.append(orb, name);
+    const stockBadge = document.createElement('span');
+    stockBadge.className = 'stock-pill' + (stock === 0 ? ' zero' : '');
+    stockBadge.textContent = stock > 0 ? `有 ${stock}` : '空';
 
-    const meta = document.createElement('span');
-    meta.className = 'card-meta';
-    meta.textContent = `仓库现有 ${getStock(power)} 发`;
+    const art = document.createElement('div');
+    art.className = 'card-art';
+    art.innerHTML = ammoCrateSvg(power, spec.color, spec.pack);
 
-    const priceTag = document.createElement('span');
-    priceTag.className = 'card-price';
-    priceTag.textContent = money(spec.price);
+    const priceRow = document.createElement('div');
+    priceRow.className = 'card-price-row';
+    const priceBills = document.createElement('div');
+    priceBills.className = 'price-bills';
+    splitToBills(spec.price).slice(0, 3).forEach((b) => priceBills.append(makeRmbThumb(b)));
+    const priceNum = document.createElement('b');
+    priceNum.textContent = money(spec.price);
+    priceRow.append(priceBills, priceNum);
 
-    card.append(top, meta, priceTag);
-    card.onclick = () => checkout(`${spec.name} ×${spec.pack}发`, spec.price, () => {
-      save.ammo[power] = (save.ammo[power] || 0) + spec.pack;
-      if (info.deck.includes(power)) selectedShell = power;
-      renderRack();
-    });
+    card.append(stockBadge, art, priceRow);
+    card.onclick = () => checkout(
+      `+${power} 炮弹 ×${spec.pack}`,
+      ammoCrateSvg(power, spec.color, spec.pack),
+      spec.price,
+      () => {
+        save.ammo[power] = (save.ammo[power] || 0) + spec.pack;
+        if (info.deck.includes(power)) selectedShell = power;
+        renderRack();
+      },
+    );
     grid.append(card);
   }
 
   const extras = [
-    { icon: '🔧', title: '满血维修 +40', price: 200, apply: () => repair(40), meta: `当前血量 ${p.hp}/100` },
-    { icon: '🛡️', title: '能量护盾 15秒', price: 300, apply: () => { p.shield += 15; }, meta: '保护坦克不受伤' },
+    { icon: '🔧', title: '维修 +40', badge: `♥ ${p.hp}`, price: 200, apply: () => repair(40) },
+    { icon: '🛡️', title: '护盾 15s', badge: '15s', price: 300, apply: () => { p.shield += 15; } },
   ];
   for (const ex of extras) {
     const card = document.createElement('button');
     card.type = 'button';
-    card.className = 'shop-card';
+    card.className = 'shop-card extra-card';
     card.disabled = save.cash < ex.price;
-    const top = document.createElement('div');
-    top.className = 'card-top';
-    top.textContent = `${ex.icon} ${ex.title}`;
-    const meta = document.createElement('span');
-    meta.className = 'card-meta';
-    meta.textContent = ex.meta;
-    const priceTag = document.createElement('span');
-    priceTag.className = 'card-price';
-    priceTag.textContent = money(ex.price);
-    card.append(top, meta, priceTag);
-    card.onclick = () => checkout(ex.title, ex.price, ex.apply);
+
+    const badge = document.createElement('span');
+    badge.className = 'stock-pill';
+    badge.textContent = ex.badge;
+
+    const art = document.createElement('div');
+    art.className = 'extra-art';
+    art.textContent = ex.icon;
+
+    const priceRow = document.createElement('div');
+    priceRow.className = 'card-price-row';
+    const priceBills = document.createElement('div');
+    priceBills.className = 'price-bills';
+    splitToBills(ex.price).slice(0, 3).forEach((b) => priceBills.append(makeRmbThumb(b)));
+    const priceNum = document.createElement('b');
+    priceNum.textContent = money(ex.price);
+    priceRow.append(priceBills, priceNum);
+
+    card.append(badge, art, priceRow);
+    card.onclick = () => checkout(ex.title, `<span class="checkout-emoji">${ex.icon}</span>`, ex.price, ex.apply);
     grid.append(card);
   }
 
   panel.append(grid);
-  btn(panel, completed ? '返回结算' : '返回战场', completed ? victory : resume, true);
+  btn(panel, completed ? '⬅️ 返回' : '⬅️ 回战场', completed ? victory : resume, true);
 }
 
-function checkout(title, price, apply) {
+// 真实人民币收银台：8张真实第五套人民币照片直接点击付款 + 图形化找零
+function checkout(title, artHtml, price, apply) {
   const placed = [];
 
   const redraw = () => {
     const given = placed.reduce((s, b) => s + b.value, 0);
     const diff = given - price;
-    show(`收银台 · ${title}`, '点击下方真实人民币纸币或硬币放到柜台付款（可付大面额找零）');
+    show(`💵 付款 · ${money(price)}`);
 
     const box = document.createElement('div');
     box.className = 'checkout-summary';
 
-    const row = document.createElement('div');
-    row.className = 'money-row';
-    row.innerHTML = `<span>价格：<b>${money(price)}</b></span><span>钱包：<b>${money(save.cash)}</b></span><span>已放：<b>${money(given)}</b></span>`;
-    box.append(row);
+    const topRow = document.createElement('div');
+    topRow.className = 'checkout-top';
+    topRow.innerHTML = `<div class="checkout-item">${artHtml}<b>${money(price)}</b></div>`;
+
+    const meta = document.createElement('div');
+    meta.className = 'checkout-meta';
+    meta.innerHTML = `<span>💰 钱包 <b>${money(save.cash)}</b></span><span>💵 已放 <b>${money(given)}</b></span>`;
 
     const status = document.createElement('div');
     if (diff >= 0) {
       status.className = 'status-ok';
       if (diff === 0) {
-        status.textContent = '金额刚刚好，点「确认付款」带走炮弹吧！';
+        status.textContent = '✅ 刚刚好！';
       } else {
-        const changeBills = splitToBills(diff).map((b) => b.label).join(' + ');
-        status.textContent = `付够啦！找回零钱 ${money(diff)}（${changeBills}）`;
+        const lbl = document.createElement('span');
+        lbl.textContent = `✅ 找回 ${money(diff)} `;
+        status.append(lbl);
+        splitToBills(diff).slice(0, 4).forEach((b) => status.append(makeRmbThumb(b)));
       }
     } else {
       status.className = 'status-need';
-      status.textContent = `还差 ${money(-diff)}，继续放纸币或硬币吧`;
+      status.textContent = `还差 ${money(-diff)}`;
     }
-    box.append(status);
+    meta.append(status);
+    topRow.append(meta);
+    box.append(topRow);
 
     const tray = document.createElement('div');
     tray.className = 'tray-bills';
     if (!placed.length) {
-      const tip = document.createElement('small');
-      tip.textContent = '（点击下面的人民币放到这里）';
+      const tip = document.createElement('span');
+      tip.className = 'tray-hint';
+      tip.textContent = '👇 点下面真钱付款';
       tray.append(tip);
     } else {
       placed.forEach((b, idx) => {
-        const chip = makeBillChip(b);
-        chip.title = '点一下拿回';
-        chip.style.cursor = 'pointer';
-        chip.onclick = () => {
+        const thumb = makeRmbThumb(b, true);
+        thumb.title = '点一下拿回';
+        thumb.onclick = () => {
           placed.splice(idx, 1);
           AUDIO.playSfx('sfx-select', 0.45);
           redraw();
         };
-        tray.append(chip);
+        tray.append(thumb);
       });
     }
     box.append(tray);
@@ -574,16 +626,20 @@ function checkout(title, price, apply) {
     for (const bill of RMB_BILLS) {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = `rmb-btn ${bill.kind}`;
-      b.style.background = bill.bg;
+      b.className = `rmb-photo-btn ${bill.kind}`;
       b.disabled = given + bill.value > save.cash;
-      const val = document.createElement('span');
-      val.className = 'rmb-val';
-      val.textContent = bill.label;
-      const sub = document.createElement('span');
-      sub.className = 'rmb-sub';
-      sub.textContent = bill.sub;
-      b.append(val, sub);
+      b.setAttribute('aria-label', bill.label);
+
+      const im = document.createElement('img');
+      im.src = bill.img;
+      im.alt = bill.label;
+      im.draggable = false;
+
+      const tag = document.createElement('span');
+      tag.className = 'rmb-tag';
+      tag.textContent = bill.label;
+
+      b.append(im, tag);
       b.onclick = () => {
         placed.push(bill);
         AUDIO.playSfx('sfx-coin', 0.5);
@@ -593,12 +649,14 @@ function checkout(title, price, apply) {
     }
     panel.append(rmbGrid);
 
-    btn(panel, '重放零钱', () => {
+    const actions = document.createElement('div');
+    actions.className = 'dialog-actions';
+    btn(actions, '🔄 重放', () => {
       placed.length = 0;
       redraw();
     });
-    btn(panel, '返回仓库', () => shop());
-    const confirmBtn = btn(panel, '确认付款', () => {
+    btn(actions, '⬅️ 返回', () => shop());
+    const confirmBtn = btn(actions, '✅ 买！', () => {
       const rest = pay(save.cash, price, given);
       if (rest === null) return;
       save.cash = rest;
@@ -606,41 +664,43 @@ function checkout(title, price, apply) {
       store();
       AUDIO.playSfx('sfx-coin', 0.9);
       AUDIO.playVoice(diff > 0 ? 'v-buy-change' : 'v-buy-ok', { force: true });
-      notify(diff > 0 ? `买到 ${title}！找回 ${money(diff)}` : `买到 ${title}！装进炮仓啦`);
+      notify(diff > 0 ? `✅ ${title} · 找回 ${money(diff)}` : `✅ ${title}`);
       if (completed) victory();
       else resume();
       hud();
     }, true);
     confirmBtn.disabled = given < price;
+    panel.append(actions);
   };
 
   redraw();
 }
 
 function pauseGame() {
-  show(
-    `坦克小队 · 第 ${save.n} 关 ${info.name}`,
-    '选下方数字炮弹（或按键盘 1~4），加起来正好等于敌车数字就能打爆！打超会弹回 0。打完听方位提示绕风车救出小动物，赚真实人民币去仓库买大炮弹！',
-  );
-  btn(panel, '继续冒险', resume, true);
-  btn(panel, save.sound ? '🔊 声音：开' : '🔇 声音：关', () => {
+  show(`🪖 第 ${save.n} 关 · ${info.name}`);
+  panel.append(makeWalletStrip());
+  const actions = document.createElement('div');
+  actions.className = 'dialog-actions';
+  btn(actions, '▶️ 继续', resume, true);
+  btn(actions, save.sound ? '🔊 声音开' : '🔇 声音关', () => {
     save.sound = !save.sound;
     if (!save.sound) AUDIO.stopVoice();
     store();
     pauseGame();
   });
-  btn(panel, '🛒 炮弹仓库', () => shop());
-  btn(panel, '🏠 我的基地', () => base(pauseGame));
+  btn(actions, '🛒 仓库', () => shop());
+  btn(actions, '🏠 基地', () => base(pauseGame));
+  panel.append(actions);
   if (!canSave) panel.append('当前浏览器无法保存进度');
 }
 
 const buildings = ['车库', '动物乐园', '修理厂', '金币银行', '火箭塔', '实验室'];
 function base(back) {
   show(
-    '我的玩具基地',
+    '🏠 我的基地',
     save.homes.length
       ? save.homes.map((i) => ['🏠', '🎪', '🏭', '🏦', '🚀', '🔬'][i] + buildings[i]).join('　')
-      : '救出小伙伴、赚取真实人民币，扩建你的玩具基地！',
+      : '',
   );
   for (const id of save.friends) {
     btn(panel, pals[id] + (save.names[id] || talents[id]), () => {
@@ -650,8 +710,8 @@ function base(back) {
     }, id === save.pal);
   }
   if (save.pal >= 0) {
-    btn(panel, '给伙伴起名', () => {
-      const name = prompt('伙伴的新名字（最多六个字）', save.names[save.pal] || '');
+    btn(panel, '✏️ 起名', () => {
+      const name = prompt('伙伴名字（最多6字）', save.names[save.pal] || '');
       if (name?.trim()) {
         save.names[save.pal] = name.trim().slice(0, 6);
         store();
@@ -672,17 +732,16 @@ function base(back) {
     });
     b.disabled = save.cash < cost;
   }
-  btn(panel, '返回', back, true);
+  btn(panel, '⬅️ 返回', back, true);
 }
 
 function victory() {
-  show(
-    save.n === 12 ? '🎉 玩具岛全部得救啦！' : `🎉 第 ${save.n} 关 · ${info.name} 胜利！`,
-    `钱包现有 ${money(save.cash)}，快去炮弹仓库用人民币补货，准备挑战下一关吧！`,
-  );
+  show(save.n === 12 ? '🏆 全通关！' : `🎉 第 ${save.n} 关胜利！`);
   panel.append(makeWalletStrip());
-  btn(panel, '🛒 去炮弹仓库买炮弹', () => shop(), true);
-  btn(panel, save.n === 12 ? '再探玩具岛' : `出发 · 第 ${save.n + 1} 关 ${places[save.n]}`, () => {
+  const actions = document.createElement('div');
+  actions.className = 'dialog-actions';
+  btn(actions, '🛒 买炮弹', () => shop(), true);
+  btn(actions, save.n === 12 ? '🔄 再玩一次' : `➡️ 第 ${save.n + 1} 关`, () => {
     save.n = (save.n % 12) + 1;
     save.won = false;
     store();
@@ -690,9 +749,10 @@ function victory() {
     resume();
     begin();
     ready = true;
-    notify(`第 ${save.n} 关 · ${info.name} 出发！`);
+    notify(`🪖 第 ${save.n} 关`);
   });
-  btn(panel, '🏠 我的基地', () => base(victory));
+  btn(actions, '🏠 基地', () => base(victory));
+  panel.append(actions);
 }
 
 function finish() {

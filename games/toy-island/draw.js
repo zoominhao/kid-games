@@ -10,6 +10,16 @@ const themes = [
   ['#e6f7ff', '#d3ebf6', '#8bbdd9', '#388398', '#7fb6ca'],
 ];
 
+// 预加载真实人民币图片，用于战场掉落与营救奖励爆出动画
+const rmbImages = {};
+if (typeof Image !== 'undefined' && typeof RMB_BILLS !== 'undefined') {
+  for (const b of RMB_BILLS) {
+    const im = new Image();
+    im.src = b.img;
+    rmbImages[b.value] = im;
+  }
+}
+
 function resize() {
   const d = Math.min(2, devicePixelRatio || 1);
   canvas.width = innerWidth * d;
@@ -179,6 +189,41 @@ function landscape() {
   }
 }
 
+function drawRmbSprite(x, y, bill, scale = 1) {
+  const im = rmbImages[bill.value];
+  const readyImg = im && im.complete && im.naturalWidth > 0;
+  if (bill.kind === 'coin') {
+    const r = 17 * scale;
+    if (readyImg) {
+      c.save();
+      c.beginPath();
+      c.arc(x, y, r, 0, TAU);
+      c.clip();
+      c.drawImage(im, x - r, y - r, r * 2, r * 2);
+      c.restore();
+      circle(x, y, r, '#0000', '#fff8dc', 2);
+    } else {
+      circle(x, y, r, bill.bg, '#fff8dc', 3);
+      text(bill.label, x, y, 12 * scale, '#2b2109', '');
+    }
+  } else {
+    const bw = 54 * scale;
+    const bh = 26 * scale;
+    if (readyImg) {
+      c.save();
+      c.beginPath();
+      c.roundRect(x - bw / 2, y - bh / 2, bw, bh, 4);
+      c.clip();
+      c.drawImage(im, x - bw / 2, y - bh / 2, bw, bh);
+      c.restore();
+      rect(x - bw / 2, y - bh / 2, bw, bh, 4, '#0000', '#fffce8', 2);
+    } else {
+      rect(x - bw / 2, y - bh / 2, bw, bh, 5, bill.bg, '#fff8dc', 2.5);
+      text(bill.label, x, y, 12 * scale, '#ffffff', '#09263b');
+    }
+  }
+}
+
 function drawRmbDrop(d) {
   if (d.kit) {
     circle(d.x, d.y, 14, '#27b884', cream, 3);
@@ -186,13 +231,7 @@ function drawRmbDrop(d) {
     return;
   }
   const bill = splitToBills(d.cash)[0] || RMB_BILLS[1];
-  if (bill.kind === 'coin') {
-    circle(d.x, d.y, 16, bill.bg, '#fff8dc', 3);
-    text(bill.label, d.x, d.y, 12, '#2b2109', '');
-  } else {
-    rect(d.x - 21, d.y - 12, 42, 24, 6, bill.bg, '#fff8dc', 2.5);
-    text(bill.label, d.x, d.y, 12, '#ffffff', '#09263b');
-  }
+  drawRmbSprite(d.x, d.y, bill, 1);
 }
 
 function drawMysteryTent(m) {
@@ -383,8 +422,7 @@ function draw() {
       const pRatio = 1 - f.life / f.maxLife;
       circle(f.x, f.y, 26 + pRatio * 56, '#0000', f.color, 5 * (1 - pRatio));
     } else if (f.bill) {
-      rect(f.x - 22, f.y - 12, 44, 24, 6, f.bill.bg, '#fff', 2);
-      text(f.bill.label, f.x, f.y, 12, f.bill.kind === 'coin' ? '#2b2109' : '#fff', '');
+      drawRmbSprite(f.x, f.y, f.bill, 1.15);
     } else if (f.text) {
       text(f.text, f.x, f.y, 19, f.color);
     } else if (f.track) {

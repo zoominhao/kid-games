@@ -302,10 +302,12 @@ function inspectTent(m) {
     m.checked = true;
     burst(m, '#cbd5e1', 12);
     AUDIO.playSfx('sfx-bounce', 0.65);
-    AUDIO.playVoice('v-tent-empty', { force: true });
     label(m, '空的', '#ffd166');
     if (rescueMission) {
+      AUDIO.playVoiceSequence(['v-tent-empty', rescueMission.dir.voice], { force: true });
       notify(`⛺ 空的 · 去【${rescueMission.dir.label}】`);
+    } else {
+      AUDIO.playVoice('v-tent-empty', { force: true });
     }
     return;
   }
@@ -867,6 +869,8 @@ function frame(now) {
 
 resize();
 window.onresize = resize;
+window.addEventListener('orientationchange', () => setTimeout(resize, 120));
+if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
 bindControls();
 begin();
 requestAnimationFrame(frame);

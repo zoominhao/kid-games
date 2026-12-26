@@ -8,6 +8,7 @@ const AUDIO = (() => {
   let unlocked = false;
   let lastVoiceAt = 0;
   let lastVoiceKey = '';
+  let voiceSeq = 0;
 
   function ensurePlayers() {
     if (typeof window === 'undefined' || typeof Audio === 'undefined') return;
@@ -73,7 +74,9 @@ const AUDIO = (() => {
     if (!force && clipId === lastVoiceKey && now - lastVoiceAt < 3200) return;
     lastVoiceAt = now;
     lastVoiceKey = clipId;
+    voiceSeq++;
     try {
+      voicePlayer.onended = null;
       voicePlayer.pause();
       voicePlayer.muted = false;
       voicePlayer.src = `./voices/${clipId}.mp3`;
@@ -83,13 +86,50 @@ const AUDIO = (() => {
     } catch {}
   }
 
+  // 队列连续播报多条真人语音（兼容 iPad Safari 单 Audio 连续切换）
+  function playVoiceSequence(clipIds, { force = true } = {}) {
+    if (typeof save !== 'undefined' && !save.sound) return;
+    const queue = (clipIds || []).filter(Boolean);
+    if (!queue.length) return;
+    ensurePlayers();
+    if (!voicePlayer) return;
+    const now = Date.now();
+    if (!force && !voicePlayer.paused && now - lastVoiceAt < 1000) return;
+    lastVoiceAt = now;
+    lastVoiceKey = queue.join(',');
+    const seq = ++voiceSeq;
+
+    let idx = 0;
+    const playNext = () => {
+      if (seq !== voiceSeq || idx >= queue.length) {
+        if (voicePlayer) voicePlayer.onended = null;
+        return;
+      }
+      const clip = queue[idx++];
+      try {
+        voicePlayer.pause();
+        voicePlayer.muted = false;
+        voicePlayer.src = `./voices/${clip}.mp3`;
+        voicePlayer.currentTime = 0;
+        voicePlayer.onended = () => {
+          if (seq === voiceSeq) playNext();
+        };
+        const pr = voicePlayer.play();
+        if (pr && typeof pr.catch === 'function') pr.catch(() => {});
+      } catch {}
+    };
+    playNext();
+  }
+
   function stopVoice() {
+    voiceSeq++;
     if (!voicePlayer) return;
     try {
+      voicePlayer.onended = null;
       voicePlayer.pause();
       voicePlayer.currentTime = 0;
     } catch {}
   }
 
-  return { unlock, playSfx, playVoice, stopVoice };
+  return { unlock, playSfx, playVoice, playVoiceSequence, stopVoice };
 })();

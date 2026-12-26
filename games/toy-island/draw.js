@@ -1,7 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const canvas = $('field');
 const c = canvas.getContext('2d');
-const cam = { x: 0, y: 0, s: 1 };
+const cam = { x: 0, y: 0, s: 1, fullView: false, topPad: 96, bottomPad: 112 };
 const ink = '#18354b';
 const cream = '#fff9dc';
 const themes = [
@@ -20,12 +20,37 @@ if (typeof Image !== 'undefined' && typeof RMB_BILLS !== 'undefined') {
   }
 }
 
+function viewportSize() {
+  const vv = window.visualViewport;
+  return {
+    vw: Math.round(vv?.width || innerWidth),
+    vh: Math.round(vv?.height || innerHeight),
+  };
+}
+
 function resize() {
+  const { vw, vh } = viewportSize();
   const d = Math.min(2, devicePixelRatio || 1);
-  canvas.width = innerWidth * d;
-  canvas.height = innerHeight * d;
+  canvas.width = vw * d;
+  canvas.height = vh * d;
   c.setTransform(d, 0, 0, d, 0, 0);
-  cam.s = Math.min(innerWidth / 565, innerHeight / 455, Math.max(innerWidth / 1050, innerHeight / 670));
+
+  // iPad（横屏/竖屏）及桌面大屏：完整展示整座玩具岛（风车 + 左右木桥 + 全部8个方位营地不裁切）
+  const isTabletOrDesktop = vw >= 700 || Math.min(vw, vh) >= 600;
+  if (isTabletOrDesktop) {
+    cam.fullView = true;
+    cam.topPad = vh < 650 ? 84 : 102;
+    cam.bottomPad = vw < 900 ? 132 : 112;
+    const availW = Math.max(320, vw - 24);
+    const availH = Math.max(240, vh - cam.topPad - cam.bottomPad);
+    cam.s = Math.min(availW / (W + 44), availH / (H + 44));
+  } else {
+    // 小屏手机保持清晰近景跟随镜头
+    cam.fullView = false;
+    cam.topPad = 92;
+    cam.bottomPad = 178;
+    cam.s = Math.min(vw / 565, vh / 455, Math.max(vw / 1050, vh / 670));
+  }
 }
 
 function rect(x, y, w, h, r, col, lineCol = '', size = 2) {
@@ -484,10 +509,18 @@ function drawRescueAnims() {
 }
 
 function draw() {
-  const w = innerWidth / cam.s;
-  const h = innerHeight / cam.s;
-  cam.x = clamp(p.x, w * 0.34, W - w * 0.34) - w / 2;
-  cam.y = clamp(p.y, h * 0.33, H - h * 0.33) - h * (innerHeight < 490 ? 0.61 : 0.54);
+  const { vw, vh } = viewportSize();
+  const w = vw / cam.s;
+  const h = vh / cam.s;
+  if (cam.fullView) {
+    // 整座岛居中落在顶部状态栏和底部操控区之间的安全区，左右木桥与 8 个方位帐篷全可见
+    cam.x = (W - w) / 2;
+    const safeCenterY = (cam.topPad + (vh - cam.bottomPad)) / 2;
+    cam.y = H / 2 - safeCenterY / cam.s;
+  } else {
+    cam.x = clamp(p.x, w * 0.34, W - w * 0.34) - w / 2;
+    cam.y = clamp(p.y, h * 0.33, H - h * 0.33) - h * (vh < 490 ? 0.61 : 0.54);
+  }
 
   c.save();
   c.scale(cam.s, cam.s);

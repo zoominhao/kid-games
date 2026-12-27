@@ -204,16 +204,39 @@ const BASE_BUILDINGS = [
   { id: 8, icon: '🎼', name: '彩虹音乐厅', price: 8000, x: 1515, y: 970, perk: '▶ 弹木琴',   desc: '弹木琴赢真钱',   game: 'music' },
 ];
 
-// 基地 7 大玩法「真钱纸币 + 免费炮弹」双奖励配置（整体回调为耐玩节制节奏）
+// 基地 7 大玩法「真钱纸币 + 免费炮弹」双奖励配置 + 真实入场门票/材料费（认真过关净赚，乱点或半途放弃真花钱！）
 const PARK_GAME_REWARDS = {
-  bubble:     { cash: 50,  shells: [2, 3],   shellQty: 1 }, // +5角 + 1发
-  feed:       { cash: 100, shells: [3, 5],   shellQty: 1 }, // +1元 + 1发
-  sort:       { cash: 100, shells: [5],      shellQty: 1 }, // +1元 + 1发
-  clock:      { cash: 150, shells: [5, 10],  shellQty: 1 }, // +1元5角 + 1发
-  pattern:    { cash: 150, shells: [10],     shellQty: 1 }, // +1元5角 + 1发
-  music:      { cash: 200, shells: [10, 20], shellQty: 2 }, // +2元 + 2发
-  greenhouse: { cash: 200, shells: [10, 20], shellQty: 2 }, // +2元 + 2发
+  bubble:     { cash: 50,  shells: [2, 3],   shellQty: 1 }, // 免费玩 -> +5角 + 1发（零钱兜底）
+  feed:       { cash: 150, shells: [3, 5],   shellQty: 1 }, // 买零食5角 -> 奖1元5角 + 1发
+  sort:       { cash: 200, shells: [5],      shellQty: 1 }, // 火车票1元 -> 奖2元 + 1发
+  clock:      { cash: 200, shells: [5, 10],  shellQty: 1 }, // 钟楼票1元 -> 奖2元 + 1发
+  pattern:    { cash: 250, shells: [10],     shellQty: 1 }, // 天文票1元 -> 奖2元5角 + 1发
+  music:      { cash: 300, shells: [10, 20], shellQty: 2 }, // 音乐票1元 -> 奖3元 + 2发
+  greenhouse: { cash: 250, shells: [10, 20], shellQty: 2 }, // 种子+浇水施肥1元~1.5元 -> 卖花2元5角 + 2发
 };
+
+const PARK_ENTRY_FEES = {
+  bubble: 0,
+  feed: 50,
+  sort: 100,
+  clock: 100,
+  pattern: 100,
+  music: 100,
+};
+
+const GREENHOUSE_COSTS = {
+  starterSeed: 50,
+  rareSeed: 100,
+  careSupply: 50,
+};
+
+// 战斗失败「满血续打本小局（保进度）」修车/续时费：1-3关1元、4-8关2元、9-12关3元（钱不够可免费重开本关兜底）
+function waveRepairFee(stageNum = 1) {
+  const n = Math.max(1, Number(stageNum) || 1);
+  if (n <= 3) return 100;
+  if (n <= 8) return 200;
+  return 300;
+}
 
 // 🕹️ 彩虹抓娃娃机（每次 2 元 · 汉字反义词 + 启蒙英文词，抓中珍稀新动物回乐园安家！）
 const CLAW_COST = 200;
@@ -427,11 +450,22 @@ const MUSIC_NOTES = [
 ];
 
 const MUSIC_MELODIES = [
-  { title: '小星星片段', notes: [0, 0, 4, 4] },
-  { title: '两只老虎片段', notes: [0, 1, 2, 0] },
-  { title: '爬楼梯音阶', notes: [0, 1, 2, 3] },
-  { title: '彩虹跳跃曲', notes: [0, 2, 4, 5, 4] },
-  { title: '快乐小步舞', notes: [2, 2, 3, 4, 4] },
+  { title: '小星星（前奏）',     notes: [0, 0, 4, 4, 5, 5] },
+  { title: '两只老虎',           notes: [0, 1, 2, 0] },
+  { title: '玛丽有只小羊羔',     notes: [2, 1, 0, 1, 2, 2] },
+  { title: '欢乐颂',             notes: [2, 2, 3, 4, 4, 3] },
+  { title: '伦敦桥',             notes: [4, 5, 4, 3, 2, 3] },
+  { title: '粉刷匠',             notes: [4, 2, 4, 2, 4, 2] },
+  { title: '上学歌',             notes: [0, 1, 2, 0, 4] },
+  { title: '拔萝卜',             notes: [2, 2, 2, 0, 4] },
+  { title: '小燕子',             notes: [2, 4, 5, 4, 2] },
+  { title: '铃儿响叮当',         notes: [2, 2, 2, 2, 4, 0] },
+  { title: '数鸭子',             notes: [4, 2, 4, 2, 1, 0] },
+  { title: '洋娃娃和小熊跳舞',   notes: [0, 1, 2, 3, 4, 2] },
+  { title: '小毛驴',             notes: [0, 0, 0, 2, 4, 4] },
+  { title: '卖报歌',             notes: [2, 2, 2, 1, 0, 2] },
+  { title: '彩虹爬楼梯',         notes: [0, 1, 2, 3, 4, 5] },
+  { title: '小星星（尾声）',     notes: [3, 3, 2, 2, 1, 1] },
 ];
 
 function generateMusicRound(idx = 0) {
@@ -554,12 +588,12 @@ function checkSortChoice(item, boxId) {
   return Boolean(item && item.box === boxId);
 }
 
-// 4 套坦克皮肤（经典蓝星默认可用，建成涂装工坊后解锁全部炫酷涂装）
+// 4 套坦克皮肤（经典蓝星免费，其余喷漆罐首次需走真人民币收银台买下，买后永久畅换）
 const TANK_SKINS = [
-  { id: 0, name: '蓝星', body: '#209deb', top: '#69d5ff', star: '#fff599' },
-  { id: 1, name: '金龙', body: '#d97706', top: '#fcd34d', star: '#fffbeb' },
-  { id: 2, name: '糖果', body: '#ec4899', top: '#f9a8d4', star: '#fef08a' },
-  { id: 3, name: '森林', body: '#15803d', top: '#86efac', star: '#fde047' },
+  { id: 0, name: '蓝星', price: 0,   body: '#209deb', top: '#69d5ff', star: '#fff599' },
+  { id: 1, name: '金龙', price: 300, body: '#d97706', top: '#fcd34d', star: '#fffbeb' },
+  { id: 2, name: '糖果', price: 400, body: '#ec4899', top: '#f9a8d4', star: '#fef08a' },
+  { id: 3, name: '森林', price: 500, body: '#15803d', top: '#86efac', star: '#fde047' },
 ];
 
 // 乐园动物成长与上限保护：
@@ -1184,8 +1218,8 @@ function rescueReward(stageNum, waveNum, isBoss) {
   return [1000, 1500, 2000][Math.min(2, waveNum - 1)];                     // 10元, 15元, 20元
 }
 
-// 答题选错的温和微惩罚（默认扣 1 角 = 10 分，最低扣至 0 元不欠债，防止小朋友闭眼瞎蒙）
-function applyWrongPenalty(cashFen, penaltyFen = 10) {
+// 答题选错的温和微惩罚（默认扣 2 角 = 20 分，最低扣至 0 元不欠债，防止小朋友闭眼瞎蒙）
+function applyWrongPenalty(cashFen, penaltyFen = 20) {
   const cur = Math.max(0, Math.round(Number(cashFen) || 0));
   const pen = Math.max(0, Math.round(Number(penaltyFen) || 0));
   const deducted = Math.min(cur, pen);
@@ -1241,6 +1275,9 @@ if (typeof module !== 'undefined') {
     stageTimeLimit,
     BASE_BUILDINGS,
     PARK_GAME_REWARDS,
+    PARK_ENTRY_FEES,
+    GREENHOUSE_COSTS,
+    waveRepairFee,
     CLAW_COST,
     CLAW_RARE_PETS,
     CLAW_QUESTIONS,
@@ -1261,6 +1298,7 @@ if (typeof module !== 'undefined') {
     generatePatternRound,
     checkPatternChoice,
     MUSIC_NOTES,
+    MUSIC_MELODIES,
     generateMusicRound,
     BUBBLE_CHALLENGES,
     matchesBubbleChallenge,

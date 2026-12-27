@@ -1059,31 +1059,49 @@ function pauseGame() {
 
 let lastFailReason = 'timeout';
 
-// 血量归零或倒计时归零 -> 统一重试面板（保留前面进度、真钱、炮弹与乐园成果，支持重打本小局或重开本关！）
+// 血量归零或倒计时归零 -> 付修车/续时费保进度重打本小局，或免费重开本关（零卡死！）
 function failModal(reason = 'timeout') {
   lastFailReason = reason;
   const isHp = reason === 'hp';
+  const fee = waveRepairFee(save.n);
   AUDIO.playSfx('sfx-bounce', 0.85);
   AUDIO.playVoice(isHp ? 'v-repair' : 'v-time-up', { force: true });
   show(
     isHp ? `💥 第 ${wave} 小局坦克没血啦！` : `⏰ 第 ${wave} 小局时间到啦！`,
-    isHp ? '别灰心！保留前面进度，满血重新挑战本小局！' : '保留前面进度，用大炮弹凑数字更快哦！',
+    `付 ${money(fee)} 修车续打可保留本小局进度，也可免费重开本关！`,
   );
   panel.append(makeWalletStrip());
   const actions = document.createElement('div');
   actions.className = 'dialog-actions';
-  btn(actions, '🔄 满血重打本小局', () => {
-    resume();
-    retryCurrentWave();
-    ready = true;
-    notify(`🪖 第 ${wave} 小局满血再战！`);
-  }, true);
-  btn(actions, '🔁 重开本关', () => {
+  const repairBtn = btn(actions, `🔧 付 ${money(fee)} 满血续打本小局`, () => {
+    if (save.cash < fee) {
+      AUDIO.playSfx('sfx-bounce', 0.7);
+      AUDIO.playVoice('v-base-need-money', { force: true });
+      notify(`💰 钱包不够 ${money(fee)}，点「免费重开本关」赚零花钱吧！`);
+      return;
+    }
+    let paidRepair = false;
+    checkout(
+      isHp ? `第 ${wave} 小局坦克修车` : `第 ${wave} 小局加时续战`,
+      `<span class="checkout-emoji">${isHp ? '🔧' : '⏱️'}</span>`,
+      fee,
+      () => { paidRepair = true; },
+      () => {
+        if (!paidRepair) { failModal(lastFailReason); return; }
+        resume();
+        retryCurrentWave();
+        ready = true;
+        notify(`🔧 修车完成！第 ${wave} 小局满血再战！`);
+      },
+    );
+  }, save.cash >= fee);
+  repairBtn.disabled = save.cash < fee;
+  btn(actions, '🔁 免费重开本关', () => {
     resume();
     begin(false);
     ready = true;
-    notify(`🪖 第 ${save.n} 关重新出发！`);
-  });
+    notify(`🪖 第 ${save.n} 关免费重新出发！`);
+  }, save.cash < fee);
   btn(actions, '🛒 买强力炮弹', () => shop());
   btn(actions, '🏠 乐园基地', () => BASE_PARK.open(() => failModal(lastFailReason)));
   panel.append(actions);

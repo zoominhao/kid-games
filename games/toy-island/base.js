@@ -10,11 +10,11 @@ const BASE_PARK = (() => {
   // 岛上自带互动设施与 3 大花钱小铺（全部直接融进街区场景，零底栏按钮！）
   const PROPS = {
     codex:   { x: 915,  y: 1025, r: 58, label: '📖 图鉴' },
-    picnic:  { x: 845,  y: 805,  r: 68, label: '🧺 分零食' },
-    fountain:{ x: 1100, y: 760,  r: 68, label: '🫧 吹泡泡' },
-    train:   { x: 1790, y: 970,  r: 72, label: '🚂 分类秀' },
+    picnic:  { x: 845,  y: 805,  r: 68, label: '🧺 野餐 5角' },
+    fountain:{ x: 1100, y: 760,  r: 68, label: '🫧 免费泡泡' },
+    train:   { x: 1790, y: 970,  r: 72, label: '🚂 分类 1元' },
     altar:   { x: 1100, y: 580,  r: 62, label: '✨ 3合1进化' },
-    claw:    { x: 910,  y: 485,  r: 68, label: '🕹️ 抓娃娃' },
+    claw:    { x: 910,  y: 485,  r: 68, label: '🕹️ 抓娃娃 2元' },
     hat:     { x: 1295, y: 985,  r: 64, label: '🎀 帽子店' },
     decor:   { x: 695,  y: 1005, r: 64, label: '🌸 装饰铺' },
   };
@@ -39,7 +39,7 @@ const BASE_PARK = (() => {
   let ledSprite = null;        // 🐾 当前被小朋友牵着逛乐园的小动物
   let activeCompanion = null;  // 🐾 当前陪伴一起玩建筑小游戏的小动物主角
   let lastNow = 0;
-  let coinDropTimer = 4.5;
+  let coinDropTimer = 10.0;
 
   // 平滑拖动探索镜头状态
   let camX = 550, camY = 500;
@@ -82,14 +82,33 @@ const BASE_PARK = (() => {
     };
   }
 
-  // 答题选错统一温和微惩罚：扣 1 角（不欠债），防止小朋友闭眼乱点瞎蒙！
+  // 答题选错统一温和微惩罚：扣 2 角（不欠债），防止小朋友闭眼乱点瞎蒙！
   function deductWrongPenalty() {
-    const pen = applyWrongPenalty(save.cash, 10);
+    const pen = applyWrongPenalty(save.cash, 20);
     save.cash = pen.cash;
     store();
     updateBaseHeader();
     hud();
     return pen.deducted;
+  }
+
+  // 🎟️ 乐园小游戏入场门票/零食采购扣费（余额不足提醒去免费吹泡泡或打坦克赚钱，永不卡死）
+  function chargeEntry(gameKey, label) {
+    const fee = (typeof PARK_ENTRY_FEES !== 'undefined' && PARK_ENTRY_FEES[gameKey]) || 0;
+    if (fee <= 0) return true;
+    if (save.cash < fee) {
+      AUDIO.playSfx('sfx-bounce', 0.72);
+      AUDIO.playVoice('v-base-need-money', { force: true });
+      notify(`💰 ${label}需要 ${money(fee)}（还差 ${money(fee - save.cash)}），去喷泉免费吹泡泡或打坦克赚钱吧！`);
+      return false;
+    }
+    save.cash -= fee;
+    store();
+    updateBaseHeader();
+    hud();
+    AUDIO.playCoinSlot();
+    notify(`🎟️ ${label} -${money(fee)}`);
+    return true;
   }
 
   // 获取当前陪伴主角（优先当前牵着的小动物，其次乐园首位小动物，兜底小兔）
@@ -767,7 +786,7 @@ const BASE_PARK = (() => {
     if (crowns.length && parkCoins.length < 4) {
       coinDropTimer -= dt;
       if (coinDropTimer <= 0) {
-        coinDropTimer = 6.5;
+        coinDropTimer = 14.0;
         const giver = crowns[Math.floor(Math.random() * crowns.length)];
         const val = crownCoinValue(giver.stars);
         parkCoins.push({ x: clamp(giver.x + (Math.random() - 0.5) * 44, 240, PW - 240), y: clamp(giver.y + 20, 200, PH - 200), value: val, age: 0 });
@@ -1138,6 +1157,7 @@ const BASE_PARK = (() => {
     makeRewardBanner,
     grantParkReward,
     deductWrongPenalty,
+    chargeEntry,
     getCompanion,
     normalizeAllParkAnimals,
     recordRescuedCodex,

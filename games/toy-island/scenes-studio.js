@@ -84,8 +84,8 @@ const PARK_SCENES_STUDIO = (() => {
         caliperCm = rulerQ.cm;
       }
 
-      show(`🌱 阳光玻璃温室 · 已收获 ${gh.harvested || 0} 棵`);
-      panel.append(api.makePetHostBar(lastReward ? '鲜花盛开结果啦！我们是最佳小园丁！' : '阳光照进玻璃花房啦，一起浇水并用木尺量身高吧！', Boolean(lastReward)));
+      show(`🌱 阳光玻璃温室 · 已收获 ${gh.harvested || 0} 棵 · 👜 ${money(save.cash)}`);
+      panel.append(api.makePetHostBar(lastReward ? '鲜花盛开结果啦！卖花赚到零花钱啦！' : '买花种、买清水花肥用心照料，盛开就能卖花赚零花钱！', Boolean(lastReward)));
       if (lastReward) panel.append(api.makeRewardBanner(lastReward, '🌻 鲜花盛开大丰收'));
 
       const { cv, g } = makeStageCanvas(W, H);
@@ -106,18 +106,28 @@ const PARK_SCENES_STUDIO = (() => {
         grid.className = 'plant-grid';
         for (const pl of GREENHOUSE_PLANTS) {
           const unlocked = pl.starter || ownedSeeds.includes(pl.id);
+          const seedCost = pl.starter ? GREENHOUSE_COSTS.starterSeed : GREENHOUSE_COSTS.rareSeed;
           const pb = document.createElement('button');
           pb.type = 'button';
           pb.className = 'plant-pick-btn' + (unlocked ? '' : ' locked');
           pb.disabled = !unlocked;
-          pb.innerHTML = `<span>${pl.icon}</span><b>${unlocked ? `种 ${pl.name}` : `🔒 ${pl.name}（打木箱）`}</b>`;
+          pb.innerHTML = `<span>${pl.icon}</span><b>${unlocked ? `种 ${pl.name} · ${money(seedCost)}` : `🔒 ${pl.name}（打木箱）`}</b>`;
           pb.onclick = () => {
+            if (save.cash < seedCost) {
+              AUDIO.playSfx('sfx-bounce', 0.7);
+              AUDIO.playVoice('v-base-need-money', { force: true });
+              wrongTip = `💰 买 ${pl.name} 种子需要 ${money(seedCost)}，先去喷泉免费吹泡泡或打坦克赚零花钱吧！`;
+              renderModal();
+              return;
+            }
+            save.cash -= seedCost;
             lastReward = null; wrongTip = '';
             save.greenhouse.plantId = pl.id;
             save.greenhouse.stage = 0;
             growCm = 4;
-            store();
-            AUDIO.playSfx('sfx-select', 0.7);
+            store(); hud();
+            AUDIO.playCoinSlot();
+            notify(`🌱 买下 ${pl.name} 种子 -${money(seedCost)}`);
             if (pl.voice) AUDIO.playVoice(pl.voice, { force: true });
             renderModal();
           };
@@ -125,19 +135,30 @@ const PARK_SCENES_STUDIO = (() => {
         }
         panel.append(grid);
       } else if (gh.stage === 0) {
+        const careFee = GREENHOUSE_COSTS.careSupply;
         const qLine = document.createElement('p');
         qLine.style.margin = '4px 0 6px';
-        qLine.innerHTML = `<b>${plant.name}小嫩芽：${plant.careQ}</b>`;
+        qLine.innerHTML = `<b>${plant.name}小嫩芽：${plant.careQ}</b> <small style="color:#7c4a21;">（每次浇水/施肥材料费 ${money(careFee)}）</small>`;
         panel.append(qLine);
         const opts = [{ label: plant.good, ok: true }, { label: plant.bad, ok: false }].sort(() => Math.random() - 0.5);
         const row = document.createElement('div');
         row.className = 'dialog-actions';
         for (const o of opts) {
-          btn(row, o.label, () => {
+          btn(row, `${o.label} · ${money(careFee)}`, () => {
+            if (save.cash < careFee) {
+              AUDIO.playSfx('sfx-bounce', 0.7);
+              AUDIO.playVoice('v-base-need-money', { force: true });
+              wrongTip = `💰 买浇水/施肥材料需要 ${money(careFee)}，钱包余额不够啦，先去吹泡泡或打坦克赚点零花钱！`;
+              renderModal();
+              return;
+            }
+            save.cash -= careFee;
+            store(); hud();
             if (o.ok) {
               wrongTip = '';
               waterAnim = 1.0;
               AUDIO.playSpray(false);
+              notify(`💧 买材料照料小苗 -${money(careFee)}`);
               AUDIO.playVoiceSequence(['v-plant-grow', 'v-greenhouse-ruler'], { force: true });
               for (let k = 0; k < 18; k++) {
                 drops.push({ x: 345 + (Math.random() - 0.5) * 28, y: 112, vx: -35 - Math.random() * 25, vy: 55 + Math.random() * 65, life: 0.7 });
@@ -152,10 +173,9 @@ const PARK_SCENES_STUDIO = (() => {
                 renderModal();
               }, 520));
             } else {
-              const ded = api.deductWrongPenalty();
               AUDIO.playSfx('sfx-bounce', 0.7);
               AUDIO.playVoice('v-greenhouse-wrong', { cooldownMs: 2200 });
-              wrongTip = ded ? '不对哦（扣 1 角）！这样照顾小苗会难过的，换另一种试试！' : '这样照顾小苗会难过的，换另一种试试！';
+              wrongTip = `不对哦！白花了 ${money(careFee)} 材料费，小苗会难过的，换另一种试试！`;
               renderModal();
             }
           }, true);
@@ -185,7 +205,7 @@ const PARK_SCENES_STUDIO = (() => {
               const ded = api.deductWrongPenalty();
               AUDIO.playSfx('sfx-bounce', 0.7);
               AUDIO.playVoice('v-ruler-wrong', { cooldownMs: 2200 });
-              wrongTip = ded ? '量错啦（扣 1 角）！顺着红色水平虚线看左侧木尺刻度哦！' : '顺着红色水平虚线再数数左侧木尺刻度！';
+              wrongTip = ded ? `量错啦（扣 ${money(ded)}）！顺着红色水平虚线看左侧木尺刻度哦！` : '顺着红色水平虚线再数数左侧木尺刻度！';
               renderModal();
             }
           };
@@ -309,6 +329,7 @@ const PARK_SCENES_STUDIO = (() => {
   // 6. 🕰️ 真·布谷鸟钟楼车站（摇晃钟摆 + 齿轮 + 答对布谷鸟开门弹跳报时 & 火车出洞！）
   // ═══════════════════════════════════════════════════════════════════════
   function openClockGame(api) {
+    if (!api.chargeEntry('clock', '🕰️ 布谷鸟钟楼车票')) return;
     api.stopPark();
     stopScene();
     const round = generateClockRound(api.nextIdx('clock'));
@@ -357,14 +378,14 @@ const PARK_SCENES_STUDIO = (() => {
             const ded = api.deductWrongPenalty();
             AUDIO.playSfx('sfx-bounce', 0.7);
             AUDIO.playVoice('v-clock-wrong', { cooldownMs: 2500 });
-            if (ded) notify('⚠️ 选错时间 -1角，仔细看红短针和蓝长针！');
+            if (ded) notify(`⚠️ 选错时间 -${money(ded)}，仔细看红短针和蓝长针！`);
             refreshUI(opt.digital);
           }
         };
         row.append(b);
       }
       actions.replaceChildren();
-      if (solved) btn(actions, '🕰️ 下一班列车', () => openClockGame(api), true);
+      if (solved) btn(actions, `🕰️ 下一班列车 (${money(PARK_ENTRY_FEES.clock)})`, () => openClockGame(api), true);
       btn(actions, '⬅️ 回乐园', () => { stopScene(); api.backToPark(); });
     }
     refreshUI();
@@ -453,6 +474,7 @@ const PARK_SCENES_STUDIO = (() => {
   // 7. 🔭 真·黄铜望远镜星空目镜（夜空星河 + 星座连线 + 答对宝石星化作流星飞入点亮！）
   // ═══════════════════════════════════════════════════════════════════════
   function openPatternGame(api) {
+    if (!api.chargeEntry('pattern', '🔭 星空天文台门票')) return;
     api.stopPark();
     stopScene();
     const round = generatePatternRound(api.nextIdx('pattern'));
@@ -500,14 +522,14 @@ const PARK_SCENES_STUDIO = (() => {
             const ded = api.deductWrongPenalty();
             AUDIO.playSfx('sfx-bounce', 0.7);
             AUDIO.playVoice('v-pattern-wrong', { cooldownMs: 2500 });
-            if (ded) notify('⚠️ 选错规律 -1角，再看看星空排列！');
+            if (ded) notify(`⚠️ 选错规律 -${money(ded)}，再看看星空排列！`);
             refreshUI(ch);
           }
         };
         row.append(b);
       }
       actions.replaceChildren();
-      if (solved) btn(actions, '🔭 观测下一片星空', () => openPatternGame(api), true);
+      if (solved) btn(actions, `🔭 观测下一片星空 (${money(PARK_ENTRY_FEES.pattern)})`, () => openPatternGame(api), true);
       btn(actions, '⬅️ 回乐园', () => { stopScene(); api.backToPark(); });
     }
     refreshUI();
@@ -572,9 +594,12 @@ const PARK_SCENES_STUDIO = (() => {
   // 8. 🎼 真·聚光灯彩虹木琴舞台（3D 梯形木琴 + 实体木槌挥动敲击 + 宠物伴舞！）
   // ═══════════════════════════════════════════════════════════════════════
   function openMusicGame(api) {
+    if (!api.chargeEntry('music', '🎼 彩虹音乐厅门票')) return;
     api.stopPark();
     stopScene();
-    const round = generateMusicRound(api.nextIdx('music'));
+    const songIdx = api.nextIdx('music');
+    const round = generateMusicRound(songIdx);
+    const songNo = (songIdx % MUSIC_MELODIES.length) + 1;
     let stepIdx = 0, playingDemo = false, solved = false, rw = null;
     const W = 540, H = 296;
     const keyBounce = MUSIC_NOTES.map(() => 0);
@@ -599,7 +624,7 @@ const PARK_SCENES_STUDIO = (() => {
     }
 
     AUDIO.playVoice('v-music-open', { force: true });
-    show(`🎼 彩虹木琴音乐厅 · ${round.title}`);
+    show(`🎼 彩虹音乐厅 · 《${round.title}》（${songNo}/${MUSIC_MELODIES.length}）`);
     const hostEl = api.makePetHostBar('先听示范旋律，再直接点舞台上的彩虹木琴音条敲出一样的音符！', false);
     panel.append(hostEl);
 
@@ -625,7 +650,7 @@ const PARK_SCENES_STUDIO = (() => {
 
     function refreshActions() {
       actions.replaceChildren();
-      if (solved) btn(actions, '🎼 下一首演唱会', () => openMusicGame(api), true);
+      if (solved) btn(actions, `🎼 下一首演唱会 (${money(PARK_ENTRY_FEES.music)})`, () => openMusicGame(api), true);
       else btn(actions, '🔊 再听一遍示范', playDemo, true);
       btn(actions, '⬅️ 回乐园', () => { stopScene(); api.backToPark(); });
     }
@@ -674,13 +699,15 @@ const PARK_SCENES_STUDIO = (() => {
       rRect(g, 0, 0, 32, H, 10, '#991b1b', '#4f2a10', 2);
       rRect(g, W - 32, 0, 32, H, 10, '#991b1b', '#4f2a10', 2);
 
-      // 舞台伴舞小动物 + 旋律进度指示灯
+      // 舞台伴舞小动物 + 动态居中旋律进度指示灯（适配 4~6 音符全部 16 首儿歌！）
       const danceY = solved || mallet.strike > 0.2 ? Math.abs(Math.sin(now * 10)) * 10 : Math.sin(now * 3) * 3;
-      txt(g, api.getCompanion().icon, 92, 62 - danceY, 40, '#fff', '');
+      txt(g, api.getCompanion().icon, 86, 62 - danceY, 40, '#fff', '');
+      const dotGap = Math.min(44, 300 / Math.max(1, round.notes.length));
+      const dotStart = 310 - ((round.notes.length - 1) * dotGap) / 2;
       round.notes.forEach((nid, i) => {
-        const dx = 185 + i * 44;
-        circ(g, dx, 58, 16, i < stepIdx ? MUSIC_NOTES[nid].col : 'rgba(255,255,255,0.16)', '#fde047', 2);
-        txt(g, i < stepIdx ? MUSIC_NOTES[nid].num : '♪', dx, 59, 14, '#fff', '');
+        const dx = dotStart + i * dotGap;
+        circ(g, dx, 58, 15, i < stepIdx ? MUSIC_NOTES[nid].col : 'rgba(255,255,255,0.16)', '#fde047', 2);
+        txt(g, i < stepIdx ? MUSIC_NOTES[nid].num : '♪', dx, 59, 13.5, '#fff', '');
       });
 
       // 木琴底座胡桃木支架横梁
@@ -851,11 +878,13 @@ const PARK_SCENES_STUDIO = (() => {
   function openSkinModal(api) {
     api.stopPark();
     stopScene();
+    if (!Array.isArray(save.ownedSkins)) save.ownedSkins = [0];
+    if (!save.ownedSkins.includes(0)) save.ownedSkins.push(0);
     const W = 540, H = 230;
     const mist = [];
     AUDIO.playVoice('v-skin-open', { force: true });
 
-    show('🎨 坦克喷漆车库 · 旋转转盘', '选一罐酷炫喷漆，给你的玩具坦克现场重新喷涂！');
+    show(`🎨 坦克喷漆车库 · 👜 钱包 ${money(save.cash)}`, '经典蓝星免费，炫酷喷漆罐用真人民币买下后永久畅换！');
     const { cv, g } = makeStageCanvas(W, H);
     panel.append(cv);
 
@@ -868,29 +897,54 @@ const PARK_SCENES_STUDIO = (() => {
     btn(actions, '⬅️ 回乐园', () => { stopScene(); api.backToPark(); }, true);
     panel.append(actions);
 
+    function triggerSpray(sk) {
+      for (let i = 0; i < 28; i++) {
+        mist.push({
+          x: 270 + (Math.random() - 0.5) * 120,
+          y: 122 + (Math.random() - 0.5) * 58,
+          r: 10 + Math.random() * 16,
+          col: sk.body,
+          life: 0.75 + Math.random() * 0.25,
+        });
+      }
+      AUDIO.playSpray(true);
+      AUDIO.playVoice('v-base-skin', { force: true });
+    }
+
     function refreshCans() {
       bar.replaceChildren();
       for (const sk of TANK_SKINS) {
+        const owned = sk.price === 0 || save.ownedSkins.includes(sk.id);
         const sb = document.createElement('button');
         sb.type = 'button';
         sb.className = 'skin-btn' + ((save.skin || 0) === sk.id ? ' active' : '');
         sb.style.background = sk.body;
-        sb.textContent = `🥫 ${sk.name}`;
+        sb.textContent = owned ? `🥫 ${sk.name}` : `🥫 ${sk.name} · ${money(sk.price)}`;
         sb.onclick = () => {
-          save.skin = sk.id;
-          store();
-          for (let i = 0; i < 28; i++) {
-            mist.push({
-              x: 270 + (Math.random() - 0.5) * 120,
-              y: 122 + (Math.random() - 0.5) * 58,
-              r: 10 + Math.random() * 16,
-              col: sk.body,
-              life: 0.75 + Math.random() * 0.25,
-            });
+          if (owned) {
+            save.skin = sk.id;
+            store();
+            triggerSpray(sk);
+            refreshCans();
+            return;
           }
-          AUDIO.playSpray(true);
-          AUDIO.playVoice('v-base-skin', { force: true });
-          refreshCans();
+          if (save.cash < sk.price) {
+            AUDIO.playSfx('sfx-bounce', 0.7);
+            AUDIO.playVoice('v-base-need-money', { force: true });
+            notify(`💰 买 ${sk.name} 喷漆需要 ${money(sk.price)}，钱包还差 ${money(sk.price - save.cash)}！`);
+            return;
+          }
+          stopScene();
+          checkout(
+            `${sk.name}坦克喷漆罐`, `<span class="checkout-emoji">🥫</span>`, sk.price,
+            () => {
+              if (!save.ownedSkins.includes(sk.id)) save.ownedSkins.push(sk.id);
+              save.skin = sk.id;
+              store();
+              AUDIO.playVoice('v-base-skin', { force: true });
+            },
+            () => openSkinModal(api),
+          );
         };
         bar.append(sb);
       }

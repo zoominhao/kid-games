@@ -624,6 +624,7 @@ const PARK_SCENES_ARCADE = (() => {
   // 3. 🧺 真·草地红白格子布野餐分零食（点小碗零食抛物线飞入 + 开心干饭/委屈敲碗动画）
   // ═══════════════════════════════════════════════════════════════════════
   function openFeedGame(api) {
+    if (!api.chargeEntry('feed', '🧺 买一篮野餐零食')) return;
     api.stopPark();
     stopScene();
     api.normalizeAllParkAnimals();
@@ -691,7 +692,7 @@ const PARK_SCENES_ARCADE = (() => {
         }, true);
         eatBtn.disabled = rem > 0;
       } else {
-        btn(actions, '🧺 再来一顿野餐', () => openFeedGame(api), true);
+        btn(actions, `🧺 再买一篮零食 (${money(PARK_ENTRY_FEES.feed)})`, () => openFeedGame(api), true);
       }
       btn(actions, '⬅️ 回乐园', () => { stopScene(); api.backToPark(); });
     }
@@ -821,6 +822,7 @@ const PARK_SCENES_ARCADE = (() => {
   // 4. 🚂 真·木轨货运小火车分类站（站台点选玩具 → 抛物线装进彩绘车厢 → 鸣笛冒烟整列发车！）
   // ═══════════════════════════════════════════════════════════════════════
   function openSortGame(api) {
+    if (!api.chargeEntry('sort', '🚂 货运火车站门票')) return;
     api.stopPark();
     stopScene();
     const set = MULTI_SORT_SETS[api.nextIdx('sort') % MULTI_SORT_SETS.length];
@@ -890,7 +892,7 @@ const PARK_SCENES_ARCADE = (() => {
       });
       actions.replaceChildren();
       if (roundDone && !setDone) btn(actions, `🪄 魔法变身：${set.rules[ruleIdx + 1].label}！`, () => switchDimension(ruleIdx + 1, false), true);
-      else if (setDone) btn(actions, '🎲 换一组新玩具', () => openSortGame(api), true);
+      else if (setDone) btn(actions, `🎲 换一组新玩具 (${money(PARK_ENTRY_FEES.sort)})`, () => openSortGame(api), true);
       else btn(actions, '🔊 听分类规则', () => AUDIO.playVoice(rule.voice, { force: true }));
       btn(actions, '⬅️ 回乐园', () => { stopScene(); api.backToPark(); });
     }
@@ -955,7 +957,7 @@ const PARK_SCENES_ARCADE = (() => {
         const ded = api.deductWrongPenalty();
         AUDIO.playSfx('sfx-bounce', 0.72);
         AUDIO.playVoice('v-sort-wrong', { cooldownMs: 2500 });
-        if (ded) notify('⚠️ 放错车厢 -1角，再观察规律！');
+        if (ded) notify(`⚠️ 放错车厢 -${money(ded)}，再观察规律！`);
       }
     };
 

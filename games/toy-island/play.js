@@ -12,6 +12,11 @@ let save = {
   poemIdx: 0,      // 小学生必背 75 首古诗进度序号
   bank: { principal: 0, interest: 0 },            // 🏦 金币银行存钱罐
   greenhouse: { plantId: null, stage: 0, harvested: 0 }, // 🌱 魔法温室种植进度
+  decors: [],      // 🌸 已购买的大岛场景装饰 id 列表
+  ownedHats: [],   // 🎀 已解锁的小动物装扮帽 id 列表
+  seeds: [],       // 🌱 战场捡回的神秘植物种子 id 列表
+  plantCounts: {}, // 🌻 温室累计收获每种植物的数量 { sunflower: 2, ... }
+  gems: {},        // 💎 战场搜藏的 8 种科普宝石数量 { ruby: 1, diamond: 1, ... }
   skin: 0,         // 坦克涂装皮肤 id
   sound: true,
   homes: [],
@@ -268,7 +273,7 @@ function bindControls() {
       return;
     }
     if (e.key === ' ' && document.activeElement.tagName === 'BUTTON' && document.activeElement !== fire) return;
-    if ([' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'w', 'a', 's', 'd', 'e'].includes(e.key)) {
+    if ([' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'w', 'a', 's', 'd'].includes(e.key)) {
       e.preventDefault();
       if (e.key === ' ') {
         if (e.repeat) return;
@@ -277,12 +282,12 @@ function bindControls() {
         unlock();
       }
       keys.add(e.key);
-      if (e.key === 'e') special();
     }
   };
   window.onkeyup = (e) => keys.delete(e.key);
   window.onblur = () => {
     resetControls();
+    AUDIO.setEngineMoving(false);
     if (ready && !panel.open) pauseGame();
   };
   document.onvisibilitychange = () => {
@@ -301,11 +306,11 @@ function bindControls() {
       notify('🔊 声音已开启');
     } else {
       AUDIO.stopVoice();
+      AUDIO.setEngineMoving(false);
       notify('🔇 已静音');
     }
     hud();
   };
-  $('special').onclick = special;
   panel.oncancel = (e) => {
     e.preventDefault();
     if (completed) victory();
@@ -317,20 +322,6 @@ function repair(n) {
   const old = p.hp;
   p.hp = heal(old, n);
   if (p.hp > old) label(p, `+${p.hp - old} 血`, '#83ffc6');
-}
-
-// 冰冻护盾波：清敌弹 + 冰冻敌人 + 护盾（绝不破坏精准凑血）
-function special() {
-  if (save.n < 2 || p.charge < 100) return;
-  p.charge = 0;
-  p.shield = 4;
-  shake = 5;
-  shots = shots.filter((b) => !b.hostile);
-  for (const e of enemies) e.slow = 4.5;
-  burst(p, '#aeffff', 40);
-  AUDIO.playSfx('sfx-select', 0.8);
-  notify('冰冻护盾波！敌人变慢啦，慢慢算！');
-  $('special').blur();
 }
 
 function setupMission() {
@@ -431,11 +422,25 @@ function missionStep(dt) {
     if (gap < 130 + has(1) * 200 + (save.pal === 1 ? 220 : 0) || (d.cash && (d.age > 2.2 || clearTime))) {
       Object.assign(d, shift(d, angle(d, p), Math.min(gap, dt * 560)));
     }
-    if (gap < 34) {
+    if (gap < 36) {
       d.done = true;
       if (d.kit) {
         repair(d.kit);
         AUDIO.playSfx('sfx-select', 0.65);
+      } else if (d.seed) {
+        if (!Array.isArray(save.seeds)) save.seeds = [];
+        if (!save.seeds.includes(d.seed.id)) save.seeds.push(d.seed.id);
+        store();
+        AUDIO.playSfx('sfx-coin', 0.85);
+        label(p, `🌱 ${d.seed.name}种子!`, '#86efac');
+        notify(`🌱 捡到【${d.seed.name}】种子！回魔法温室种下吧`);
+      } else if (d.gem) {
+        if (!save.gems || typeof save.gems !== 'object') save.gems = {};
+        save.gems[d.gem.id] = (save.gems[d.gem.id] || 0) + 1;
+        store();
+        AUDIO.playSfx('sfx-coin', 0.9);
+        label(p, `${d.gem.icon} ${d.gem.name}!`, '#fde047');
+        notify(`${d.gem.icon} 搜藏到【${d.gem.name}】！回乐园大百科看看`);
       } else {
         save.cash += d.cash;
         store();
@@ -559,10 +564,6 @@ function hud() {
     sndBtn.classList.toggle('muted', !save.sound);
   }
 
-  $('special').hidden = poemStage || save.n < 2;
-  $('special').disabled = p.charge < 100;
-  $('special').textContent = p.charge >= 100 ? '冰冻波' : `冰冻 ${p.charge}%`;
-
   if (!poemStage) updateCooldownUi();
 
   // 战斗中不再显示重复的「目标 X」顶部胶囊，避免切目标闪烁；仅在开局/营救/石拱门开启/选帮手时出现
@@ -638,6 +639,7 @@ function offerPerks(previous = []) {
 
 function show(title, desc = '') {
   resetControls();
+  AUDIO.setEngineMoving(false);
   panel.classList.remove('park-dialog');
   panel.replaceChildren();
   const h = document.createElement('h2');
@@ -1080,7 +1082,7 @@ function finish() {
     }
   }
   rescueAnims = [];
-  const clearBonus = (save.homes.includes(3) ? 500 : 200) + drops.reduce((s, d) => s + (d.cash || 0), 0);
+  const clearBonus = (save.homes.includes(3) ? 200 : 100) + drops.reduce((s, d) => s + (d.cash || 0), 0);
   save.cash += clearBonus;
   // 🏦 若建成金币银行且有存款，每过一关自动涨 20% 成长利息！
   if (save.homes.includes(3) && save.bank && save.bank.principal > 0) {

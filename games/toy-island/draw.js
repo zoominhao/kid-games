@@ -787,6 +787,17 @@ function drawRmbDrop(d) {
     text('+', d.x, d.y, 18, cream, '#146952');
     return;
   }
+  if (d.seed) {
+    circle(d.x, d.y, 17, '#dcfce7ee', '#16a34a', 2.8);
+    text('🌱', d.x, d.y, 19, cream, '');
+    return;
+  }
+  if (d.gem) {
+    const glow = 18 + Math.sin(t * 7 + d.x) * 2.5;
+    circle(d.x, d.y, glow, d.gem.color + '44', '#fffdf0', 2.5);
+    text(d.gem.icon, d.x, d.y + 1, 20, cream, '');
+    return;
+  }
   const bill = splitToBills(d.cash)[0] || RMB_BILLS[1];
   drawRmbSprite(d.x, d.y, bill, 1);
 }
@@ -965,7 +976,10 @@ function tank(o) {
     });
 
     // 炮塔顶盖
-    circle(0, 0, 15, o.flash > 0 ? 'white' : paint[0], ink, 2.5);
+    if (me && o.hurtFlash > 0) {
+      circle(0, 0, 34, 'rgba(239, 68, 68, 0.45)', '#ef4444', 4);
+    }
+    circle(0, 0, 15, o.flash > 0 ? 'white' : (me && o.hurtFlash > 0 ? '#ff6b6b' : paint[0]), ink, 2.5);
     circle(-2, -3, 11, paint[1]);
     if (me) {
       text(String(selectedShell), 0, 0, 17, '#15304a', '#fffce8');

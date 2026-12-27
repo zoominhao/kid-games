@@ -96,7 +96,7 @@ function begin(withEnterAnim = false) {
   const startY = withEnterAnim ? 420 : 545;
   p = {
     x: startX, y: startY, hp: 100, a: withEnterAnim ? 0 : -Math.PI / 2, body: withEnterAnim ? 0 : -Math.PI / 2,
-    cd: 0, immune: 2.2, kick: 0, shield: 0, charge: 0, cheer: 0, wheel: 0,
+    cd: 0, immune: 2.2, kick: 0, shield: 0, charge: 0, cheer: 0, wheel: 0, hurtFlash: 0,
   };
   tankTrail = Array.from({ length: 14 }, (_, i) => ({ x: p.x - (withEnterAnim ? i * 6 : 0), y: p.y + (withEnterAnim ? 0 : i * 6), body: p.body }));
   if (save.homes.includes(0)) p.shield = 6;
@@ -142,7 +142,7 @@ function startGatePoemSeal(poemObj = null, isPractice = false) {
     totalChars,
     hitChars: 0,
     startedAt: t,
-    reward: 500, // 每首诗破封奖 5 元
+    reward: 200, // 每首诗破封奖 2 元（回调为耐玩节制节奏）
   };
   for (const tg of targets) {
     tg.spawnAge = 0;
@@ -345,15 +345,18 @@ function consumePaidShell(power) {
 
 function hurt(d) {
   if (p.immune > 0 || p.shield > 0 || clearTime || poemStage || gateOpen) return;
-  const dmg = Math.max(2, d - 2 * has(2));
+  const dmg = Math.max(4, d - 2 * has(2));
   p.hp = Math.max(0, p.hp - dmg);
-  p.immune = 1.25;
-  shake = 5;
-  label(p, `-${dmg}`, '#ffb0a1');
-  AUDIO.playSfx('sfx-hit', 0.5);
+  p.immune = 0.95;
+  p.hurtFlash = 0.28;
+  shake = 9;
+  burst(p, '#ff6b6b', 10);
+  label(p, `-${dmg}`, '#ff7875');
+  AUDIO.playPlayerHit();
   if (p.hp <= 0) {
     p.hp = 0;
     failed = true;
+    AUDIO.setEngineMoving(false);
     burst(p, '#ff6b6b', 26);
     AUDIO.playSfx('sfx-boom', 0.85);
     hud();
@@ -420,7 +423,11 @@ function damage(e, power) {
   const coinBonus = enemyKillReward(save.n, e.boss) * (1 + has(6));
   drops.push({ ...point(e.x, e.y), cash: coinBonus, age: 0 });
   if (typeof spawnBillBurst === 'function') spawnBillBurst(e, coinBonus);
-  p.charge = Math.min(100, p.charge + 35);
+  // 💎 击破敌车（35%）或 Boss（100%）随机掉落一颗科普宝石收藏！
+  if (typeof GEM_CATALOG !== 'undefined' && (e.boss || Math.random() < 0.35)) {
+    const gem = rand(GEM_CATALOG);
+    drops.push({ x: e.x + 22, y: e.y - 12, gem, age: 0 });
+  }
   if (has(7)) repair(6);
 }
 
@@ -440,12 +447,13 @@ function shoot(o, a, v, power, hostile = false, target = null) {
 
 function playerStep(dt) {
   const { x, y } = steer();
+  let moved = 0;
   if (x || y) {
     p.body = Math.atan2(y, x);
     const spd = 212 + 26 * has(0) + (save.pal === 0 ? 22 : 0);
     const ox = p.x, oy = p.y;
     move(p, p.body, dt * spd * Math.min(1, Math.hypot(x, y)));
-    const moved = Math.hypot(p.x - ox, p.y - oy);
+    moved = Math.hypot(p.x - ox, p.y - oy);
     if (moved > 0.5) {
       p.wheel = (p.wheel || 0) + moved * 0.25;
       const head = tankTrail[0];
@@ -467,9 +475,10 @@ function playerStep(dt) {
       fx.push({ ...shift(p, p.body, -19), a: p.body, v: 0, life: 0.5, track: true });
     }
   }
+  AUDIO.setEngineMoving(moved > 0.4);
   oneCd = Math.max(0, oneCd - dt);
-  for (const k of ['immune', 'kick', 'cd', 'shield', 'cheer']) {
-    p[k] = Math.max(0, p[k] - dt * (k === 'kick' ? 7 : 1));
+  for (const k of ['immune', 'kick', 'cd', 'shield', 'cheer', 'hurtFlash']) {
+    p[k] = Math.max(0, (p[k] || 0) - dt * (k === 'kick' ? 7 : 1));
   }
   aim();
 }
@@ -560,10 +569,10 @@ function attack(e) {
     e.dash = 0.45;
   } else if (boss) {
     const total = z === 0 ? 6 : z === 1 ? 8 : 10;
-    for (let i = 0; i < total; i++) shoot(e, e.a + i * TAU / total, 138, 10, true);
+    for (let i = 0; i < total; i++) shoot(e, e.a + i * TAU / total, 146, 20, true);
   } else {
     const pattern = e.type === 4 ? [-0.28, 0, 0.28] : [0];
-    for (const a of pattern) shoot(e, e.a + a, e.type === 5 ? 255 : 145, e.type === 2 ? 12 : 7, true);
+    for (const a of pattern) shoot(e, e.a + a, e.type === 5 ? 255 : 152, e.type === 2 ? 22 : 15, true);
   }
   e.phase++;
   e.cd = boss ? 1.85 : save.n === 1 ? 3.5 : 2.3 + Math.random();
@@ -599,7 +608,7 @@ function enemyStep(e, dt) {
     if (e !== other && dist(e, other) < 58) move(e, angle(other, e), dt * 80);
   }
   if (gap < (e.boss ? 58 : 40)) {
-    hurt(8);
+    hurt(18);
     move(e, angle(p, e), dt * 180);
   }
 }
@@ -617,7 +626,15 @@ function bulletStep(b, dt) {
   if (wall && wall.kind !== 'pond') {
     if (--wall.hp === 0) {
       burst(wall, '#ffa949');
-      if (wall.kind === 'box') drops.push({ ...point(wall.x, wall.y), kit: 30, age: 0 });
+      if (wall.kind === 'box') {
+        drops.push({ ...point(wall.x, wall.y), kit: 30, age: 0 });
+        // 🌱 打碎木箱 50% 掉落神秘温室植物种子！
+        if (typeof GREENHOUSE_PLANTS !== 'undefined' && Math.random() < 0.5) {
+          const seedPool = GREENHOUSE_PLANTS.filter((pl) => !pl.starter);
+          const picked = rand(seedPool.length ? seedPool : GREENHOUSE_PLANTS);
+          drops.push({ x: wall.x + 20, y: wall.y - 10, seed: picked, age: 0 });
+        }
+      }
     }
     b.life = 0;
     return;
@@ -714,15 +731,19 @@ function bulletStep(b, dt) {
     } else {
       tgt.wobble = 0.55;
       poemStage.wrongStreak = (poemStage.wrongStreak || 0) + 1;
+      const pen = applyWrongPenalty(save.cash, 10);
+      save.cash = pen.cash;
+      store();
+      hud();
       burst(tgt, '#cbd5e1', 8);
       AUDIO.playSfx('sfx-bounce', 0.7);
       if (poemStage.wrongStreak >= 2) {
         AUDIO.playVoice('v-poem-hint', { force: true });
-        notify('💡 看看发金光的木靶，那就是下一个字哦！');
+        notify(pen.deducted ? '💡 选错 -1角 · 看看发金光的木靶！' : '💡 看看发金光的木靶，那就是下一个字哦！');
       } else {
         AUDIO.speakPoem(poemStage.poem, 'v-poem-wrong');
       }
-      label(tgt, '再想想!', '#ffd166');
+      label(tgt, pen.deducted ? '不对 -1角' : '再想想!', '#ffd166');
     }
     return;
   }

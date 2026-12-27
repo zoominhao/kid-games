@@ -204,16 +204,71 @@ const BASE_BUILDINGS = [
   { id: 8, icon: '🎼', name: '彩虹音乐厅', price: 8000, x: 1515, y: 970, perk: '▶ 弹木琴',   desc: '弹木琴赢真钱',   game: 'music' },
 ];
 
-// 基地 7 大玩法「真钱纸币 + 免费大炮弹」双奖励配置
+// 基地 7 大玩法「真钱纸币 + 免费炮弹」双奖励配置（整体回调为耐玩节制节奏）
 const PARK_GAME_REWARDS = {
-  bubble:     { cash: 100, shells: [2, 3],   shellQty: 2 }, // +1元 + 2发 +2/+3
-  feed:       { cash: 200, shells: [3, 5],   shellQty: 2 }, // +2元 + 2发 +3/+5
-  sort:       { cash: 200, shells: [5],      shellQty: 2 }, // +2元 + 2发 +5
-  clock:      { cash: 300, shells: [5, 10],  shellQty: 2 }, // +3元 + 2发 +5/+10
-  pattern:    { cash: 300, shells: [10],     shellQty: 2 }, // +3元 + 2发 +10
-  music:      { cash: 500, shells: [10, 20], shellQty: 2 }, // +5元 + 2发 +10/+20
-  greenhouse: { cash: 500, shells: [10, 20], shellQty: 2 }, // +5元 + 2发 +10/+20
+  bubble:     { cash: 50,  shells: [2, 3],   shellQty: 1 }, // +5角 + 1发
+  feed:       { cash: 100, shells: [3, 5],   shellQty: 1 }, // +1元 + 1发
+  sort:       { cash: 100, shells: [5],      shellQty: 1 }, // +1元 + 1发
+  clock:      { cash: 150, shells: [5, 10],  shellQty: 1 }, // +1元5角 + 1发
+  pattern:    { cash: 150, shells: [10],     shellQty: 1 }, // +1元5角 + 1发
+  music:      { cash: 200, shells: [10, 20], shellQty: 2 }, // +2元 + 2发
+  greenhouse: { cash: 200, shells: [10, 20], shellQty: 2 }, // +2元 + 2发
 };
+
+// 🕹️ 彩虹抓娃娃机（每次 2 元 · 汉字反义词 + 启蒙英文词，抓中珍稀新动物回乐园安家！）
+const CLAW_COST = 200;
+const CLAW_RARE_PETS = [
+  { icon: '🦄', name: '独角兽' },
+  { icon: '🐧', name: '小企鹅' },
+  { icon: '🐨', name: '小考拉' },
+  { icon: '🦁', name: '小狮子' },
+  { icon: '🦒', name: '长颈鹿' },
+];
+const CLAW_QUESTIONS = [
+  { kind: '反义词', prompt: '「大」的反义词是哪个？', answer: '小', opts: ['小', '高', '长', '快', '热'] },
+  { kind: '反义词', prompt: '「冷」的反义词是哪个？', answer: '热', opts: ['热', '冰', '白', '暗', '慢'] },
+  { kind: '反义词', prompt: '「高」的反义词是哪个？', answer: '矮', opts: ['矮', '远', '大', '轻', '甜'] },
+  { kind: '反义词', prompt: '「黑」的反义词是哪个？', answer: '白', opts: ['白', '红', '灰', '蓝', '绿'] },
+  { kind: '反义词', prompt: '「长」的反义词是哪个？', answer: '短', opts: ['短', '粗', '圆', '高', '轻'] },
+  { kind: '反义词', prompt: '「快」的反义词是哪个？', answer: '慢', opts: ['慢', '早', '近', '重', '小'] },
+  { kind: '英文词', prompt: '🍎 苹果的英文是哪个？', answer: 'Apple', opts: ['Apple', 'Cat', 'Sun', 'Car', 'Dog'] },
+  { kind: '英文词', prompt: '🐱 小猫的英文是哪个？', answer: 'Cat',   opts: ['Cat', 'Dog', 'Fish', 'Bird', 'Star'] },
+  { kind: '英文词', prompt: '🐶 小狗的英文是哪个？', answer: 'Dog',   opts: ['Dog', 'Cat', 'Pig', 'Duck', 'Cake'] },
+  { kind: '英文词', prompt: '☀️ 太阳的英文是哪个？', answer: 'Sun',   opts: ['Sun', 'Moon', 'Star', 'Rain', 'Book'] },
+  { kind: '英文词', prompt: '⭐ 星星的英文是哪个？', answer: 'Star',  opts: ['Star', 'Sun', 'Tree', 'Milk', 'Ball'] },
+  { kind: '英文词', prompt: '🚗 汽车的英文是哪个？', answer: 'Car',   opts: ['Car', 'Bus', 'Bike', 'Boat', 'Pen'] },
+];
+
+function generateClawRound(idx = 0) {
+  const q = CLAW_QUESTIONS[Math.abs(idx) % CLAW_QUESTIONS.length];
+  const tags = [...q.opts].sort(() => Math.random() - 0.5);
+  const dolls = CLAW_RARE_PETS.map((pet, i) => ({
+    ...pet,
+    tag: tags[i],
+    correct: tags[i] === q.answer,
+  }));
+  return { cost: CLAW_COST, kind: q.kind, prompt: q.prompt, answer: q.answer, dolls };
+}
+
+// 🎀 小动物装扮帽店（3~8 元走真钱收银台，买后永久戴在宠物头上逛大岛/游泳/坐摩天轮！）
+const PET_HATS = [
+  { id: 'bow',   icon: '🎀', name: '蝴蝶结',   price: 300 },
+  { id: 'top',   icon: '🎩', name: '魔术礼帽', price: 300 },
+  { id: 'glass', icon: '🕶️', name: '酷炫墨镜', price: 400 },
+  { id: 'scarf', icon: '🧣', name: '魔法围巾', price: 500 },
+  { id: 'grad',  icon: '🎓', name: '小博士帽', price: 600 },
+  { id: 'cape',  icon: '🦸', name: '超人披风', price: 800 },
+];
+
+// 🌸 大岛场景装饰铺（3~10 元走真钱收银台，买完永久装扮 2200×1260 超大乐园！）
+const PARK_DECORS = [
+  { id: 'sunflowers', icon: '💐', name: '向日葵花圃',   price: 300,  x: 690,  y: 660,  desc: '西广场摇曳金花田' },
+  { id: 'sakura',     icon: '🌸', name: '樱花飘瓣大道', price: 400,  x: 960,  y: 370,  desc: '北大道浪漫粉樱树' },
+  { id: 'camp',       icon: '⛺', name: '彩灯露营帐篷', price: 500,  x: 420,  y: 930,  desc: '沙滩边暖光小营地' },
+  { id: 'rainbow',    icon: '🌈', name: '梦幻彩虹拱门', price: 600,  x: 1100, y: 675,  desc: '中央广场巨型彩虹' },
+  { id: 'carousel',   icon: '🎠', name: '旋转木马花灯', price: 800,  x: 1620, y: 780,  desc: '东湖畔发光小木马' },
+  { id: 'balloon',    icon: '🎈', name: '飘浮热气球',   price: 1000, x: 1290, y: 465,  desc: '大岛上空彩绘气球' },
+];
 
 // 🏦 金币银行：小猪存钱罐 20% 成长利息（按 1 元向上取整，直观演示“钱生钱”）
 function calcBankInterest(principalFen) {
@@ -232,12 +287,28 @@ function accrueBankOnStageClear(bank) {
   return { bank: cur, gained };
 }
 
-// 🌱 魔法温室：4 种科普植物 + 0~20 厘米木尺测量成长玩法
+// 🌱 魔法温室：8 种科普植物（前4种初始可种，后4种可通过战场打木箱/清波捡回神秘种子解锁！）+ 0~20 厘米木尺测量
 const GREENHOUSE_PLANTS = [
-  { id: 'sunflower', icon: '🌻', sprout: '🌱', bud: '🌿', name: '向日葵',   careQ: '向日葵最喜欢什么？',   good: '☀️ 多晒太阳', bad: '🧊 放进冰箱', heights: [6, 14] },
-  { id: 'berry',     icon: '🍓', sprout: '🌱', bud: '🪴', name: '草莓树',   careQ: '草莓苗口渴了怎么办？', good: '💧 浇点清水', bad: '🥤 倒冰可乐', heights: [5, 12] },
-  { id: 'tulip',     icon: '🌷', sprout: '🌱', bud: '🌿', name: '彩虹郁金香', careQ: '郁金香需要什么营养？', good: '🪴 松土施肥', bad: '🪨 压大石头', heights: [7, 16] },
-  { id: 'cactus',    icon: '🌵', sprout: '🌱', bud: '🌵', name: '沙漠仙人掌', careQ: '仙人掌怎么照顾才对？', good: '☀️ 少水多晒', bad: '🌊 天天泡水', heights: [4, 11] },
+  { id: 'sunflower', icon: '🌻', sprout: '🌱', bud: '🌿', name: '向日葵',   careQ: '向日葵最喜欢什么？',   good: '☀️ 多晒太阳', bad: '🧊 放进冰箱', heights: [6, 14], starter: true,  fact: '向日葵的花盘会跟着太阳转方向' },
+  { id: 'berry',     icon: '🍓', sprout: '🌱', bud: '🪴', name: '草莓树',   careQ: '草莓苗口渴了怎么办？', good: '💧 浇点清水', bad: '🥤 倒冰可乐', heights: [5, 12], starter: true,  fact: '草莓表面小芝麻其实是真正的果实' },
+  { id: 'tulip',     icon: '🌷', sprout: '🌱', bud: '🌿', name: '彩虹郁金香', careQ: '郁金香需要什么营养？', good: '🪴 松土施肥', bad: '🪨 压大石头', heights: [7, 16], starter: true,  fact: '郁金香花瓣晚上会轻轻合拢睡觉' },
+  { id: 'cactus',    icon: '🌵', sprout: '🌱', bud: '🌵', name: '沙漠仙人掌', careQ: '仙人掌怎么照顾才对？', good: '☀️ 少水多晒', bad: '🌊 天天泡水', heights: [4, 11], starter: true,  fact: '仙人掌的尖刺是为了减少水分蒸发' },
+  { id: 'pumpkin',   icon: '🎃', sprout: '🌱', bud: '🌿', name: '黄金大南瓜', careQ: '大南瓜爬藤需要什么？', good: '☀️ 充足阳光', bad: '❄️ 盖上冰雪', heights: [8, 17], starter: false, fact: '南瓜藤能沿着地面爬出好几米远' },
+  { id: 'mushroom',  icon: '🍄', sprout: '🌱', bud: '🍄', name: '荧光小蘑菇', careQ: '小蘑菇最爱哪里？',   good: '🌧️ 湿润树荫', bad: '🔥 烈日暴晒', heights: [4, 9],  starter: false, fact: '蘑菇不是植物，而是神奇的真菌王国' },
+  { id: 'melon',     icon: '🍉', sprout: '🌱', bud: '🌿', name: '夏日冰西瓜', careQ: '西瓜变甜需要什么？', good: '☀️ 白天晒太阳', bad: '🌑 关进黑屋', heights: [7, 15], starter: false, fact: '西瓜里超过 90% 都是解渴的水分' },
+  { id: 'lotus',     icon: '🪷', sprout: '🌱', bud: '🌿', name: '荷塘睡莲',   careQ: '小睡莲长在哪里？',   good: '💧 清澈池水', bad: '🏜️ 干燥沙堆', heights: [6, 13], starter: false, fact: '荷叶表面有微小蜡质，水珠会滚来滚去' },
+];
+
+// 💎 8 种自然科普宝石矿石收藏馆（战场击破敌车/Boss 随机掉落搜藏，未来可围绕硬度/颜色/对称拓展玩法）
+const GEM_CATALOG = [
+  { id: 'ruby',     icon: '♦️',  badge: '🔴', name: '红宝石', hardness: 9,  color: '#ef4444', fact: '硬度高达 9，因含铬元素闪耀火焰红' },
+  { id: 'sapphire', icon: '🔷',  badge: '🔵', name: '蓝宝石', hardness: 9,  color: '#2563eb', fact: '和红宝石是一对亲兄弟，都属于刚玉家族' },
+  { id: 'emerald',  icon: '💚',  badge: '🟢', name: '祖母绿', hardness: 8,  color: '#16a34a', fact: '古人称它为“绿宝石之王”，像春天的森林' },
+  { id: 'amethyst', icon: '🔮',  badge: '🟣', name: '紫水晶', hardness: 7,  color: '#9333ea', fact: '水晶家族里的紫色精灵，常长成六棱柱' },
+  { id: 'citrine',  icon: '🔶',  badge: '🟡', name: '黄水晶', hardness: 7,  color: '#eab308', fact: '像把温暖的阳光装进了透明石头里' },
+  { id: 'diamond',  icon: '💎',  badge: '⚪', name: '金刚钻石', hardness: 10, color: '#38bdf8', fact: '硬度满分 10！自然界最坚硬的透明宝石' },
+  { id: 'amber',    icon: '🟠',  badge: '🟠', name: '松脂琥珀', hardness: 2,  color: '#d97706', fact: '远古松树树脂变成的化石，有时藏着小昆虫' },
+  { id: 'rose',     icon: '🩷',  badge: '🩷', name: '粉红晶石', hardness: 7,  color: '#ec4899', fact: '带着柔和樱花粉色的温柔石英晶体' },
 ];
 
 function generateRulerQuestion(targetCm) {
@@ -275,17 +346,17 @@ function completeAnimalWish(animal, wishId, actionId) {
     fulfilled: matched,
     animal: grown.animal,
     leveledUp: grown.leveledUp,
-    bonusCash: matched ? 50 : 0,
+    bonusCash: matched ? 30 : 0,
   };
 }
 
-// 每小波清完按表盘剩余倒计时发额外「⚡ 速通真钱奖」（配合不中不耗弹，经济节奏平衡耐玩）
+// 每小波清完按表盘剩余倒计时发额外「⚡ 速通真钱奖」（适配 80s 起倒计时）
 function waveTimeBonus(remainingSec) {
   const s = Math.max(0, Math.floor(Number(remainingSec) || 0));
-  if (s >= 90) return { cash: 200, label: '⚡ 闪电速通奖' };
-  if (s >= 60) return { cash: 150, label: '🚀 神速通关奖' };
-  if (s >= 30) return { cash: 100, label: '⏱️ 时间奖励' };
-  if (s >= 10) return { cash: 50,  label: '⏱️ 时间奖励' };
+  if (s >= 55) return { cash: 100, label: '⚡ 闪电速通奖' };
+  if (s >= 38) return { cash: 50,  label: '🚀 神速通关奖' };
+  if (s >= 20) return { cash: 30,  label: '⏱️ 时间奖励' };
+  if (s >= 8)  return { cash: 10,  label: '⏱️ 时间奖励' };
   return { cash: 0, label: '' };
 }
 
@@ -504,6 +575,7 @@ function normalizeParkAnimal(a) {
     lv: clampLv(a.lv || 1),
     exp: Math.max(0, Number(a.exp) || 0),
     stars: Math.max(1, Math.floor(Number(a.stars) || 1)),
+    hat: a.hat || '',
   };
 }
 
@@ -613,22 +685,30 @@ function visibleParkAnimals(list, cap = PARK_MAX_VISIBLE) {
   return sorted.slice(0, cap);
 }
 
-// 构建 8 种小动物《绘本图鉴》收藏统计
+// 构建 16 种小动物《绘本大百科》收藏与清晰成长路线统计（8基础营救 + 3奇趣营救 + 5抓娃娃珍稀）
 function buildAnimalCodex(parkList, savedCounts = {}) {
   const park = consolidateParkAnimals(parkList);
-  return waveAnimals.map((sp) => {
+  const catalog = [...waveAnimals, ...CLAW_RARE_PETS];
+  return catalog.map((sp) => {
     const mine = park.filter((a) => a.icon === sp.icon);
     const maxLv = mine.reduce((m, a) => Math.max(m, a.lv), 0);
+    const best = mine.sort((a, b) => b.lv - a.lv || b.stars - a.stars || b.exp - a.exp)[0] || null;
     const crown = mine.find((a) => a.lv >= 3);
     const maxStars = crown ? crown.stars : 0;
+    const exp = best ? best.exp : 0;
+    const expNeed = maxLv === 1 ? 3 : maxLv === 2 ? 5 : 0;
     const derived = mine.reduce((s, a) => s + (a.lv >= 3 ? Math.max(1, a.stars) : 1), 0);
     const totalRescued = Math.max(Number(savedCounts?.[sp.icon]) || 0, derived);
+    const isRare = CLAW_RARE_PETS.some((r) => r.icon === sp.icon);
     return {
       icon: sp.icon,
       name: sp.name,
+      isRare,
       countInPark: mine.length,
       maxLv,
       maxStars,
+      exp,
+      expNeed,
       totalRescued,
       coinVal: crown ? crownCoinValue(crown.stars) : 0,
     };
@@ -684,6 +764,9 @@ const waveAnimals = [
   { icon: '🐱', name: '小猫' },
   { icon: '🐥', name: '小鸡' },
   { icon: '🐻', name: '小熊' },
+  { icon: '🐘', name: '小象' },
+  { icon: '🦉', name: '猫头鹰' },
+  { icon: '🦌', name: '梅花鹿' },
 ];
 
 const places = [
@@ -972,12 +1055,12 @@ function sceneForStage(n) {
   return SCENES[SCENE_KEYS[(Math.max(1, n) - 1) % SCENE_KEYS.length]] || SCENES.sunny;
 }
 
-// 每一小局独立倒计时（秒）：从 120 秒起，随关卡算术难度、波次与 Boss 递增
+// 每一小局独立倒计时（秒）：从 80 秒起温和收紧（有节奏压迫感，又足够小孩思考凑数）
 function waveTimeLimit(stageNum, waveNum = 1, isBoss = false) {
-  const tierBase = stageNum <= 2 ? 120 : stageNum <= 5 ? 140 : stageNum <= 8 ? 160 : 180;
+  const tierBase = stageNum <= 2 ? 80 : stageNum <= 5 ? 95 : stageNum <= 8 ? 110 : 125;
   const w = Math.max(1, Math.min(3, waveNum));
-  if (isBoss && w === 3) return tierBase + 60;
-  return tierBase + (w - 1) * 15;
+  if (isBoss && w === 3) return tierBase + 40;
+  return tierBase + (w - 1) * 10;
 }
 
 function stageTimeLimit(n) {
@@ -1076,29 +1159,37 @@ function splitToBills(fen) {
   return out;
 }
 
-// 打爆敌方坦克掉落的真钱奖励（配合付费炮弹未命中不消耗，保持健康耐玩的攒钱节奏）
+// 打爆敌方坦克掉落的真钱奖励（整体收紧，让每一枚 1角/5角/1元 都更有攒钱价值！）
 function enemyKillReward(stageNum, isBoss = false) {
   if (isBoss) {
-    if (stageNum <= 4) return 500;  // 5元
-    if (stageNum <= 8) return 1000; // 10元
-    return 2000;                    // 20元
+    if (stageNum <= 4) return 200;  // 2元
+    if (stageNum <= 8) return 500;  // 5元
+    return 1000;                    // 10元
   }
-  if (stageNum <= 2) return 50;     // 5角
-  if (stageNum <= 4) return 100;    // 1元
-  if (stageNum <= 8) return 200;    // 2元
-  return 500;                       // 5元
+  if (stageNum <= 2) return 20;     // 2角
+  if (stageNum <= 4) return 50;     // 5角
+  if (stageNum <= 8) return 100;    // 1元
+  return 200;                       // 2元
 }
 
 function rescueReward(stageNum, waveNum, isBoss) {
   if (isBoss && waveNum === 3) {
-    if (stageNum <= 4) return 2000;  // 20元
-    if (stageNum <= 8) return 5000;  // 50元
-    return 10000;                    // 100元
+    if (stageNum <= 4) return 1000;  // 10元
+    if (stageNum <= 8) return 2000;  // 20元
+    return 5000;                     // 50元
   }
-  if (stageNum <= 2) return [150, 200, 500][Math.min(2, waveNum - 1)];     // 1元5角, 2元, 5元
-  if (stageNum <= 5) return [500, 600, 1000][Math.min(2, waveNum - 1)];    // 5元, 6元, 10元
-  if (stageNum <= 8) return [1000, 1500, 2000][Math.min(2, waveNum - 1)];  // 10元, 15元, 20元
-  return [2000, 3000, 5000][Math.min(2, waveNum - 1)];                     // 20元, 30元, 50元
+  if (stageNum <= 2) return [100, 150, 200][Math.min(2, waveNum - 1)];     // 1元, 1元5角, 2元
+  if (stageNum <= 5) return [200, 300, 500][Math.min(2, waveNum - 1)];     // 2元, 3元, 5元
+  if (stageNum <= 8) return [500, 800, 1000][Math.min(2, waveNum - 1)];    // 5元, 8元, 10元
+  return [1000, 1500, 2000][Math.min(2, waveNum - 1)];                     // 10元, 15元, 20元
+}
+
+// 答题选错的温和微惩罚（默认扣 1 角 = 10 分，最低扣至 0 元不欠债，防止小朋友闭眼瞎蒙）
+function applyWrongPenalty(cashFen, penaltyFen = 10) {
+  const cur = Math.max(0, Math.round(Number(cashFen) || 0));
+  const pen = Math.max(0, Math.round(Number(penaltyFen) || 0));
+  const deducted = Math.min(cur, pen);
+  return { cash: cur - deducted, deducted };
 }
 
 function pay(cash, price, given) {
@@ -1150,9 +1241,16 @@ if (typeof module !== 'undefined') {
     stageTimeLimit,
     BASE_BUILDINGS,
     PARK_GAME_REWARDS,
+    CLAW_COST,
+    CLAW_RARE_PETS,
+    CLAW_QUESTIONS,
+    generateClawRound,
+    PET_HATS,
+    PARK_DECORS,
     calcBankInterest,
     accrueBankOnStageClear,
     GREENHOUSE_PLANTS,
+    GEM_CATALOG,
     generateRulerQuestion,
     ANIMAL_WISHES,
     pickAnimalWish,
@@ -1198,6 +1296,7 @@ if (typeof module !== 'undefined') {
     splitToBills,
     enemyKillReward,
     rescueReward,
+    applyWrongPenalty,
     pay,
     stage,
   };

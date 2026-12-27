@@ -7,13 +7,16 @@ const BASE_PARK = (() => {
   const VW = 1100, VH = 660;      // 视口画布逻辑尺寸（2x Retina 渲染）
   const TANK_X = 1100, TANK_Y = 1045;
 
-  // 岛上 4 处自带免费互动景观设施（无需底栏按钮，点地图上的建筑/物件直接开玩！）
+  // 岛上自带互动设施与 3 大花钱小铺（全部直接融进街区场景，零底栏按钮！）
   const PROPS = {
     codex:   { x: 915,  y: 1025, r: 58, label: '📖 图鉴' },
     picnic:  { x: 845,  y: 805,  r: 68, label: '🧺 分零食' },
     fountain:{ x: 1100, y: 760,  r: 68, label: '🫧 吹泡泡' },
     train:   { x: 1790, y: 970,  r: 72, label: '🚂 分类秀' },
     altar:   { x: 1100, y: 580,  r: 62, label: '✨ 3合1进化' },
+    claw:    { x: 910,  y: 485,  r: 68, label: '🕹️ 抓娃娃' },
+    hat:     { x: 1295, y: 985,  r: 64, label: '🎀 帽子店' },
+    decor:   { x: 695,  y: 1005, r: 64, label: '🌸 装饰铺' },
   };
 
   let rafId = 0;
@@ -29,6 +32,7 @@ const BASE_PARK = (() => {
   let clockRoundIdx = 0;
   let patternRoundIdx = 0;
   let musicRoundIdx = 0;
+  let clawRoundIdx = 0;
   let parkCoins = [];
   let evolveAnim = null;
   let parkFx = [];
@@ -76,6 +80,16 @@ const BASE_PARK = (() => {
       x: clamp(bx + (Math.random() - 0.5) * 110, 260, PW - 260),
       y: clamp(by + (Math.random() - 0.5) * 80, 210, PH - 200),
     };
+  }
+
+  // 答题选错统一温和微惩罚：扣 1 角（不欠债），防止小朋友闭眼乱点瞎蒙！
+  function deductWrongPenalty() {
+    const pen = applyWrongPenalty(save.cash, 10);
+    save.cash = pen.cash;
+    store();
+    updateBaseHeader();
+    hud();
+    return pen.deducted;
   }
 
   // 获取当前陪伴主角（优先当前牵着的小动物，其次乐园首位小动物，兜底小兔）
@@ -182,13 +196,14 @@ const BASE_PARK = (() => {
       if (existing && existing.icon === a.icon && existing.lv === a.lv) {
         existing.exp = a.exp;
         existing.stars = a.stars;
+        existing.hat = a.hat || '';
         existing.parkIdx = a._idx;
         next.push(existing);
       } else {
         const spot = pickMeadowSpot();
         const target = pickMeadowSpot();
         next.push({
-          icon: a.icon, name: a.name, lv: a.lv, exp: a.exp, stars: a.stars,
+          icon: a.icon, name: a.name, lv: a.lv, exp: a.exp, stars: a.stars, hat: a.hat || '',
           parkIdx: a._idx,
           x: existing ? existing.x : spot.x,
           y: existing ? existing.y : spot.y,
@@ -329,6 +344,110 @@ const BASE_PARK = (() => {
       txt(ctx, `✨ 3合1→${nextBadge}`, 0, 42.5, 12.5, '#fffdf5', '');
       ctx.restore();
     }
+
+    // 6. 🕹️ 彩虹抓娃娃机（粉金玻璃橱窗 + 左右摇摆机械爪，投 2 元抓珍稀动物！）
+    ctx.save();
+    ctx.translate(PROPS.claw.x, PROPS.claw.y);
+    circ(ctx, 0, 32, 38, '#244e4728');
+    rRect(ctx, -38, -46, 76, 82, 12, '#f472b6', '#4f2a10', 3);
+    rRect(ctx, -31, -34, 62, 42, 8, '#e0f2fe', '#4f2a10', 2);
+    const clawX = Math.sin(nowSec * 2.2) * 18;
+    ctx.strokeStyle = '#4f2a10'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(clawX, -34); ctx.lineTo(clawX, -18); ctx.stroke();
+    txt(ctx, '🪝', clawX, -14, 15, '#fff', '');
+    txt(ctx, '🦄🐧', 0, -2, 16, '#fff', '');
+    rRect(ctx, -46, 28, 92, 23, 10, '#ffdf49', '#4f2a10', 2);
+    txt(ctx, '🕹️ 抓娃娃2元', 0, 40, 11.5, '#3f220f', '');
+    ctx.restore();
+
+    // 7. 🎀 小动物装扮帽店（奶油条纹顶棚 + 大蝴蝶结橱窗！）
+    ctx.save();
+    ctx.translate(PROPS.hat.x, PROPS.hat.y);
+    circ(ctx, 0, 26, 36, '#244e4728');
+    rRect(ctx, -38, -22, 76, 52, 10, '#fff7ed', '#4f2a10', 3);
+    rRect(ctx, -44, -34, 88, 18, 7, '#fb7185', '#4f2a10', 2.5);
+    txt(ctx, '🎀🎩', 0, 4, 21, '#fff', '');
+    rRect(ctx, -44, 26, 88, 22, 10, '#ffdf49', '#4f2a10', 2);
+    txt(ctx, '🎀 帽子店', 0, 37.5, 12, '#3f220f', '');
+    ctx.restore();
+
+    // 8. 🌸 大岛场景装饰铺（花艺玻璃棚 + 彩色热气球招牌！）
+    ctx.save();
+    ctx.translate(PROPS.decor.x, PROPS.decor.y);
+    circ(ctx, 0, 26, 36, '#244e4728');
+    rRect(ctx, -38, -22, 76, 52, 10, '#f0fdf4', '#4f2a10', 3);
+    rRect(ctx, -44, -34, 88, 18, 7, '#a855f7', '#4f2a10', 2.5);
+    txt(ctx, '🌸🌈', 0, 4, 21, '#fff', '');
+    rRect(ctx, -44, 26, 88, 22, 10, '#ffdf49', '#4f2a10', 2);
+    txt(ctx, '🌸 装饰铺', 0, 37.5, 12, '#3f220f', '');
+    ctx.restore();
+  }
+
+  // 🌸 绘制所有已购买的永久大岛动态场景装饰（6 套鲜活景观！）
+  function drawParkDecors(ctx, nowSec) {
+    const owned = Array.isArray(save.decors) ? save.decors : [];
+    if (!owned.length) return;
+    if (owned.includes('sunflowers')) {
+      const d = PARK_DECORS[0];
+      rRect(ctx, d.x - 62, d.y - 26, 124, 52, 14, '#a1620755', '#92400e', 2.5);
+      for (let i = -2; i <= 2; i++) {
+        const sw = Math.sin(nowSec * 3 + i) * 3;
+        txt(ctx, '🌻', d.x + i * 24 + sw, d.y - 4 + (i % 2) * 10, 24, '#fff', '');
+      }
+    }
+    if (owned.includes('sakura')) {
+      const d = PARK_DECORS[1];
+      for (const [sx, sy] of [[d.x - 45, d.y], [d.x + 45, d.y]]) {
+        rRect(ctx, sx - 6, sy - 6, 12, 28, 3, '#7c4a26');
+        circ(ctx, sx, sy - 16, 26, '#f9a8d4', '#db2777', 2);
+        circ(ctx, sx - 12, sy - 24, 16, '#fbcfe8');
+      }
+      for (let i = 0; i < 6; i++) {
+        const pp = (nowSec * 0.45 + i * 0.17) % 1;
+        circ(ctx, d.x - 50 + i * 20 + Math.sin(pp * 6) * 14, d.y - 30 + pp * 68, 3.5, '#f472b6cc');
+      }
+    }
+    if (owned.includes('camp')) {
+      const d = PARK_DECORS[2];
+      ctx.beginPath(); ctx.moveTo(d.x - 44, d.y + 22); ctx.lineTo(d.x, d.y - 34); ctx.lineTo(d.x + 44, d.y + 22); ctx.closePath();
+      ctx.fillStyle = '#fb923c'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#4f2a10'; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(d.x - 14, d.y + 22); ctx.lineTo(d.x, d.y - 8); ctx.lineTo(d.x + 14, d.y + 22); ctx.closePath();
+      ctx.fillStyle = '#4f2a10'; ctx.fill();
+      txt(ctx, '🔥', d.x + 56, d.y + 14 + Math.sin(nowSec * 9) * 2, 22, '#fff', '');
+      for (let i = 0; i < 4; i++) circ(ctx, d.x - 24 + i * 16, d.y - 14, 3.5, ['#ffdf49', '#60efff', '#ff6b81', '#7dff8a'][(i + Math.floor(nowSec * 3)) % 4]);
+    }
+    if (owned.includes('rainbow')) {
+      const d = PARK_DECORS[3];
+      const cols = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#38bdf8', '#a855f7'];
+      cols.forEach((col, i) => {
+        ctx.beginPath(); ctx.arc(d.x, d.y + 24, 92 - i * 6, Math.PI, 0);
+        ctx.strokeStyle = col + 'cc'; ctx.lineWidth = 6; ctx.stroke();
+      });
+      circ(ctx, d.x - 92, d.y + 22, 16, '#fffdf5');
+      circ(ctx, d.x + 92, d.y + 22, 16, '#fffdf5');
+    }
+    if (owned.includes('carousel')) {
+      const d = PARK_DECORS[4];
+      circ(ctx, d.x, d.y + 18, 42, '#fef08a88', '#d97706', 3);
+      ctx.beginPath(); ctx.moveTo(d.x - 46, d.y - 14); ctx.lineTo(d.x, d.y - 52); ctx.lineTo(d.x + 46, d.y - 14); ctx.closePath();
+      ctx.fillStyle = '#ec4899'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#4f2a10'; ctx.stroke();
+      for (let i = 0; i < 3; i++) {
+        const a = nowSec * 1.8 + (i * Math.PI * 2) / 3;
+        txt(ctx, '🎠', d.x + Math.cos(a) * 26, d.y + 4 + Math.sin(a) * 8, 20, '#fff', '');
+      }
+    }
+    if (owned.includes('balloon')) {
+      const d = PARK_DECORS[5];
+      const bx = d.x + Math.sin(nowSec * 0.7) * 34;
+      const by = d.y - 24 + Math.cos(nowSec * 1.1) * 16;
+      circ(ctx, bx, d.y + 34, 24, '#244e4722');
+      rRect(ctx, bx - 10, by + 34, 20, 14, 4, '#9a5828', '#4f2a10', 2);
+      ctx.strokeStyle = '#4f2a10'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(bx - 7, by + 34); ctx.lineTo(bx - 12, by + 16); ctx.moveTo(bx + 7, by + 34); ctx.lineTo(bx + 12, by + 16); ctx.stroke();
+      circ(ctx, bx, by, 28, '#f43f5e', '#4f2a10', 2.8);
+      circ(ctx, bx, by, 16, '#fbbf24');
+      circ(ctx, bx, by, 7, '#38bdf8');
+    }
   }
 
   function drawBuilding(ctx, b, built, nowSec) {
@@ -382,6 +501,7 @@ const BASE_PARK = (() => {
         const activeRider = wheelRiders.find((sp) => sp.activity.cabIdx === i);
         if (activeRider) {
           txt(ctx, activeRider.icon, cx, cy - 2, 18, '#fff', '');
+          if (activeRider.hat) txt(ctx, activeRider.hat, cx, cy - 13, 12, '#fff', '');
         }
       }
       circ(ctx, 0, -10, 9, '#ff6b6b', '#4f2a10', 2.5);
@@ -653,7 +773,8 @@ const BASE_PARK = (() => {
       circ(ctx, tx - 4 + sway * 1.2, ty - 19, 17, '#57af55');
     }
 
-    // 2. 自带互动设施 + 9 座可建造建筑
+    // 2. 永久动态场景装饰 + 自带互动设施与消费小铺 + 9 座可建造建筑
+    drawParkDecors(ctx, nowSec);
     drawBuiltInProps(ctx, nowSec);
     for (const b of BASE_BUILDINGS) {
       drawBuilding(ctx, b, save.homes.includes(b.id), nowSec);
@@ -822,6 +943,10 @@ const BASE_PARK = (() => {
 
       txt(ctx, s.icon, s.x, yDraw, s.hop > 0 ? size + 5 : size, '#fff', '');
       if (isBeach) txt(ctx, '🕶️', s.x, yDraw - 2, 18, '#fff', '');
+      else if (s.hat) {
+        const hatY = (s.hat === '🕶️' || s.hat === '🧣' || s.hat === '🦸') ? yDraw + 4 : yDraw - 16;
+        txt(ctx, s.hat, s.x, hatY, 17, '#fff', '');
+      }
 
       if (s.lv >= 3) {
         txt(ctx, '👑', s.x, yDraw - 25, 18, '#ffdf49', '');
@@ -1241,8 +1366,10 @@ const BASE_PARK = (() => {
             }
             redraw(false);
           } else {
+            const ded = deductWrongPenalty();
             AUDIO.playSfx('sfx-bounce', 0.7);
             AUDIO.playVoice('v-sort-wrong', { cooldownMs: 2500 });
+            if (ded) notify('⚠️ 放错车厢 -1角，再想想哦！');
             redraw(true);
           }
         };
@@ -1318,8 +1445,10 @@ const BASE_PARK = (() => {
             AUDIO.playVoice('v-clock-win', { force: true });
             redraw(null);
           } else {
+            const ded = deductWrongPenalty();
             AUDIO.playSfx('sfx-bounce', 0.7);
             AUDIO.playVoice('v-clock-wrong', { cooldownMs: 2500 });
+            if (ded) notify('⚠️ 选错时间 -1角，仔细看红短针和蓝长针！');
             redraw(opt.digital);
           }
         };
@@ -1368,8 +1497,10 @@ const BASE_PARK = (() => {
             AUDIO.playVoice('v-pattern-win', { force: true });
             redraw(null);
           } else {
+            const ded = deductWrongPenalty();
             AUDIO.playSfx('sfx-bounce', 0.7);
             AUDIO.playVoice('v-sort-wrong', { cooldownMs: 2500 });
+            if (ded) notify('⚠️ 选错规律 -1角，再观察排列顺序！');
             redraw(ch);
           }
         };
@@ -1588,15 +1719,19 @@ const BASE_PARK = (() => {
       if (lastReward) panel.append(makeRewardBanner(lastReward, '🌻 鲜花盛开大丰收'));
 
       if (!plant) {
+        const ownedSeeds = Array.isArray(save.seeds) ? save.seeds : [];
         const pTip = document.createElement('p');
-        pTip.textContent = '挑一棵喜欢的小植物种进花盆吧！照料成长 + 木尺量身高就能领大奖励！';
+        pTip.textContent = '挑一棵植物种进花盆！战场打碎木箱还能捡回神秘新种子（南瓜/蘑菇/西瓜/睡莲）！';
         panel.append(pTip);
         const grid = document.createElement('div');
         grid.className = 'plant-grid';
         for (const pl of GREENHOUSE_PLANTS) {
+          const unlocked = pl.starter || ownedSeeds.includes(pl.id);
           const pb = document.createElement('button');
-          pb.type = 'button'; pb.className = 'plant-pick-btn';
-          pb.innerHTML = `<span>${pl.icon}</span><b>种一棵 ${pl.name}</b>`;
+          pb.type = 'button';
+          pb.className = 'plant-pick-btn' + (unlocked ? '' : ' locked');
+          pb.disabled = !unlocked;
+          pb.innerHTML = `<span>${pl.icon}</span><b>${unlocked ? `种一棵 ${pl.name}` : `🔒 ${pl.name}（打木箱捡种子）`}</b>`;
           pb.onclick = () => {
             lastReward = null;
             save.greenhouse.plantId = pl.id;
@@ -1635,9 +1770,10 @@ const BASE_PARK = (() => {
               AUDIO.playVoice('v-greenhouse-ruler', { force: true });
               redraw('');
             } else {
+              const ded = deductWrongPenalty();
               AUDIO.playSfx('sfx-bounce', 0.7);
               AUDIO.playVoice('v-sort-wrong', { cooldownMs: 2200 });
-              redraw('哎呀这样照顾小苗会难过的，换另一种试试！');
+              redraw(ded ? '不对哦（扣 1 角）！这样照顾小苗会难过的，换另一种试试！' : '哎呀这样照顾小苗会难过的，换另一种试试！');
             }
           }, true);
         }
@@ -1666,6 +1802,8 @@ const BASE_PARK = (() => {
           b.onclick = () => {
             if (cmOpt === rulerQ.cm) {
               save.greenhouse.harvested = (save.greenhouse.harvested || 0) + 1;
+              if (!save.plantCounts || typeof save.plantCounts !== 'object') save.plantCounts = {};
+              save.plantCounts[plant.id] = (save.plantCounts[plant.id] || 0) + 1;
               save.greenhouse.plantId = null;
               save.greenhouse.stage = 0;
               rulerQ = null;
@@ -1674,9 +1812,10 @@ const BASE_PARK = (() => {
               AUDIO.playVoice('v-greenhouse-win', { force: true });
               redraw('');
             } else {
+              const ded = deductWrongPenalty();
               AUDIO.playSfx('sfx-bounce', 0.7);
               AUDIO.playVoice('v-sort-wrong', { cooldownMs: 2200 });
-              redraw('顺着红色虚线再仔细数一数木尺上的刻度哦！');
+              redraw(ded ? '量错啦（扣 1 角）！顺着红色虚线再仔细数一数木尺刻度哦！' : '顺着红色虚线再仔细数一数木尺上的刻度哦！');
             }
           };
           row.append(b);
@@ -1692,32 +1831,364 @@ const BASE_PARK = (() => {
     redraw('');
   }
 
-  // 📖 动物图鉴
-  function openCodex() {
+  // 🕹️ 彩虹抓娃娃机（投币 2 元 · 汉字反义词 + 启蒙英文词，抓中珍稀新动物直接住进乐园！）
+  function openClawMachine() {
+    stopLoop();
+    const round = generateClawRound(clawRoundIdx++);
+    let posIdx = 2; // 0..4 机械爪停在 5 只娃娃的哪一只上方
+    let dropping = false;
+    let result = null; // { ok, doll }
+    AUDIO.playVoice('v-claw-open', { force: true });
+
+    const redraw = () => {
+      show(`🕹️ 彩虹抓娃娃机 · ${round.kind}（投币 ${money(round.cost)}）`);
+      panel.append(makePetHostBar(result
+        ? (result.ok ? `哇！抓到珍稀新朋友 ${result.doll.icon}${result.doll.name} 住进乐园啦！` : `差一点点！正确答案是「${round.answer}」，下次一定抓中！`)
+        : `题目：${round.prompt}（钱包 ${money(save.cash)}）`, Boolean(result?.ok)));
+
+      const cab = document.createElement('div');
+      cab.className = 'claw-cabinet';
+      const leftPct = 10 + posIdx * 20;
+      cab.innerHTML = `
+        <div class="claw-rail">
+          <div class="claw-head ${dropping ? 'dropping' : ''}" style="left:${leftPct}%">
+            <div class="claw-rope"></div>
+            <div class="claw-prong">🪝</div>
+          </div>
+        </div>
+        <div class="claw-dolls">
+          ${round.dolls.map((d, i) => `
+            <div class="claw-doll-slot ${i === posIdx ? 'aimed' : ''}" data-slot="${i}">
+              <span class="claw-doll-ico">${d.icon}</span>
+              <span class="claw-doll-tag">${d.tag}</span>
+            </div>
+          `).join('')}
+        </div>
+      `;
+      cab.querySelectorAll('[data-slot]').forEach((el) => {
+        el.onclick = () => {
+          if (dropping || result) return;
+          posIdx = Number(el.dataset.slot);
+          AUDIO.playSfx('sfx-select', 0.55);
+          redraw();
+        };
+      });
+      panel.append(cab);
+
+      const actions = document.createElement('div');
+      actions.className = 'dialog-actions';
+      if (!result) {
+        const leftBtn = btn(actions, '◀ 左移', () => {
+          if (dropping) return;
+          posIdx = Math.max(0, posIdx - 1);
+          AUDIO.playSfx('sfx-select', 0.5);
+          redraw();
+        });
+        leftBtn.disabled = dropping || posIdx === 0;
+
+        const grabBtn = btn(actions, `⬇️ 投${money(round.cost)}抓！`, () => {
+          if (dropping) return;
+          if (save.cash < round.cost) {
+            AUDIO.playSfx('sfx-bounce', 0.7);
+            AUDIO.playVoice('v-base-need-money', { force: true });
+            notify(`💰 还差 ${money(round.cost - save.cash)}，先去打坦克赚钱吧！`);
+            return;
+          }
+          save.cash -= round.cost;
+          store();
+          hud();
+          dropping = true;
+          AUDIO.playSfx('sfx-select', 0.8);
+          redraw();
+          setTimeout(() => {
+            const picked = round.dolls[posIdx];
+            dropping = false;
+            if (picked.correct) {
+              recordRescuedCodex(picked.icon);
+              save.parkAnimals = addAnimalToPark(save.parkAnimals, { icon: picked.icon, name: picked.name, lv: 1, exp: 0 }).list;
+              save.ammo[5] = (save.ammo[5] || 0) + 1;
+              store();
+              if (typeof renderRack === 'function') renderRack();
+              hud();
+              result = { ok: true, doll: picked };
+              AUDIO.playSfx('sfx-win', 0.92);
+              AUDIO.playVoice('v-claw-win', { force: true });
+            } else {
+              result = { ok: false, doll: picked };
+              AUDIO.playSfx('sfx-bounce', 0.75);
+              AUDIO.playVoice('v-claw-miss', { force: true });
+            }
+            redraw();
+          }, 360);
+        }, true);
+        grabBtn.disabled = dropping || save.cash < round.cost;
+
+        const rightBtn = btn(actions, '右移 ▶', () => {
+          if (dropping) return;
+          posIdx = Math.min(round.dolls.length - 1, posIdx + 1);
+          AUDIO.playSfx('sfx-select', 0.5);
+          redraw();
+        });
+        rightBtn.disabled = dropping || posIdx === round.dolls.length - 1;
+      } else {
+        btn(actions, '🕹️ 再抓一次', openClawMachine, true);
+      }
+      btn(actions, '⬅️ 回乐园', () => open(backFn, -1));
+      panel.append(actions);
+    };
+    redraw();
+  }
+
+  // 🎀 小动物装扮帽店（3~8 元真实人民币结账找零，买后永久戴在宠物头上！）
+  function openHatShop() {
     stopLoop();
     normalizeAllParkAnimals();
-    const list = buildAnimalCodex(save.parkAnimals, save.codexCounts);
-    const unlocked = list.filter((x) => x.totalRescued > 0).length;
-    show(`📖 小动物图鉴 · 已收集 ${unlocked}/8 种`);
-    const tip = document.createElement('p');
-    tip.className = 'codex-tip';
-    tip.textContent = '3只同种在广场旋涡合体升级；满级👑大明星再救同种自动升星，吐出更大面额真钱！';
-    panel.append(tip);
+    if (!Array.isArray(save.ownedHats)) save.ownedHats = [];
+    let petIdx = 0;
 
-    const grid = document.createElement('div'); grid.className = 'codex-grid';
-    for (const item of list) {
-      const card = document.createElement('div');
-      card.className = 'codex-card' + (item.totalRescued === 0 ? ' locked' : item.maxLv >= 3 ? ' crown' : '');
-      const stageBadge = item.maxLv >= 3 ? `👑 ★${item.maxStars} 大明星` : item.maxLv === 2 ? '⭐ 星星队长' : item.maxLv === 1 ? '🐾 小宝宝' : '❓ 待营救';
-      const coinNote = item.coinVal > 0 ? `💰 吐 ${money(item.coinVal)}/次` : (item.totalRescued > 0 ? '满级可吐真钱' : '救回后解锁');
-      card.innerHTML = `<div class="codex-ico">${item.icon}</div><b class="codex-name">${item.name}</b><span class="codex-badge">${stageBadge}</span><small class="codex-count">累计救回 ${item.totalRescued} 只</small><small class="codex-coin">${coinNote}</small>`;
-      grid.append(card);
-    }
-    panel.append(grid);
-    const actions = document.createElement('div'); actions.className = 'dialog-actions';
-    btn(actions, '⬅️ 回乐园', () => open(backFn, -1), true);
-    panel.append(actions);
+    const redraw = () => {
+      show('🎀 小动物装扮帽店', '挑一只小动物，用真实人民币给它买顶永久帅气帽子吧！');
+      panel.append(makeWalletStrip());
+      const pets = save.parkAnimals;
+      if (!pets.length) {
+        const empty = document.createElement('p');
+        empty.textContent = '乐园里还没有小动物哦，先去打完一波救出小动物放进乐园吧！';
+        panel.append(empty);
+      } else {
+        petIdx = clamp(petIdx, 0, pets.length - 1);
+        const curPet = pets[petIdx];
+        const petRow = document.createElement('div');
+        petRow.className = 'hat-pet-row';
+        pets.slice(0, 8).forEach((pt, idx) => {
+          const pb = document.createElement('button');
+          pb.type = 'button';
+          pb.className = 'hat-pet-pill' + (idx === petIdx ? ' active' : '');
+          pb.textContent = `${pt.icon}${pt.hat || ''} ${pt.name}`;
+          pb.onclick = () => { petIdx = idx; AUDIO.playSfx('sfx-select', 0.55); redraw(); };
+          petRow.append(pb);
+        });
+        panel.append(petRow);
+
+        const grid = document.createElement('div');
+        grid.className = 'decor-grid';
+        for (const h of PET_HATS) {
+          const owned = save.ownedHats.includes(h.id);
+          const wearing = curPet.hat === h.icon;
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'decor-card' + (owned ? ' owned' : '');
+          card.innerHTML = `
+            <span class="decor-ico">${h.icon}</span>
+            <b>${h.name}</b>
+            <span class="decor-price">${wearing ? '✅ 正戴着' : owned ? '点击戴上' : money(h.price)}</span>
+          `;
+          card.onclick = () => {
+            if (owned) {
+              curPet.hat = wearing ? '' : h.icon;
+              store();
+              AUDIO.playSfx('sfx-select', 0.7);
+              AUDIO.playVoice('v-hat-buy', { cooldownMs: 3000 });
+              redraw();
+              return;
+            }
+            if (save.cash < h.price) {
+              AUDIO.playSfx('sfx-bounce', 0.7);
+              AUDIO.playVoice('v-base-need-money', { force: true });
+              return;
+            }
+            checkout(
+              `${curPet.name}的${h.name}`, `<span class="checkout-emoji">${h.icon}</span>`, h.price,
+              () => {
+                if (!save.ownedHats.includes(h.id)) save.ownedHats.push(h.id);
+                if (save.parkAnimals[petIdx]) save.parkAnimals[petIdx].hat = h.icon;
+                store();
+                AUDIO.playVoice('v-hat-buy', { force: true });
+              },
+              openHatShop,
+            );
+          };
+          grid.append(card);
+        }
+        panel.append(grid);
+      }
+      const actions = document.createElement('div');
+      actions.className = 'dialog-actions';
+      btn(actions, '⬅️ 回乐园', () => open(backFn, -1), true);
+      panel.append(actions);
+    };
+    redraw();
+  }
+
+  // 🌸 大岛场景装饰铺（3~10 元真实人民币结账，买完永久在大岛上绽放动画风景！）
+  function openDecorShop() {
+    stopLoop();
+    if (!Array.isArray(save.decors)) save.decors = [];
+    const redraw = () => {
+      show(`🌸 乐园场景装饰铺（已布置 ${save.decors.length}/${PARK_DECORS.length} 处）`, '用真人民币买下梦幻风景，永久装扮你的 2200×1260 超大乐园！');
+      panel.append(makeWalletStrip());
+      const grid = document.createElement('div');
+      grid.className = 'decor-grid';
+      for (const d of PARK_DECORS) {
+        const owned = save.decors.includes(d.id);
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'decor-card' + (owned ? ' owned' : '');
+        card.innerHTML = `
+          <span class="decor-ico">${d.icon}</span>
+          <b>${d.name}</b>
+          <small style="font-size:11.5px;color:#7c4a21;">${d.desc}</small>
+          <span class="decor-price">${owned ? '✅ 已装扮 · 去看看' : money(d.price)}</span>
+        `;
+        card.onclick = () => {
+          if (owned) {
+            open(backFn, -1);
+            panTo(d.x, d.y);
+            spawnConfetti(d.x, d.y, 24);
+            return;
+          }
+          if (save.cash < d.price) {
+            AUDIO.playSfx('sfx-bounce', 0.7);
+            AUDIO.playVoice('v-base-need-money', { force: true });
+            return;
+          }
+          checkout(
+            d.name, `<span class="checkout-emoji">${d.icon}</span>`, d.price,
+            () => {
+              if (!save.decors.includes(d.id)) save.decors.push(d.id);
+              store();
+              AUDIO.playVoice('v-decor-buy', { force: true });
+            },
+            () => {
+              open(backFn, -1);
+              panTo(d.x, d.y);
+              spawnConfetti(d.x, d.y, 34);
+              spawnGlyph(d.x, d.y - 20, `✨ ${d.name}落成!`);
+            },
+          );
+        };
+        grid.append(card);
+      }
+      panel.append(grid);
+      const actions = document.createElement('div');
+      actions.className = 'dialog-actions';
+      btn(actions, '⬅️ 回乐园', () => open(backFn, -1), true);
+      panel.append(actions);
+    };
+    redraw();
+  }
+
+  // 📖 乐园大百科图鉴（3 大分页：🐾 16种动物清晰3阶成长路线 | 🌱 8种植物图鉴 | 💎 8种科普宝石馆）
+  function openCodex(initialTab = 'animals') {
+    stopLoop();
+    normalizeAllParkAnimals();
+    let tab = initialTab;
+
+    const redraw = () => {
+      const animalList = buildAnimalCodex(save.parkAnimals, save.codexCounts);
+      const aUnlocked = animalList.filter((x) => x.totalRescued > 0).length;
+      const ownedSeeds = Array.isArray(save.seeds) ? save.seeds : [];
+      const plantCounts = (save.plantCounts && typeof save.plantCounts === 'object') ? save.plantCounts : {};
+      const pUnlocked = GREENHOUSE_PLANTS.filter((pl) => pl.starter || ownedSeeds.includes(pl.id) || (plantCounts[pl.id] || 0) > 0).length;
+      const gemCounts = (save.gems && typeof save.gems === 'object') ? save.gems : {};
+      const gUnlocked = GEM_CATALOG.filter((g) => (gemCounts[g.id] || 0) > 0).length;
+
+      show('📖 乐园大百科图鉴');
+
+      const tabBar = document.createElement('div');
+      tabBar.className = 'sort-dim-bar';
+      for (const [id, labelTxt] of [
+        ['animals', `🐾 动物 ${aUnlocked}/${animalList.length}`],
+        ['plants',  `🌱 植物 ${pUnlocked}/${GREENHOUSE_PLANTS.length}`],
+        ['gems',    `💎 宝石馆 ${gUnlocked}/${GEM_CATALOG.length}`],
+      ]) {
+        const tb = document.createElement('button');
+        tb.type = 'button';
+        tb.className = 'sort-dim-pill' + (tab === id ? ' active' : '');
+        tb.textContent = labelTxt;
+        tb.onclick = () => { tab = id; AUDIO.playSfx('sfx-select', 0.55); redraw(); };
+        tabBar.append(tb);
+      }
+      panel.append(tabBar);
+
+      if (tab === 'animals') {
+        const tip = document.createElement('p');
+        tip.className = 'codex-tip';
+        tip.textContent = '成长路线：🐾 宝宝(喂食/游玩满3次或3合1) → ⭐ 星星队长(满5次或3合1) → 👑 皇冠大明星(自动升星吐真钱)！';
+        panel.append(tip);
+
+        const grid = document.createElement('div'); grid.className = 'codex-grid';
+        for (const item of animalList) {
+          const card = document.createElement('div');
+          card.className = 'codex-card' + (item.totalRescued === 0 ? ' locked' : item.maxLv >= 3 ? ' crown' : '');
+          const s1 = item.maxLv >= 1 ? 'done' : '';
+          const s2 = item.maxLv >= 2 ? 'done' : '';
+          const s3 = item.maxLv >= 3 ? 'done' : '';
+          const expTxt = item.maxLv >= 3
+            ? `👑 ★${item.maxStars} · 吐${money(item.coinVal)}`
+            : item.maxLv > 0
+              ? `成长 ${item.exp}/${item.expNeed}`
+              : (item.isRare ? '🕹️ 抓娃娃解锁' : '⛺ 营救解锁');
+          card.innerHTML = `
+            <div class="codex-ico">${item.icon}</div>
+            <b class="codex-name">${item.name}</b>
+            <div class="evo-route" aria-label="成长路线">
+              <span class="${s1}">🐾</span><i>→</i><span class="${s2}">⭐</span><i>→</i><span class="${s3}">👑</span>
+            </div>
+            <small class="codex-coin">${expTxt}</small>
+            <small class="codex-count">累计 ${item.totalRescued} 只</small>
+          `;
+          grid.append(card);
+        }
+        panel.append(grid);
+      } else if (tab === 'plants') {
+        const tip = document.createElement('p');
+        tip.className = 'codex-tip';
+        tip.textContent = '打碎战场木箱可捡回神秘植物种子，去 🌱 魔法温室照料并用木尺量身高即可收获！';
+        panel.append(tip);
+
+        const grid = document.createElement('div'); grid.className = 'codex-grid';
+        for (const pl of GREENHOUSE_PLANTS) {
+          const unlocked = pl.starter || ownedSeeds.includes(pl.id) || (plantCounts[pl.id] || 0) > 0;
+          const cnt = plantCounts[pl.id] || 0;
+          const card = document.createElement('div');
+          card.className = 'codex-card' + (!unlocked ? ' locked' : cnt > 0 ? ' crown' : '');
+          card.innerHTML = `
+            <div class="codex-ico">${pl.icon}</div>
+            <b class="codex-name">${pl.name}</b>
+            <span class="codex-badge">${cnt > 0 ? `已收获 ${cnt} 棵` : unlocked ? '🌱 已获种子' : '🔒 打木箱捡种子'}</span>
+            <small class="codex-fact">${unlocked ? pl.fact : '解锁后查看植物科普'}</small>
+          `;
+          grid.append(card);
+        }
+        panel.append(grid);
+      } else {
+        const tip = document.createElement('p');
+        tip.className = 'codex-tip';
+        tip.textContent = '战场击破敌方坦克与 Boss 会掉落闪亮宝石！收集齐 8 种自然科普宝石，了解它们的硬度与秘密！';
+        panel.append(tip);
+
+        const grid = document.createElement('div'); grid.className = 'codex-grid';
+        for (const gm of GEM_CATALOG) {
+          const cnt = gemCounts[gm.id] || 0;
+          const card = document.createElement('div');
+          card.className = 'codex-card' + (cnt === 0 ? ' locked' : ' crown');
+          card.innerHTML = `
+            <div class="codex-ico">${gm.icon}</div>
+            <b class="codex-name">${gm.name}</b>
+            <span class="codex-badge">${cnt > 0 ? `藏品 ×${cnt} · 硬度${gm.hardness}` : '❓ 战斗掉落'}</span>
+            <small class="codex-fact">${cnt > 0 ? gm.fact : '击破敌车收集后解锁科普'}</small>
+          `;
+          grid.append(card);
+        }
+        panel.append(grid);
+      }
+
+      const actions = document.createElement('div'); actions.className = 'dialog-actions';
+      btn(actions, '⬅️ 回乐园', () => open(backFn, -1), true);
+      panel.append(actions);
+    };
     AUDIO.playSfx('sfx-select', 0.65);
+    redraw();
   }
 
   function updateBaseHeader() {
@@ -1791,8 +2262,9 @@ const BASE_PARK = (() => {
         updateBaseHeader(); hud();
       } else {
         bub.wob = 0.45;
+        const ded = deductWrongPenalty();
         AUDIO.playSfx('sfx-bounce', 0.65);
-        spawnGlyph(bub.x, bub.y - 10, '不对哦');
+        spawnGlyph(bub.x, bub.y - 10, ded ? '不对 -1角' : '不对哦');
       }
       return;
     }
@@ -1837,12 +2309,15 @@ const BASE_PARK = (() => {
       }
     }
 
-    // 5. 点 4 处自带免费互动设施（图鉴木牌 / 野餐分零食 / 喷泉吹泡泡 / 码头分类秀）
+    // 5. 点 4 处免费互动设施 + 3 大花钱小铺（抓娃娃机 / 动物帽店 / 场景装饰铺）
     const takeCompanion = () => { if (ledSprite) { activeCompanion = ledSprite; ledSprite = null; } };
     if (Math.hypot(x - PROPS.codex.x, y - PROPS.codex.y) < PROPS.codex.r) { openCodex(); return; }
     if (Math.hypot(x - PROPS.picnic.x, y - PROPS.picnic.y) < PROPS.picnic.r) { takeCompanion(); openFeedGame(); return; }
     if (Math.hypot(x - PROPS.fountain.x, y - PROPS.fountain.y) < PROPS.fountain.r) { takeCompanion(); blowBubbles(); return; }
     if (Math.hypot(x - PROPS.train.x, y - PROPS.train.y) < PROPS.train.r) { takeCompanion(); openSortGame(); return; }
+    if (Math.hypot(x - PROPS.claw.x, y - PROPS.claw.y) < PROPS.claw.r) { takeCompanion(); openClawMachine(); return; }
+    if (Math.hypot(x - PROPS.hat.x, y - PROPS.hat.y) < PROPS.hat.r) { openHatShop(); return; }
+    if (Math.hypot(x - PROPS.decor.x, y - PROPS.decor.y) < PROPS.decor.r) { openDecorShop(); return; }
 
     // 6. 点 9 座建筑（未建进真钱收银台；已建直接触发对应玩法/商店/换肤，若有牵着的小动物自动同行当主角！）
     for (const b of BASE_BUILDINGS) {
@@ -2092,6 +2567,6 @@ const BASE_PARK = (() => {
 
   return {
     open, stopLoop, panTo, demoActivities,
-    dropOffAnimals, openFeedGame, openSortGame, openBankModal, openGreenhouseModal, openClockGame, openPatternGame, openMusicGame, openCodex, openSkinModal, triggerEvolve, blowBubbles,
+    dropOffAnimals, openFeedGame, openSortGame, openBankModal, openGreenhouseModal, openClockGame, openPatternGame, openMusicGame, openClawMachine, openHatShop, openDecorShop, openCodex, openSkinModal, triggerEvolve, blowBubbles,
   };
 })();

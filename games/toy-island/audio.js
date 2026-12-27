@@ -260,5 +260,80 @@ const AUDIO = (() => {
     } catch {}
   }
 
-  return { unlock, playSfx, playVoice, playVoiceSequence, speakText, speakPoem, playNote, stopVoice };
+  // 🪖 玩具坦克柔和发动机低鸣（只在移动时响起，一停立刻平滑静音，不吵不闹）
+  let engineNodes = null;
+  function setEngineMoving(active) {
+    const want = Boolean(active) && !(typeof save !== 'undefined' && !save.sound);
+    if (!want) {
+      if (engineNodes && ctx) {
+        try {
+          engineNodes.gain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.05);
+        } catch {}
+      }
+      return;
+    }
+    const ac = ensureCtx();
+    if (!ac || ac.state !== 'running') return;
+    if (!engineNodes) {
+      try {
+        const osc = ac.createOscillator();
+        const lfo = ac.createOscillator();
+        const lfoGain = ac.createGain();
+        const filter = ac.createBiquadFilter();
+        const gain = ac.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.value = 54;
+        lfo.type = 'sine';
+        lfo.frequency.value = 11;
+        lfoGain.gain.value = 8;
+        filter.type = 'lowpass';
+        filter.frequency.value = 155;
+        gain.gain.value = 0.0001;
+        lfo.connect(lfoGain);
+        lfoGain.connect(osc.frequency);
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(ac.destination);
+        osc.start();
+        lfo.start();
+        engineNodes = { osc, lfo, gain };
+      } catch {
+        return;
+      }
+    }
+    try {
+      engineNodes.gain.gain.setTargetAtTime(0.075, ac.currentTime, 0.06);
+    } catch {}
+  }
+
+  // 💥 玩家坦克自己被击中时的专属金属沉闷撞击音效（与命中敌车区分开！）
+  function playPlayerHit() {
+    if (typeof save !== 'undefined' && !save.sound) return;
+    unlock();
+    const ac = ensureCtx();
+    if (!ac) return;
+    try {
+      const now = ac.currentTime;
+      const osc = ac.createOscillator();
+      const clang = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(165, now);
+      osc.frequency.exponentialRampToValueAtTime(48, now + 0.22);
+      clang.type = 'square';
+      clang.frequency.setValueAtTime(340, now);
+      clang.frequency.exponentialRampToValueAtTime(110, now + 0.14);
+      gain.gain.setValueAtTime(0.28, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      osc.connect(gain);
+      clang.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      clang.start(now);
+      osc.stop(now + 0.26);
+      clang.stop(now + 0.26);
+    } catch {}
+  }
+
+  return { unlock, playSfx, playVoice, playVoiceSequence, speakText, speakPoem, playNote, setEngineMoving, playPlayerHit, stopVoice };
 })();

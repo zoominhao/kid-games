@@ -14,7 +14,10 @@ let lowTimeWarned = false;
 let failed = false;
 let bushShake = [];
 let grass = [];
-let rescueMission = null; // { animal, dir, reward, isPartner, partnerId, startedAt }
+let gateOpen = false;         // 本关打完后北侧石拱门打开，坦克直接开进去过关！
+let stageTransition = null;   // { mode: 'enter' | 'exit', age, dur, fromX, fromY, toX, toY, onDone }
+let poemStage = null;         // 📜 古诗靶场关状态：{ poem, lineIdx, charIdx, targets, done, onNext }
+let rescueMission = null;     // { animal, dir, reward, isPartner, partnerId, startedAt }
 let rescueAnims = [];     // [{ animal, sx, sy, age, dur }]
 let tankTrail = [];       // [{ x, y, body }] for smooth articulated toy trailer
 
@@ -54,7 +57,7 @@ function selectShell(power, silent = false) {
 let lastSceneId = null;
 let lastLayoutId = null;
 
-function begin() {
+function begin(withEnterAnim = false) {
   const randomScene = pickRandomScene(lastSceneId);
   const randomLayout = pickRandomLayout(lastLayoutId);
   lastSceneId = randomScene.id;
@@ -65,6 +68,8 @@ function begin() {
   timeLeft = info.timeLimit;
   lowTimeWarned = false;
   failed = false;
+  gateOpen = false;
+  poemStage = null;
   grass = info.layout.grass || [];
   bushShake = grass.map(() => 0);
   countdown = -1;
@@ -83,19 +88,93 @@ function begin() {
   const preferred = info.deck.find((v) => !SHELL_TYPES[v].free && getStock(v) > 0) || 1;
   selectedShell = preferred;
 
+  const startX = withEnterAnim ? -26 : 640;
+  const startY = withEnterAnim ? 420 : 545;
   p = {
-    x: 640, y: 545, hp: 100, a: -Math.PI / 2, body: -Math.PI / 2,
+    x: startX, y: startY, hp: 100, a: withEnterAnim ? 0 : -Math.PI / 2, body: withEnterAnim ? 0 : -Math.PI / 2,
     cd: 0, immune: 2.2, kick: 0, shield: 0, charge: 0, cheer: 0, wheel: 0,
   };
-  tankTrail = Array.from({ length: 14 }, (_, i) => ({ x: p.x, y: p.y + i * 6, body: p.body }));
+  tankTrail = Array.from({ length: 14 }, (_, i) => ({ x: p.x - (withEnterAnim ? i * 6 : 0), y: p.y + (withEnterAnim ? 0 : i * 6), body: p.body }));
   if (save.homes.includes(0)) p.shield = 6;
   if (save.homes.includes(4)) p.charge = 50;
+
+  stageTransition = withEnterAnim
+    ? { mode: 'enter', age: 0, dur: 0.92, fromX: -26, fromY: 420, toX: 118, toY: 420, heading: 0, onDone: null }
+    : null;
 
   setupMission();
   spawnWave();
   resetControls();
   renderRack();
   hud();
+}
+
+// 📜 启动「古诗靶场关」：坦克在阳光靶场按顺序打汉字靶子拼古诗！
+function startPoemStage(poemObj = null, onNext = null) {
+  const poem = poemObj || poemForStage(save.n);
+  info = stage(save.n, SCENES.sunny, MAP_LAYOUTS.twinRivers);
+  t = shake = clearTime = 0;
+  oneCd = 0;
+  failed = false;
+  completed = false;
+  gateOpen = false;
+  countdown = -1;
+  focusTarget = null;
+  aimedEnemy = null;
+  rescueMission = null;
+  rescueAnims = [];
+  markers = [];
+  enemies = [];
+  shots = [];
+  drops = [];
+  fx = [];
+  grass = [];
+  bushShake = [];
+  blocks = []; // 靶场开阔无障碍，专注瞄准汉字靶子！
+
+  poemStage = {
+    poem,
+    lineIdx: 0,
+    charIdx: 0,
+    targets: buildPoemTargets(poem, 0),
+    done: false,
+    onNext: onNext || null,
+  };
+
+  p = {
+    x: -26, y: 615, hp: 100, a: 0, body: 0,
+    cd: 0, immune: 99, kick: 0, shield: 0, charge: 0, cheer: 0, wheel: 0,
+  };
+  tankTrail = Array.from({ length: 14 }, (_, i) => ({ x: p.x - i * 6, y: p.y, body: 0 }));
+  stageTransition = { mode: 'enter', age: 0, dur: 0.85, fromX: -26, fromY: 615, toX: 640, toY: 615, heading: 0, onDone: null };
+
+  resetControls();
+  renderRack();
+  hud();
+  notify(`📜 古诗靶场《${poem.title}》· 按顺序打汉字靶子！`);
+  AUDIO.playVoiceSequence(['v-poem-open', poem.voice], { force: true });
+}
+
+function openExitGate() {
+  if (gateOpen) return;
+  gateOpen = true;
+  burst(point(W - 36, 420), '#ffdf49', 26);
+  fx.push({ x: W - 36, y: 420, ring: true, color: '#ffdf49', life: 0.7, maxLife: 0.7, a: 0, v: 0 });
+  AUDIO.playSfx('sfx-win', 0.8);
+  AUDIO.playVoice('v-gate-open', { force: true });
+  notify('🏰 右侧石拱门开了！开坦克冲进去过关！');
+  hud();
+}
+
+function pickPoemTargetAtPoint(pos) {
+  if (!poemStage || poemStage.done) return null;
+  let best = null, bestD = Infinity;
+  for (const tgt of poemStage.targets) {
+    if (tgt.hit) continue;
+    const d = dist(tgt, pos);
+    if (d < 62 && d < bestD) { bestD = d; best = tgt; }
+  }
+  return best;
 }
 
 function robot(x, y, type, boss = false) {
@@ -171,7 +250,7 @@ function retryCurrentWave() {
 }
 
 function startDirectionalRescue() {
-  const dirs = rescueDirectionSet(save.n);
+  const dirs = rescueDirectionSet(save.n, info.landmark?.id || 'windmill');
   // 尽量选离玩家稍微有点距离的方位，避免原地直接碰对
   const farDirs = dirs.filter((d) => dist(d, p) > 150);
   const chosen = rand(farDirs.length ? farDirs : dirs);
@@ -219,7 +298,9 @@ function terrain(o, r) {
 function move(o, a, d) {
   const next = shift(o, a, d);
   const r = o.boss ? 31 : 18;
-  const x = clamp(next.x, 44, W - 44);
+  // 当东侧石拱门开启时，允许玩家坦克顺畅驶入右侧石拱通道！
+  const inEastArch = gateOpen && o === p && Math.abs(next.y - 420) < 64;
+  const x = clamp(next.x, 44, inEastArch ? W - 12 : W - 44);
   const y = clamp(next.y, 66, H - 48);
   if (!terrain(point(x, o.y), r)) o.x = x;
   if (!terrain(point(o.x, y), r)) o.y = y;
@@ -362,9 +443,12 @@ function playerStep(dt) {
   aim();
 }
 
-// 稳态锁定：一旦锁定了某辆敌车，就一直锁死直到打爆或小朋友手动点另一辆车，绝不因为别的敌车走近而偷偷换目标！
+// 稳态锁定：一旦锁定了某辆敌车或汉字靶子，就一直锁死直到打爆或手动换目标！
 function aim() {
-  const targets = enemies.filter((e) => e.hp > 0).sort((a, b) => dist(p, a) - dist(p, b));
+  const pool = poemStage
+    ? (poemStage.done ? [] : poemStage.targets.filter((tg) => !tg.hit))
+    : enemies.filter((e) => e.hp > 0);
+  const targets = pool.sort((a, b) => dist(p, a) - dist(p, b));
   if (!targets.length) {
     focusTarget = null;
     aimedEnemy = null;
@@ -380,8 +464,17 @@ function aim() {
 
 function pressFire() {
   unlock();
-  if (p.cd > 0) return;
+  if (stageTransition || p.cd > 0) return;
   aim();
+
+  // 📜 古诗靶场：无限免费练习炮弹，不扣弹药、无 CD、点中锁定汉字靶子就能发射！
+  if (poemStage) {
+    if (poemStage.done) return;
+    p.cd = 0.28;
+    shoot(p, p.a, 620, 1, false, aimedEnemy);
+    AUDIO.playSfx('sfx-shoot', 0.72);
+    return;
+  }
 
   if (getStock(selectedShell) <= 0) {
     selectedShell = 1;
@@ -518,6 +611,59 @@ function bulletStep(b, dt) {
     return;
   }
 
+  // 📜 古诗靶场炮弹命中汉字木靶判定
+  if (poemStage && !poemStage.done) {
+    let tgt = null;
+    if (b.target && !b.target.hit && dist(b, b.target) < 42) {
+      tgt = b.target;
+    } else {
+      tgt = poemStage.targets.find((o) => !o.hit && dist(b, o) < 38);
+    }
+    if (!tgt) return;
+    b.life = 0;
+    const line = poemStage.poem.lines[poemStage.lineIdx];
+    const expected = line[poemStage.charIdx];
+    if (checkPoemShot(tgt.char, expected) === 'correct') {
+      tgt.hit = true;
+      tgt.hp = 0;
+      p.cheer = 0.45;
+      burst(tgt, '#ffdf49', 22);
+      fx.push({ x: tgt.x, y: tgt.y, ring: true, color: '#ffdf49', life: 0.45, maxLife: 0.45, a: 0, v: 0 });
+      AUDIO.playSfx('sfx-coin', 0.85);
+      label(tgt, `${tgt.char} ✓`, '#ffdf49');
+      poemStage.charIdx++;
+      if (poemStage.charIdx >= line.length) {
+        if (poemStage.lineIdx === 0) {
+          poemStage.lineIdx = 1;
+          poemStage.charIdx = 0;
+          poemStage.targets = buildPoemTargets(poemStage.poem, 1);
+          focusTarget = null;
+          notify(`🎉 上句拼成「${line}」！继续拼下句！`);
+          AUDIO.playSfx('sfx-win', 0.75);
+          AUDIO.playVoice(poemStage.poem.voice, { force: true });
+        } else {
+          poemStage.done = true;
+          save.cash += poemStage.poem.reward;
+          store();
+          ['#ff6b6b', '#ffce44', '#60efff', '#7dff8a', '#c56cf0'].forEach((col) => burst(point(640, 320), col, 14));
+          spawnBillBurst(point(640, 320), poemStage.poem.reward);
+          AUDIO.playSfx('sfx-win', 0.9);
+          AUDIO.playVoiceSequence(['v-poem-win', poemStage.poem.voice], { force: true });
+          notify(`📜 全诗拼成！奖 ${money(poemStage.poem.reward)}，开进上方石拱门继续冒险！`);
+          openExitGate();
+        }
+      }
+      hud();
+    } else {
+      tgt.wobble = 0.55;
+      burst(tgt, '#cbd5e1', 8);
+      AUDIO.playSfx('sfx-bounce', 0.7);
+      AUDIO.playVoice('v-poem-wrong', { cooldownMs: 2800 });
+      label(tgt, '再想想!', '#ffd166');
+    }
+    return;
+  }
+
   // 若锁定目标仍存活，只判定命中锁定目标，绝不被路过的其他敌车半路挡刀打错！
   let e = null;
   if (b.target && b.target.hp > 0) {
@@ -553,8 +699,32 @@ function tick(dt) {
   shake = Math.max(0, shake - dt * 23);
   for (let i = 0; i < bushShake.length; i++) bushShake[i] = Math.max(0, bushShake[i] - dt);
 
-  // 每小局独立倒计时（波间选帮手或过关过渡时自动冻结，只剩 20 秒语音提醒，归零触发本小局重试）
-  if (!clearTime && countdown < 0) {
+  // 🏰 自然过关转场动画（坦克从西侧石拱门开入 / 冲进东侧石拱门驶离）
+  if (stageTransition) {
+    stageTransition.age += dt;
+    const k = clamp(stageTransition.age / stageTransition.dur, 0, 1);
+    const ease = stageTransition.mode === 'enter' ? (1 - Math.pow(1 - k, 2)) : (k * k);
+    p.x = stageTransition.fromX + (stageTransition.toX - stageTransition.fromX) * ease;
+    p.y = stageTransition.fromY + (stageTransition.toY - stageTransition.fromY) * ease;
+    p.body = stageTransition.heading ?? 0;
+    p.a = p.body;
+    p.wheel = (p.wheel || 0) + dt * 45;
+    const head = tankTrail[0];
+    if (!head || dist(head, p) >= 6) {
+      tankTrail.unshift({ x: p.x, y: p.y, body: p.body });
+      if (tankTrail.length > 26) tankTrail.pop();
+    }
+    if (k >= 1) {
+      const doneCb = stageTransition.onDone;
+      stageTransition = null;
+      if (doneCb) doneCb();
+    }
+    hud();
+    return;
+  }
+
+  // 每小局独立倒计时（古诗靶场 / 石拱门已开 / 选帮手期间自动冻结）
+  if (!poemStage && !gateOpen && !clearTime && countdown < 0) {
     timeLeft = Math.max(0, timeLeft - dt);
     if (timeLeft <= 20 && !lowTimeWarned) {
       lowTimeWarned = true;
@@ -569,7 +739,29 @@ function tick(dt) {
   }
 
   playerStep(dt);
-  for (const e of enemies) enemyStep(e, dt);
+
+  // 🏰 当东侧石拱门打开，玩家坦克驶入右侧拱门通道 -> 丝滑开进去切关！
+  if (gateOpen && Math.abs(p.y - 420) < 68 && p.x > W - 98) {
+    stageTransition = {
+      mode: 'exit',
+      age: 0,
+      dur: 0.88,
+      fromX: p.x,
+      fromY: p.y,
+      toX: W + 45,
+      toY: 420,
+      heading: 0,
+      onDone: () => (poemStage ? finishPoemStage() : finish()),
+    };
+    AUDIO.playSfx('sfx-select', 0.8);
+    return;
+  }
+
+  if (poemStage) {
+    for (const tg of poemStage.targets) tg.wobble = Math.max(0, tg.wobble - dt);
+  } else {
+    for (const e of enemies) enemyStep(e, dt);
+  }
   for (const b of shots) bulletStep(b, dt);
   shots = shots.filter((b) => b.life > 0);
   enemies = enemies.filter((e) => e.hp > 0);
@@ -588,7 +780,7 @@ function tick(dt) {
   }
   rescueAnims = rescueAnims.filter((a) => !a.landed);
   missionStep(dt);
-  nextGroup(dt);
-  if (clearTime && (clearTime -= dt) <= 0) finish();
+  if (!poemStage && !gateOpen) nextGroup(dt);
+  if (clearTime && (clearTime -= dt) <= 0) openExitGate();
   hud();
 }

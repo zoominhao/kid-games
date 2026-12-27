@@ -261,6 +261,80 @@ header {
 
 #bossbar[hidden] { display: none; }
 
+/* 📜 古诗靶场木艺卷轴（位于顶部栏与靶区之间的开阔带，零遮挡） */
+#poem-scroll {
+  position: absolute;
+  top: calc(max(10px, env(safe-area-inset-top)) + 52px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 7;
+  min-width: min(380px, 86vw);
+  padding: 6px 16px 8px;
+  border-radius: 20px;
+  border: 3.5px solid var(--wood-dark);
+  background: linear-gradient(180deg, #fffdf5 0%, #f5e5bd 100%);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 3px var(--brass), 0 5px 0 var(--wood-dark), 0 10px 20px rgba(45, 22, 8, 0.34);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+#poem-scroll[hidden] { display: none; }
+
+.poem-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: clamp(14px, 2vmin, 17px);
+}
+
+.poem-replay {
+  font-size: 12px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #ffe784;
+  border: 1.5px solid var(--wood-dark);
+  color: var(--ink);
+}
+
+.poem-slots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.poem-slot {
+  width: clamp(36px, 5.4vmin, 44px);
+  height: clamp(36px, 5.4vmin, 44px);
+  border-radius: 11px;
+  border: 2.5px dashed #b5743a;
+  background: #fffdf8;
+  display: grid;
+  place-items: center;
+  font-size: clamp(19px, 3vmin, 24px);
+  font-weight: 900;
+  color: #b5743a;
+}
+
+.poem-slot.filled {
+  border-style: solid;
+  border-color: #d97706;
+  background: linear-gradient(180deg, #fff7cc 0%, #fde047 100%);
+  color: var(--ink);
+  box-shadow: 0 3px 0 #b45309;
+}
+
+.poem-slot.next {
+  border-style: solid;
+  border-color: #d9483b;
+  background: #fff1f2;
+  color: #d9483b;
+  animation: evolveGlow 1.1s ease-in-out infinite;
+}
+
 #boss-name {
   display: block;
   font-size: 13px;
@@ -1061,7 +1135,7 @@ p {
   #timer {
     top: calc(max(10px, env(safe-area-inset-top)) + 52px);
   }
-  #hint, #bossbar {
+  #hint, #bossbar, #poem-scroll {
     top: calc(max(10px, env(safe-area-inset-top)) + 108px);
   }
   #pad {
@@ -1119,7 +1193,7 @@ p {
   }
   .timer-ico { width: 20px; height: 20px; }
   #timer-txt { font-size: 16px; }
-  #hint, #bossbar {
+  #hint, #bossbar, #poem-scroll {
     top: calc(max(10px, env(safe-area-inset-top)) + 132px);
     padding: 5px 12px;
     font-size: 13px;
@@ -1156,7 +1230,7 @@ p {
   }
   .timer-ico { width: 19px; height: 19px; }
   #timer-txt { font-size: 15px; }
-  #hint, #bossbar {
+  #hint, #bossbar, #poem-scroll {
     top: calc(max(6px, env(safe-area-inset-top)) + 44px);
     padding: 4px 12px;
     font-size: 12px;

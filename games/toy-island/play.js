@@ -200,26 +200,37 @@ function bindControls() {
     e.preventDefault();
     unlock();
     const pos = point(e.clientX / cam.s + cam.x, e.clientY / cam.s + cam.y);
-    const picked = pickEnemyAtPoint(enemies, pos);
+    const picked = poemStage ? pickPoemTargetAtPoint(pos) : pickEnemyAtPoint(enemies, pos);
     if (!picked) return;
     if (picked === focusTarget) {
-      // 再点一下已锁定的敌车，直接朝它开炮！
+      // 再点一下已锁定的目标（敌车或古诗汉字靶），直接开炮！
       pressFire();
     } else {
       focusTarget = picked;
       aim();
       AUDIO.playSfx('sfx-select', 0.65);
       fx.push({ x: picked.x, y: picked.y, ring: true, color: '#ffdf49', life: 0.36, maxLife: 0.36, a: 0, v: 0 });
-      label(picked, '锁定!', '#ffdf49');
+      label(picked, poemStage ? `瞄准「${picked.char}」` : '锁定!', '#ffdf49');
       hud();
     }
   };
+
+  // 点击古诗卷轴重听真人朗读
+  const poemScrollEl = $('poem-scroll');
+  if (poemScrollEl) {
+    poemScrollEl.onclick = () => {
+      unlock();
+      if (poemStage?.poem?.voice) AUDIO.playVoice(poemStage.poem.voice, { force: true });
+    };
+  }
 
   // 点击顶部方位呼救提示条可重听真人呼救语音
   $('hint').style.pointerEvents = 'auto';
   $('hint').onclick = () => {
     if (rescueMission?.dir?.voice) {
       AUDIO.playVoice(rescueMission.dir.voice, { force: true });
+    } else if (gateOpen) {
+      AUDIO.playVoice('v-gate-open', { force: true });
     }
   };
 
@@ -392,7 +403,7 @@ function inspectTent(m) {
     countdown = 4.6;
     offerPerks();
   } else {
-    clearTime = 2.8;
+    clearTime = 1.6;
   }
 }
 
@@ -431,6 +442,9 @@ function missionStep(dt) {
 }
 
 function missionHint() {
+  if (gateOpen) {
+    return '🏰 右侧石拱门开了！开坦克冲进去过关！';
+  }
   if (rescueMission) {
     return `${rescueMission.animal.icon} ${rescueMission.dir.label}（奖 ${money(rescueMission.reward)}）· 点我重听`;
   }
@@ -444,19 +458,58 @@ function formatTimer(sec) {
   return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
 }
 
+function renderPoemScroll() {
+  const el = $('poem-scroll');
+  if (!el) return;
+  if (!poemStage || poemStage.done) {
+    el.hidden = true;
+    return;
+  }
+  el.hidden = false;
+  const line = poemStage.poem.lines[poemStage.lineIdx] || '';
+  $('poem-title').textContent = `📜 《${poemStage.poem.title}》· ${poemStage.poem.author}（${poemStage.lineIdx + 1}/2）`;
+  const slotsEl = $('poem-slots');
+  const key = `${poemStage.poem.id}-${poemStage.lineIdx}-${poemStage.charIdx}`;
+  if (slotsEl.dataset.key === key) return;
+  slotsEl.dataset.key = key;
+  slotsEl.innerHTML = '';
+  [...line].forEach((ch, idx) => {
+    const sp = document.createElement('span');
+    if (idx < poemStage.charIdx) {
+      sp.className = 'poem-slot filled';
+      sp.textContent = ch;
+    } else if (idx === poemStage.charIdx) {
+      sp.className = 'poem-slot next';
+      sp.textContent = '？';
+    } else {
+      sp.className = 'poem-slot';
+      sp.textContent = '·';
+    }
+    slotsEl.append(sp);
+  });
+}
+
 function hud() {
   $('hp').textContent = String(p.hp);
   $('bar').style.width = p.hp + '%';
-  $('level').textContent = `第${save.n}关 · ${wave}/3`;
+  $('level').textContent = poemStage ? `📜 古诗靶场` : `第${save.n}关 · ${wave}/3`;
 
   const timerEl = $('timer');
   const timerTxt = $('timer-txt');
   if (timerEl && timerTxt) {
+    timerEl.style.display = poemStage ? 'none' : '';
     timerTxt.textContent = formatTimer(timeLeft);
-    timerEl.classList.toggle('urgent', timeLeft <= 20);
+    timerEl.classList.toggle('urgent', !poemStage && timeLeft <= 20);
   }
 
-  const boss = enemies.find((e) => e.boss && e.hp > 0);
+  const rackEl = $('rack');
+  if (rackEl) rackEl.style.display = poemStage ? 'none' : '';
+  const fireVal = $('fire-val');
+  if (fireVal && poemStage) fireVal.textContent = '汉字炮';
+
+  renderPoemScroll();
+
+  const boss = !poemStage && enemies.find((e) => e.boss && e.hp > 0);
   const bossBar = $('bossbar');
   if (bossBar) {
     bossBar.hidden = !boss;
@@ -477,7 +530,7 @@ function hud() {
   const wBtn = $('wallet');
   const wTxt = $('wallet-txt');
   if (wTxt) wTxt.textContent = money(save.cash);
-  const lowPaidAmmo = info.deck.some((v) => !SHELL_TYPES[v].free && getStock(v) === 0);
+  const lowPaidAmmo = !poemStage && info.deck.some((v) => !SHELL_TYPES[v].free && getStock(v) === 0);
   wBtn.classList.toggle('pulse', lowPaidAmmo && save.cash >= 100);
 
   const sndBtn = $('snd');
@@ -485,13 +538,13 @@ function hud() {
     sndBtn.classList.toggle('muted', !save.sound);
   }
 
-  $('special').hidden = save.n < 2;
+  $('special').hidden = poemStage || save.n < 2;
   $('special').disabled = p.charge < 100;
   $('special').textContent = p.charge >= 100 ? '冰冻波' : `冰冻 ${p.charge}%`;
 
-  updateCooldownUi();
+  if (!poemStage) updateCooldownUi();
 
-  // 战斗中不再显示重复的「目标 X」顶部胶囊，避免切目标闪烁；仅在开局/营救/选帮手时出现
+  // 战斗中不再显示重复的「目标 X」顶部胶囊，避免切目标闪烁；仅在开局/营救/石拱门开启/选帮手时出现
   if (!ready) {
     $('hint').innerHTML = '<b data-ga-copy="title">坦克小队</b><span data-ga-copy="subtitle">点敌车锁定，选炮弹正好凑满数字</span>';
     return;
@@ -854,7 +907,7 @@ function base(back) {
 }
 
 function pauseGame() {
-  show(`🪖 第 ${save.n} 关 · ${info.name}`);
+  show(poemStage ? `📜 古诗靶场 · 《${poemStage.poem.title}》` : `🪖 第 ${save.n} 关 · ${info.name}`);
   AUDIO.playVoice('v-pause-open', { cooldownMs: 3000 });
   panel.append(makeWalletStrip());
   const actions = document.createElement('div');
@@ -866,6 +919,23 @@ function pauseGame() {
     store();
     pauseGame();
   });
+  if (!poemStage) {
+    btn(actions, '📜 古诗靶场', () => {
+      resume();
+      ready = true;
+      startPoemStage(POEM_STAGES[(save.n - 1) % POEM_STAGES.length], () => {
+        resume();
+        begin(true);
+        ready = true;
+      });
+    });
+  } else {
+    btn(actions, '🪖 返回关卡', () => {
+      resume();
+      begin(true);
+      ready = true;
+    });
+  }
   btn(actions, '🛒 仓库', () => shop());
   btn(actions, '🏠 基地', () => base(pauseGame));
   panel.append(actions);
@@ -891,25 +961,55 @@ function timeOutFail() {
   panel.append(actions);
 }
 
+function advanceToNextStage() {
+  save.n = (save.n % 12) + 1;
+  save.won = false;
+  store();
+  completed = false;
+  resume();
+  begin(true);
+  ready = true;
+  notify(`🪖 第 ${save.n} 关 · ${info.name}`);
+}
+
+function finishPoemStage() {
+  const ps = poemStage;
+  const poem = ps?.poem || POEM_STAGES[0];
+  const onNext = ps?.onNext;
+  poemStage = null;
+  gateOpen = false;
+  show(`📜 《${poem.title}》通关啦！`, `${poem.lines[0]}，${poem.lines[1]}。`);
+  panel.append(makeWalletStrip());
+  const actions = document.createElement('div');
+  actions.className = 'dialog-actions';
+  btn(actions, '🔊 再听一遍', () => AUDIO.playVoice(poem.voice, { force: true }));
+  btn(actions, '➡️ 继续冒险', () => {
+    if (onNext) onNext();
+    else advanceToNextStage();
+  }, true);
+  panel.append(actions);
+}
+
 function victory() {
+  const hasPoemBonus = shouldRunPoemStage(save.n);
   show(save.n === 12 ? '🏆 全通关！' : `🎉 第 ${save.n} 关胜利！`);
   panel.append(makeWalletStrip());
   const actions = document.createElement('div');
   actions.className = 'dialog-actions';
-  if (save.rescued.length > 0) {
-    btn(actions, `🏠 回乐园放 ${save.rescued.length} 只下车`, () => BASE_PARK.open(victory), true);
+  if (hasPoemBonus) {
+    const pm = poemForStage(save.n);
+    btn(actions, `📜 古诗靶场《${pm.title}》`, () => {
+      completed = false;
+      resume();
+      ready = true;
+      startPoemStage(pm, advanceToNextStage);
+    }, true);
   }
-  btn(actions, '🛒 买炮弹', () => shop(), save.rescued.length === 0);
-  btn(actions, save.n === 12 ? '🔄 再玩一次' : `➡️ 第 ${save.n + 1} 关`, () => {
-    save.n = (save.n % 12) + 1;
-    save.won = false;
-    store();
-    completed = false;
-    resume();
-    begin();
-    ready = true;
-    notify(`🪖 第 ${save.n} 关`);
-  });
+  if (save.rescued.length > 0) {
+    btn(actions, `🏠 回乐园放 ${save.rescued.length} 只下车`, () => BASE_PARK.open(victory), !hasPoemBonus);
+  }
+  btn(actions, '🛒 买炮弹', () => shop(), !hasPoemBonus && save.rescued.length === 0);
+  btn(actions, save.n === 12 ? '🔄 再玩一次' : `➡️ 开进第 ${save.n + 1} 关`, advanceToNextStage);
   if (save.rescued.length === 0) {
     btn(actions, '🏠 乐园基地', () => BASE_PARK.open(victory));
   }

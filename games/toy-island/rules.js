@@ -65,18 +65,110 @@ const RESCUE_DIRECTIONS = {
   ],
 };
 
-// 渐进复杂方位：
-// 1关：风车 4 基本方位（4帐篷）
-// 2关：风车 8 方位同屏（8帐篷）
-// 3-4关：左右木桥 + 风车斜向 8 方位（多参照物切换）
-// 5-6关：指南针 8 方位同屏（东南西北 + 东北/西北/东南/西南）
-// 7-12关：左右木桥指南针 + 风车指南针斜向 8 方位
-function rescueDirectionSet(stageNum) {
+// 4 大地图核心参照地标（不再只有风车，随不同地形动态切换并配全套真人方位语音）
+const LANDMARKS = {
+  windmill:   { id: 'windmill',   name: '大风车',   short: '风' },
+  house:      { id: 'house',      name: '小红房子', short: '房' },
+  fountain:   { id: 'fountain',   name: '许愿喷泉', short: '泉' },
+  lighthouse: { id: 'lighthouse', name: '大灯塔',   short: '塔' },
+};
+
+function makeLandmarkCardinal(landmarkId, compass) {
+  const lm = LANDMARKS[landmarkId] || LANDMARKS.windmill;
+  if (lm.id === 'windmill') {
+    return compass ? RESCUE_DIRECTIONS.compassCardinal : RESCUE_DIRECTIONS.everydayCardinal;
+  }
+  const defs = compass
+    ? [
+      ['n', '正北方', 640, 188],
+      ['s', '正南方', 640, 608],
+      ['w', '正西方', 330, 400],
+      ['e', '正东方', 950, 400],
+    ]
+    : [
+      ['up',    '正上方', 640, 188],
+      ['down',  '正下方', 640, 608],
+      ['left',  '正左边', 330, 400],
+      ['right', '正右边', 950, 400],
+    ];
+  return defs.map(([dirKey, dirTxt, x, y]) => ({
+    key: `${lm.id}-${dirKey}`,
+    ref: lm.id,
+    label: `${lm.name} · ${dirTxt}`,
+    voice: `v-dir-${lm.id}-${dirKey}`,
+    x,
+    y,
+  }));
+}
+
+// 渐进复杂方位 + 多地标参考点：
+// - 风车地形保留 4→8 方位渐进与木桥切换；
+// - 小红房子 / 许愿喷泉 / 大灯塔地形：第1关用对应地标 4 方位，第2关起用「中央地标 4 方位 + 左右木桥 4 方位」多参照物切换！
+function rescueDirectionSet(stageNum, landmarkId = 'windmill') {
+  const lmId = LANDMARKS[landmarkId] ? landmarkId : 'windmill';
+  const compass = usesCompass(stageNum);
+  if (lmId !== 'windmill') {
+    const cardinal = makeLandmarkCardinal(lmId, compass);
+    if (stageNum === 1) return cardinal;
+    const bridges = compass ? RESCUE_DIRECTIONS.compassBridge : RESCUE_DIRECTIONS.everydayBridge;
+    return [...cardinal, ...bridges];
+  }
   if (stageNum === 1) return RESCUE_DIRECTIONS.everydayCardinal;
   if (stageNum === 2) return [...RESCUE_DIRECTIONS.everydayCardinal, ...RESCUE_DIRECTIONS.everydayDiagonal];
   if (stageNum <= 4) return [...RESCUE_DIRECTIONS.everydayBridge, ...RESCUE_DIRECTIONS.everydayDiagonal];
   if (stageNum <= 6) return [...RESCUE_DIRECTIONS.compassCardinal, ...RESCUE_DIRECTIONS.compassDiagonal];
   return [...RESCUE_DIRECTIONS.compassBridge, ...RESCUE_DIRECTIONS.compassDiagonal];
+}
+
+// 每过 2 关触发一次「📜 古诗靶场关」：坦克打固定木质汉字靶子，按顺序拼出整首古诗！
+const POEM_STAGES = [
+  { id: 0, title: '咏鹅',     author: '骆宾王', voice: 'v-poem-0', lines: ['白毛浮绿水', '红掌拨清波'], distractors: ['青', '山', '风'], reward: 1000 },
+  { id: 1, title: '静夜思',   author: '李白',   voice: 'v-poem-1', lines: ['床前明月光', '疑是地上霜'], distractors: ['星', '花', '云'], reward: 1500 },
+  { id: 2, title: '春晓',     author: '孟浩然', voice: 'v-poem-2', lines: ['春眠不觉晓', '处处闻啼鸟'], distractors: ['雨', '叶', '虫'], reward: 2000 },
+  { id: 3, title: '悯农',     author: '李绅',   voice: 'v-poem-3', lines: ['锄禾日当午', '汗滴禾下土'], distractors: ['米', '草', '天'], reward: 2500 },
+  { id: 4, title: '登鹳雀楼', author: '王之涣', voice: 'v-poem-4', lines: ['白日依山尽', '黄河入海流'], distractors: ['江', '林', '月'], reward: 3000 },
+  { id: 5, title: '画',       author: '王维',   voice: 'v-poem-5', lines: ['远看山有色', '近听水无声'], distractors: ['鸟', '树', '石'], reward: 5000 },
+];
+
+const POEM_TARGET_SLOTS = [
+  [230, 275], [470, 260], [810, 260], [1050, 275],
+  [260, 445], [485, 430], [795, 430], [1020, 445],
+];
+
+function shouldRunPoemStage(completedStageNum) {
+  return completedStageNum > 0 && completedStageNum % 2 === 0;
+}
+
+function poemForStage(stageNum) {
+  const idx = Math.max(0, Math.floor(Math.max(1, stageNum) / 2) - 1);
+  return POEM_STAGES[idx % POEM_STAGES.length];
+}
+
+function buildPoemTargets(poem, lineIdx = 0) {
+  const line = poem.lines[lineIdx] || poem.lines[0];
+  const chars = [...line];
+  const items = chars.map((ch, idx) => ({ char: ch, needed: true, orderIdx: idx }));
+  for (const d of (poem.distractors || []).slice(0, 3)) {
+    if (!chars.includes(d)) items.push({ char: d, needed: false, orderIdx: -1 });
+  }
+  // Fisher-Yates shuffle positions
+  const slots = POEM_TARGET_SLOTS.slice(0, items.length);
+  for (let i = slots.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [slots[i], slots[j]] = [slots[j], slots[i]];
+  }
+  return items.map((it, i) => ({
+    ...it,
+    x: slots[i][0],
+    y: slots[i][1],
+    hit: false,
+    wobble: 0,
+    hp: 1,
+  }));
+}
+
+function checkPoemShot(targetChar, expectedChar) {
+  return targetChar === expectedChar ? 'correct' : 'wrong';
 }
 
 function usesCompass(stageNum) {
@@ -336,6 +428,7 @@ const MAP_LAYOUTS = {
   twinRivers: {
     id: 'twinRivers',
     label: '双河草原',
+    landmark: 'windmill',
     roadStyle: 'twin',
     rivers: [
       { x: 210,  top: 235, bottom: 613, bridges: [427], ref: 'lbridge', label: '左木桥' },
@@ -364,6 +457,7 @@ const MAP_LAYOUTS = {
   crossFortress: {
     id: 'crossFortress',
     label: '十字要塞',
+    landmark: 'house',
     roadStyle: 'cross',
     rivers: [
       { x: 210,  top: 265, bottom: 565, bridges: [415], ref: 'lbridge', label: '左木桥' },
@@ -395,6 +489,7 @@ const MAP_LAYOUTS = {
   staggeredCanal: {
     id: 'staggeredCanal',
     label: '错落水乡',
+    landmark: 'fountain',
     roadStyle: 'diagonal',
     // 左桥偏北、右桥偏南，形成完全不同的斜向穿插路线 + 岛内双荷塘
     rivers: [
@@ -428,6 +523,7 @@ const MAP_LAYOUTS = {
   stoneCanyon: {
     id: 'stoneCanyon',
     label: '石林峡谷',
+    landmark: 'lighthouse',
     roadStyle: 'scurve',
     rivers: [
       { x: 210,  top: 275, bottom: 565, bridges: [420], ref: 'lbridge', label: '左木桥' },
@@ -457,6 +553,7 @@ const MAP_LAYOUTS = {
   fourBridgeTown: {
     id: 'fourBridgeTown',
     label: '四桥水镇',
+    landmark: 'house',
     roadStyle: 'twinAvenue',
     // 左右长运河各架南北两座木桥（共 4 桥通达）+ 中央石砖广场
     rivers: [
@@ -487,6 +584,7 @@ const MAP_LAYOUTS = {
   ringArena: {
     id: 'ringArena',
     label: '环形竞技场',
+    landmark: 'fountain',
     roadStyle: 'ring',
     rivers: [
       { x: 210,  top: 275, bottom: 565, bridges: [420], ref: 'lbridge', label: '左木桥' },
@@ -721,11 +819,13 @@ function pay(cash, price, given) {
 function stage(n, chosenScene = null, chosenLayout = null) {
   const sc = chosenScene || sceneForStage(n);
   const lay = chosenLayout || layoutForStage(n);
+  const landmark = LANDMARKS[lay.landmark] || LANDMARKS.windmill;
   return {
     zone: Math.floor((n - 1) / 4),
     boss: n % 4 === 0,
     scene: sc,
     layout: lay,
+    landmark,
     timeLimit: stageTimeLimit(n),
     deck: shellDeck(n),
     name: `${sc.label} · ${lay.label}`,
@@ -736,10 +836,16 @@ if (typeof module !== 'undefined') {
   module.exports = {
     SHELL_TYPES,
     RMB_BILLS,
+    LANDMARKS,
     RESCUE_DIRECTIONS,
     rescueDirectionSet,
     usesCompass,
     usesBridgeLandmark,
+    POEM_STAGES,
+    shouldRunPoemStage,
+    poemForStage,
+    buildPoemTargets,
+    checkPoemShot,
     shellCooldown,
     rescueRewardAfterMisses,
     SCENES,

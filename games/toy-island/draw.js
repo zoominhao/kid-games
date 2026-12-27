@@ -33,24 +33,24 @@ function resize() {
   c.setTransform(d, 0, 0, d, 0, 0);
   if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
 
-  // 仅真实平板（iPad 横竖屏）与桌面大屏（短边 >= 600）用整岛完整视野；
-  // iPhone 竖屏/横屏（短边 < 600）一律保持清晰大图跟随镜头，绝不缩成邮票！
-  const isTabletOrDesktop = Math.min(vw, vh) >= 600;
-  if (isTabletOrDesktop) {
+  // 横屏平板与桌面（vw >= vh && vh >= 600）全屏铺满显示整张战场；
+  // 竖屏平板与手机（vw < vh 或短边 < 600）保持全屏高清大图跟随镜头，彻底告别大片留白！
+  const isWideFull = vw >= vh && vh >= 600;
+  if (isWideFull) {
     cam.fullView = true;
-    cam.topPad = vh < 680 ? 86 : 104;
-    cam.bottomPad = vw < 900 ? 132 : 114;
-    const availW = Math.max(320, vw - 24);
-    const availH = Math.max(240, vh - cam.topPad - cam.bottomPad);
-    cam.s = Math.min(availW / (W + 44), availH / (H + 44));
+    cam.topPad = 0;
+    cam.bottomPad = 0;
+    cam.s = Math.min(vw / (W - 18), vh / (H - 10));
   } else {
     cam.fullView = false;
     const isPhoneLandscape = vw > vh;
-    cam.topPad = isPhoneLandscape ? 58 : 102;
-    cam.bottomPad = isPhoneLandscape ? 98 : 178;
+    cam.topPad = isPhoneLandscape ? 54 : 96;
+    cam.bottomPad = isPhoneLandscape ? 92 : 164;
     cam.s = isPhoneLandscape
-      ? clamp(Math.min(vw / 760, vh / 390), 0.72, 0.92)
-      : clamp(Math.min(vw / 550, vh / 640), 0.65, 0.85);
+      ? clamp(Math.min(vw / 720, vh / 370), 0.78, 1.05)
+      : vw >= 600
+        ? clamp(vw / 820, 0.88, 1.15)
+        : clamp(Math.min(vw / 500, vh / 620), 0.72, 0.92);
   }
 }
 
@@ -339,10 +339,13 @@ function getTerrainCache(sc, layout) {
   };
 
   for (let i = 0; i < 17; i++) {
-    drawBorderTree(55 + i * 72, 47 + 12 * Math.sin(i));
-    drawBorderTree(55 + i * 72, 827 + 9 * Math.cos(i));
+    const tx = 55 + i * 72;
+    drawBorderTree(tx, 47 + 12 * Math.sin(i));
+    drawBorderTree(tx, 827 + 9 * Math.cos(i));
   }
   for (let y = 126; y < 780; y += 76) {
+    // 在左右树林正中 y=420 留出 140px 宽的「西入东出」石拱过关通道，彻底避开顶部/底部 HUD！
+    if (Math.abs(y - 420) < 76) continue;
     drawBorderTree(26, y);
     drawBorderTree(W - 27, y);
   }
@@ -352,12 +355,20 @@ function getTerrainCache(sc, layout) {
   return off;
 }
 
-// 中央地标（普通场景：旋转风车；圣诞场景：闪烁彩灯巨型圣诞树！）+ 地面罗盘
+// 4 大高辨识度地图核心地标（大风车 / 小红房子 / 许愿喷泉 / 大灯塔）+ 地面罗盘
 function drawCentralLandmark() {
+  if (poemStage) return;
   const sc = info.scene;
+  const lm = info.landmark || LANDMARKS.windmill;
   const compass = usesCompass(save.n);
   const labels = compass ? ['北', '南', '西', '东'] : ['上', '下', '左', '右'];
+  const activeRef = rescueMission && rescueMission.dir.ref === lm.id;
+
   local(point(640, 390), 0, () => {
+    if (activeRef) {
+      const pulse = 86 + Math.sin(t * 7) * 6;
+      circle(0, 10, pulse, '#ffdf491e', '#ffdf49cc', 4);
+    }
     circle(0, 10, 82, '#fff9dc26', '#fff9dc99', 3);
     circle(0, 10, 56, '#fff9dc16', '#fff9dc66', 2);
     line(0, -68, 0, 88, '#fff9dc55', 2.5);
@@ -365,38 +376,58 @@ function drawCentralLandmark() {
 
     const pts = [[0, -78], [0, 98], [-88, 10], [88, 10]];
     pts.forEach(([lx, ly], idx) => {
-      circle(lx, ly, 17, idx === 0 ? '#ef5350' : '#18354bdd', '#fffce8', 2.5);
+      circle(lx, ly, 17, idx === 0 ? '#ef5350' : '#4f2a10dd', '#fffce8', 2.5);
       text(labels[idx], lx, ly + 1, 16, '#fffce8', '');
     });
 
-    if (sc.id === 'xmas') {
-      // 🎄 圣诞主题：闪耀巨型圣诞树！
-      circle(0, 18, 30, '#15304a33');
-      rect(-8, 10, 16, 18, 4, '#8b4513', ink, 2);
-      c.fillStyle = '#15803d'; c.strokeStyle = ink; c.lineWidth = 2.5;
-      for (const [ty, bw, bh] of [[-4, 34, 26], [-22, 27, 24], [-38, 20, 22]]) {
-        c.beginPath(); c.moveTo(0, ty - bh); c.lineTo(bw, ty + 14); c.lineTo(-bw, ty + 14); c.closePath(); c.fill(); c.stroke();
+    if (lm.id === 'house') {
+      // 🏠 小红房子（红瓦斜顶 + 烟囱冒白烟 + 拱形木门 + 暖黄小窗）
+      circle(0, 22, 30, '#15304a33');
+      rect(10, -34, 9, 20, 3, '#9a5828', ink, 2);
+      const puff = (t * 16) % 24;
+      circle(15 + Math.sin(t * 3) * 3, -38 - puff * 0.7, 5 + puff * 0.14, `rgba(255,255,255,${0.7 - puff / 38})`);
+      rect(-22, -6, 44, 34, 5, '#fff6df', '#7c4a26', 2.5);
+      c.fillStyle = '#e04838'; c.strokeStyle = ink; c.lineWidth = 2.5;
+      c.beginPath(); c.moveTo(-30, -4); c.lineTo(0, -32); c.lineTo(30, -4); c.closePath(); c.fill(); c.stroke();
+      rect(-7, 8, 14, 20, 5, '#c87d3b', ink, 2);
+      circle(-13, 6, 5, sc.night ? '#fde047' : '#7dd3fc', ink, 1.8);
+      circle(13, 6, 5, sc.night ? '#fde047' : '#7dd3fc', ink, 1.8);
+      if (sc.id === 'xmas') text('★', 0, -36, 15, '#ffdf49', '#b45309');
+      if (sc.id === 'spring') { circle(-20, 0, 5, '#ef4444', '#ffce44', 1.5); circle(20, 0, 5, '#ef4444', '#ffce44', 1.5); }
+    } else if (lm.id === 'fountain') {
+      // ⛲ 许愿喷泉（双层白石水池 + 动态喷涌闪亮蓝水花）
+      circle(0, 12, 33, '#15304a2c');
+      circle(0, 8, 30, '#e2e8f0', '#475569', 2.8);
+      circle(0, 8, 24, '#38bdf8', '#bae6fd', 2);
+      const rip = 10 + ((t * 14) % 13);
+      circle(0, 8, rip, '#0000', 'rgba(255,255,255,0.6)', 1.8);
+      circle(0, 6, 13, '#f8fafc', '#64748b', 2.2);
+      circle(0, 6, 8, '#7dd3fc');
+      for (let i = 0; i < 6; i++) {
+        const a = t * 2.4 + (i * TAU) / 6;
+        const dropR = 11 + Math.abs(Math.sin(t * 5 + i)) * 9;
+        circle(Math.cos(a) * dropR, 6 + Math.sin(a) * dropR * 0.7 - 4, 3.2, '#e0f2fe');
       }
-      const bulbCols = ['#ff4757', '#ffce44', '#60efff', '#ff85c0'];
-      const blink = Math.floor(t * 3.5);
-      [[-14, 2], [14, 2], [0, -8], [-11, -18], [11, -18], [0, -32]].forEach(([bx, by], i) => {
-        const col = bulbCols[(i + blink) % bulbCols.length];
-        circle(bx, by, 4.5, col, '#fff', 1.2);
-      });
-      text('★', 0, -58, 22, '#ffdf49', '#b45309');
-    } else if (sc.id === 'spring') {
-      // 🧧 新春灯会：中央巨型喜庆红金花灯亭！
-      circle(0, 20, 30, '#7f1d1d33');
-      rect(-22, -6, 44, 32, 6, '#dc2626', '#ffce44', 2.5);
-      c.fillStyle = '#b91c1c'; c.strokeStyle = '#ffce44'; c.lineWidth = 2.5;
-      c.beginPath(); c.moveTo(-34, -4); c.lineTo(0, -36); c.lineTo(34, -4); c.closePath(); c.fill(); c.stroke();
-      const sway = Math.sin(t * 3) * 3;
-      circle(-22 + sway, 4, 8, '#ef4444', '#ffce44', 2);
-      circle(22 - sway, 4, 8, '#ef4444', '#ffce44', 2);
-      text('福', 0, 10, 20, '#ffdf49', '#7f1d1d');
-      circle(0, -40, 6, '#ffce44', '#7f1d1d', 2);
+      circle(0, -3 - Math.abs(Math.sin(t * 6)) * 5, 5, '#bae6fd', '#fff', 1.5);
+    } else if (lm.id === 'lighthouse') {
+      // 🗼 大灯塔（红白条纹塔身 + 旋转金色探照光束！）
+      circle(0, 22, 28, '#15304a33');
+      c.save();
+      c.translate(0, -24);
+      c.rotate(t * 1.15);
+      c.fillStyle = sc.night ? 'rgba(254, 240, 138, 0.36)' : 'rgba(254, 240, 138, 0.24)';
+      c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 96, -0.34, 0.34); c.closePath(); c.fill();
+      c.restore();
+      c.fillStyle = '#fffdf6'; c.strokeStyle = ink; c.lineWidth = 2.5;
+      c.beginPath(); c.moveTo(-16, 26); c.lineTo(-10, -22); c.lineTo(10, -22); c.lineTo(16, 26); c.closePath(); c.fill(); c.stroke();
+      rect(-14, 6, 28, 10, 2, '#ef4444');
+      rect(-11, -12, 22, 9, 2, '#ef4444');
+      rect(-12, -26, 24, 6, 2, '#475569', ink, 1.8);
+      circle(0, -31, 8, '#fde047', '#b45309', 2);
+      c.fillStyle = '#dc2626'; c.strokeStyle = ink; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(-11, -35); c.lineTo(0, -47); c.lineTo(11, -35); c.closePath(); c.fill(); c.stroke();
     } else {
-      // 经典风车（带实体底座阴影，夜里亮暖黄窗灯）
+      // 经典大风车（带实体底座阴影，夜里亮暖黄窗灯，节庆加彩灯点缀）
       circle(0, 20, 28, '#15304a33');
       rect(-17, -24, 34, 52, 6, cream, '#985330', 2.5);
       rect(-7, 4, 14, 24, 4, sc.night ? '#fde047' : '#965139', ink, 1.5);
@@ -409,7 +440,100 @@ function drawCentralLandmark() {
       });
       circle(0, -22, 7, '#ffc836', ink);
     }
+
+    // 在地标脚下挂一块小小的木制地标名牌，帮小朋友一眼记住参照物名字！
+    rect(-36, 30, 72, 20, 8, activeRef ? '#ffdf49' : '#4f2a10dd', '#fffce8', 1.8);
+    text(lm.name, 0, 41, 11.5, activeRef ? '#3f220f' : '#fffce8', '');
   });
+}
+
+// 🏰 西入东出石拱通道（西侧驶入新关，东侧过关打开让坦克直接冲进下一关，与顶部/底部 HUD 零重叠！）
+function drawArchGates() {
+  // 西侧入口石拱门 (28, 420)
+  local(point(28, 420), 0, () => {
+    rect(-34, -52, 72, 104, 8, '#e8cfa0', '#8c5a2b', 2);
+    rect(-26, -68, 48, 22, 6, '#94a3b8', '#4f2a10', 2.5);
+    rect(-26, 46, 48, 22, 6, '#94a3b8', '#4f2a10', 2.5);
+    circle(-2, -57, 7, '#cbd5e1', '#4f2a10', 2);
+    circle(-2, 57, 7, '#cbd5e1', '#4f2a10', 2);
+  });
+
+  // 东侧出口石拱门 (W - 28, 420)
+  local(point(W - 28, 420), 0, () => {
+    rect(-40, -54, 76, 108, 8, gateOpen ? '#fff1b8' : '#d6c39c', '#8c5a2b', 2);
+    // 上下厚重石柱
+    rect(-24, -70, 52, 24, 6, '#94a3b8', '#4f2a10', 2.5);
+    rect(-24, 46, 52, 24, 6, '#94a3b8', '#4f2a10', 2.5);
+    // 右侧石拱门楣
+    rect(12, -72, 18, 144, 8, '#cbd5e1', '#4f2a10', 2.5);
+
+    if (gateOpen) {
+      const glow = 0.48 + 0.35 * Math.sin(t * 7);
+      rect(-24, -44, 46, 88, 6, `rgba(255, 223, 73, ${glow})`);
+      circle(-12, -58, 8, '#ff9f43', '#fffdf0', 2);
+      circle(-12, 58, 8, '#ff9f43', '#fffdf0', 2);
+      const bob = Math.sin(t * 8) * 5;
+      rect(-86 + bob, -16, 74, 32, 10, '#ffdf49', '#4f2a10', 2.5);
+      text('下一关 ▶', -49 + bob, 1, 13.5, '#3f220f', '');
+    } else {
+      // 战斗未结束时，木制铁栅栏紧闭
+      rect(-14, -44, 32, 88, 4, '#8c5223', '#4f2a10', 2.5);
+      for (let gy = -32; gy <= 32; gy += 16) line(-14, gy, 18, gy, '#4f2a10', 3);
+      line(2, -44, 2, 44, '#4f2a10', 3);
+    }
+  });
+}
+
+// 📜 古诗靶场：木质支架汉字靶子渲染
+function drawPoemTargets() {
+  if (!poemStage) return;
+  for (const tg of poemStage.targets) {
+    if (tg.hit) continue;
+    const isLocked = aimedEnemy === tg;
+    const wob = tg.wobble > 0 ? Math.sin(t * 48) * 7 * (tg.wobble / 0.55) : 0;
+    local(point(tg.x + wob, tg.y), 0, () => {
+      // 地面影子 + 木质三角画架支腿
+      circle(0, 28, 28, '#244e472c');
+      line(-18, 8, -26, 32, '#7c4a26', 6);
+      line(18, 8, 26, 32, '#7c4a26', 6);
+      line(0, 12, 0, 34, '#6b3b16', 5);
+      // 靶盘外圈（胡桃木框 + 奶油靶纸）
+      circle(0, 0, 34, '#b5743a', '#4f2a10', 3);
+      circle(0, 0, 28, isLocked ? '#fff9d6' : '#fdf6e3', isLocked ? '#d9483b' : '#d6a449', 2.5);
+      // 大号粗体汉字（一眼看清！）
+      text(tg.char, 0, 2, 32, '#3f220f', '');
+
+      // 被锁定时画四角金色准星！
+      if (isLocked) {
+        const pulse = Math.sin(t * 8) * 3;
+        const r = 40 + pulse;
+        const cl = 11;
+        c.strokeStyle = '#ffdf49';
+        c.lineWidth = 3.5;
+        for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+          c.beginPath();
+          c.moveTo(sx * r, sy * (r - cl));
+          c.lineTo(sx * r, sy * r);
+          c.lineTo(sx * (r - cl), sy * r);
+          c.stroke();
+        }
+      }
+    });
+  }
+}
+
+// 丝滑过关云雾/绘本幕布转场
+function drawStageCurtain(vw, vh) {
+  if (!stageTransition) return;
+  const k = clamp(stageTransition.age / stageTransition.dur, 0, 1);
+  const alpha = stageTransition.mode === 'exit'
+    ? clamp((k - 0.35) / 0.65, 0, 1)
+    : clamp(1 - k / 0.55, 0, 1);
+  if (alpha <= 0.01) return;
+  c.save();
+  c.fillStyle = `rgba(253, 246, 227, ${alpha * 0.92})`;
+  c.fillRect(0, 0, vw, vh);
+  c.restore();
 }
 
 // 场景专属实体障碍物（石头/夜灯/仙人掌岩/雪人/圣诞礼物堆，不可碾穿！）
@@ -475,9 +599,19 @@ function drawRustlingBushes() {
 
 function landscape() {
   const sc = info.scene;
-  rect(-2500, -1600, 6400, 4200, 0, sc.sea);
-  for (let i = 0; i < 42; i++) {
-    rect((i * 317) % 1680 - 200 + Math.sin(t + i) * 8, (i * 151) % 1080 - 100, 30, 5, 3, '#ffffff38');
+  // 全屏无缝绿地/雪原/沙漠铺满底色，彻底告别大块海水留白！
+  rect(-2500, -1600, 6400, 4200, 0, sc.ground);
+
+  if (poemStage) {
+    // 📜 古诗靶场专属开阔木艺草坪靶场
+    for (let x = 60; x < W - 40; x += 96) {
+      for (let y = 70; y < H - 40; y += 96) {
+        if ((x + y) % 192 === 0) rect(x - 44, y - 44, 96, 96, 0, '#ffffff0e');
+      }
+    }
+    rect(120, 195, W - 240, 325, 32, 'rgba(253, 246, 227, 0.28)', 'rgba(140, 82, 35, 0.35)', 4);
+    drawArchGates();
+    return;
   }
 
   const lay = info.layout || MAP_LAYOUTS.twinRivers;
@@ -509,8 +643,8 @@ function landscape() {
     const activeBridge = rescueMission && rescueMission.dir.ref === rv.ref;
     if (usesBridgeLandmark(save.n) || activeBridge) {
       const tagY = (rv.bridges[0] || 427) + 36;
-      rect(rv.x - 36, tagY, 72, 24, 9, activeBridge ? '#ffce44' : '#18354bdd', '#fffce8', 2);
-      text(rv.label, rv.x, tagY + 13, 13, activeBridge ? '#18354b' : '#fffce8', '');
+      rect(rv.x - 36, tagY, 72, 24, 9, activeBridge ? '#ffce44' : '#4f2a10dd', '#fffce8', 2);
+      text(rv.label, rv.x, tagY + 13, 13, activeBridge ? '#3f220f' : '#fffce8', '');
     }
   }
   for (const pond of lay.ponds || []) {
@@ -518,6 +652,7 @@ function landscape() {
     circle(pond.x, pond.y, rPulse, '#0000', '#b3f3eb88', 2);
   }
 
+  drawArchGates();
   drawCentralLandmark();
 
   for (const b of blocks) {
@@ -815,7 +950,7 @@ function drawMiniCompass() {
   text(labels[1], cx, cy + 18, 12, '#fffce8', '');
   text(labels[2], cx - 18, cy, 12, '#fffce8', '');
   text(labels[3], cx + 18, cy, 12, '#fffce8', '');
-  text(info.scene.id === 'xmas' ? '🎄' : '风', cx, cy, 10, '#ffce44', '');
+  text((info.landmark || LANDMARKS.windmill).short, cx, cy, 10, '#ffce44', '');
   c.restore();
 }
 
@@ -956,14 +1091,23 @@ function draw() {
 
   landscape();
   supplies();
-  // 从玩家炮塔到当前锁定敌车画一条清爽的金色激光瞄准虚线
-  if (aimedEnemy && aimedEnemy.hp > 0) {
+  // 石拱门已开时，画一条闪耀的金色虚线指引坦克开进右侧过关通道！
+  if (gateOpen && !stageTransition) {
+    c.save();
+    c.setLineDash([12, 10]);
+    c.lineDashOffset = -t * 54;
+    line(p.x, p.y, W - 36, 420, '#ffdf49cc', 4.5);
+    c.restore();
+  }
+  // 从玩家炮塔到当前锁定目标（敌车或古诗汉字靶）画金色激光瞄准虚线
+  if (aimedEnemy && ((poemStage && !aimedEnemy.hit) || (!poemStage && aimedEnemy.hp > 0))) {
     c.save();
     c.setLineDash([10, 8]);
     c.lineDashOffset = -t * 48;
-    line(p.x, p.y, aimedEnemy.x, aimedEnemy.y, '#ffdf4999', 3);
+    line(p.x, p.y, aimedEnemy.x, aimedEnemy.y, '#ffdf49bb', 3.2);
     c.restore();
   }
+  drawPoemTargets();
   for (const e of enemies) tank(e);
   drawTankTrailer();
   tank(p);
@@ -1016,4 +1160,5 @@ function draw() {
   c.restore();
   drawWeatherOverlay(vw, vh);
   drawMiniCompass();
+  drawStageCurtain(vw, vh);
 }

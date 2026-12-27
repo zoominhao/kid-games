@@ -825,7 +825,9 @@ const PARK_SCENES_ARCADE = (() => {
     if (!api.chargeEntry('sort', '🚂 货运火车站门票')) return;
     api.stopPark();
     stopScene();
-    const set = MULTI_SORT_SETS[api.nextIdx('sort') % MULTI_SORT_SETS.length];
+    const sortIdx = api.nextIdx('sort');
+    const set = MULTI_SORT_SETS[sortIdx % MULTI_SORT_SETS.length];
+    const setNo = (sortIdx % MULTI_SORT_SETS.length) + 1;
     let ruleIdx = 0;
     let remaining = [...set.items].sort(() => Math.random() - 0.5);
     let selectedId = remaining[0]?.id || null;
@@ -845,7 +847,7 @@ const PARK_SCENES_ARCADE = (() => {
     const curRule = () => set.rules[ruleIdx];
     AUDIO.playVoice(curRule().voice, { force: true });
 
-    show(`🚂 货运火车站 · ${set.title}`);
+    show(`🚂 货运火车站 · ${set.title}（${setNo}/${MULTI_SORT_SETS.length}）`);
     const hostEl = api.makePetHostBar(`列车长就位！点站台玩具，再点下方车厢【${curRule().label}】装上车！`, false);
     panel.append(hostEl);
 

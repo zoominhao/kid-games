@@ -332,13 +332,15 @@ const PARK_SCENES_STUDIO = (() => {
     if (!api.chargeEntry('clock', '🕰️ 布谷鸟钟楼车票')) return;
     api.stopPark();
     stopScene();
-    const round = generateClockRound(api.nextIdx('clock'));
+    const clockIdx = api.nextIdx('clock');
+    const round = generateClockRound(clockIdx);
+    const clockNo = (clockIdx % CLOCK_PRESETS.length) + 1;
     let solved = false, rw = null;
     const st = { cuckooPop: 0, trainX: 112, shake: 0 };
     const W = 540, H = 296;
 
     AUDIO.playVoice('v-clock-open', { force: true });
-    show('🕰️ 布谷鸟钟楼车站 · 准点发车');
+    show(`🕰️ 布谷鸟钟楼车站 · 准点发车（${clockNo}/${CLOCK_PRESETS.length}）`);
     const hostEl = api.makePetHostBar('红短时针、蓝长分针！认对发车时间，布谷鸟报时送火车出洞！', false);
     panel.append(hostEl);
 
@@ -449,7 +451,8 @@ const PARK_SCENES_STUDIO = (() => {
       for (let i = 1; i <= 12; i++) {
         const a = (i * Math.PI) / 6 - Math.PI / 2;
         g.fillStyle = i % 3 === 0 ? '#b45309' : '#3f220f';
-        g.fillText(String(i), cx + Math.cos(a) * 52, cy + Math.sin(a) * 52);
+        g.fillText(String(i), cx + Math.cos(a) * 51, cy + Math.sin(a) * 51);
+        circ(g, cx + Math.cos(a) * 62, cy + Math.sin(a) * 62, i % 3 === 0 ? 2.4 : 1.5, '#8c5223');
       }
       const minA = (round.m / 60) * Math.PI * 2 - Math.PI / 2;
       g.strokeStyle = '#2563eb'; g.lineWidth = 5; g.lineCap = 'round';
@@ -477,13 +480,15 @@ const PARK_SCENES_STUDIO = (() => {
     if (!api.chargeEntry('pattern', '🔭 星空天文台门票')) return;
     api.stopPark();
     stopScene();
-    const round = generatePatternRound(api.nextIdx('pattern'));
+    const patIdx = api.nextIdx('pattern');
+    const round = generatePatternRound(patIdx);
+    const patNo = (patIdx % PATTERN_BANK.length) + 1;
     let solved = false, rw = null;
     const st = { meteor: null, stars: Array.from({ length: 34 }, () => ({ x: Math.random() * 540, y: Math.random() * 250, r: 1 + Math.random() * 2, ph: Math.random() * 6 })) };
     const W = 540, H = 258;
 
     AUDIO.playVoice('v-pattern-open', { force: true });
-    show('🔭 星空天文台 · 望远镜目镜');
+    show(`🔭 星空天文台 · 望远镜目镜（${patNo}/${PATTERN_BANK.length}）`);
     const hostEl = api.makePetHostBar('透过黄铜望远镜看星河！找出规律，让流星飞进问号星座！', false);
     panel.append(hostEl);
 
@@ -570,8 +575,9 @@ const PARK_SCENES_STUDIO = (() => {
         const isLast = i === total - 1;
         const pulse = isLast && !solved ? Math.sin(now * 6) * 3 : 0;
         circ(g, p.x, p.y, 26 + pulse, isLast && !solved ? 'rgba(251,191,36,0.22)' : '#1e293b', isLast ? '#fde047' : '#60a5fa', 2.8);
-        const label = isLast ? (solved && (!st.meteor || st.meteor.p >= 1) ? round.answer : '？') : round.seq[i];
-        txt(g, String(label), p.x, p.y + 1, 22, isLast ? '#fde047' : '#fff', '');
+        const label = String(isLast ? (solved && (!st.meteor || st.meteor.p >= 1) ? round.answer : '？') : round.seq[i]);
+        const fz = label.length >= 3 ? 12.5 : label.length === 2 ? 17 : 22;
+        txt(g, label, p.x, p.y + 1, fz, isLast ? '#fde047' : '#fff', '');
       });
 
       // 流星飞入问号槽位动画！

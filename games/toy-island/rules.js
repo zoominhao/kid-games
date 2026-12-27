@@ -248,18 +248,33 @@ const CLAW_RARE_PETS = [
   { icon: '🦒', name: '长颈鹿' },
 ];
 const CLAW_QUESTIONS = [
+  // 反义词（10 题）
   { kind: '反义词', prompt: '「大」的反义词是哪个？', answer: '小', opts: ['小', '高', '长', '快', '热'], voice: 'v-claw-q-0' },
   { kind: '反义词', prompt: '「冷」的反义词是哪个？', answer: '热', opts: ['热', '冰', '白', '暗', '慢'], voice: 'v-claw-q-1' },
   { kind: '反义词', prompt: '「高」的反义词是哪个？', answer: '矮', opts: ['矮', '远', '大', '轻', '甜'], voice: 'v-claw-q-2' },
   { kind: '反义词', prompt: '「黑」的反义词是哪个？', answer: '白', opts: ['白', '红', '灰', '蓝', '绿'], voice: 'v-claw-q-3' },
   { kind: '反义词', prompt: '「长」的反义词是哪个？', answer: '短', opts: ['短', '粗', '圆', '高', '轻'], voice: 'v-claw-q-4' },
   { kind: '反义词', prompt: '「快」的反义词是哪个？', answer: '慢', opts: ['慢', '早', '近', '重', '小'], voice: 'v-claw-q-5' },
+  { kind: '反义词', prompt: '「多」的反义词是哪个？', answer: '少', opts: ['少', '满', '大', '高', '新'], voice: 'v-claw-q-12' },
+  { kind: '反义词', prompt: '「胖」的反义词是哪个？', answer: '瘦', opts: ['瘦', '圆', '重', '粗', '长'], voice: 'v-claw-q-13' },
+  { kind: '反义词', prompt: '「上」的反义词是哪个？', answer: '下', opts: ['下', '左', '右', '前', '后'], voice: 'v-claw-q-14' },
+  { kind: '反义词', prompt: '「开」的反义词是哪个？', answer: '关', opts: ['关', '进', '出', '来', '去'], voice: 'v-claw-q-15' },
+  // 启蒙英文词（10 题）
   { kind: '英文词', prompt: '🍎 苹果的英文是哪个？', answer: 'Apple', opts: ['Apple', 'Cat', 'Sun', 'Car', 'Dog'], voice: 'v-claw-q-6' },
   { kind: '英文词', prompt: '🐱 小猫的英文是哪个？', answer: 'Cat',   opts: ['Cat', 'Dog', 'Fish', 'Bird', 'Star'], voice: 'v-claw-q-7' },
   { kind: '英文词', prompt: '🐶 小狗的英文是哪个？', answer: 'Dog',   opts: ['Dog', 'Cat', 'Pig', 'Duck', 'Cake'], voice: 'v-claw-q-8' },
   { kind: '英文词', prompt: '☀️ 太阳的英文是哪个？', answer: 'Sun',   opts: ['Sun', 'Moon', 'Star', 'Rain', 'Book'], voice: 'v-claw-q-9' },
   { kind: '英文词', prompt: '⭐ 星星的英文是哪个？', answer: 'Star',  opts: ['Star', 'Sun', 'Tree', 'Milk', 'Ball'], voice: 'v-claw-q-10' },
   { kind: '英文词', prompt: '🚗 汽车的英文是哪个？', answer: 'Car',   opts: ['Car', 'Bus', 'Bike', 'Boat', 'Pen'], voice: 'v-claw-q-11' },
+  { kind: '英文词', prompt: '🐟 小鱼的英文是哪个？', answer: 'Fish',  opts: ['Fish', 'Bird', 'Duck', 'Bear', 'Frog'], voice: 'v-claw-q-16' },
+  { kind: '英文词', prompt: '🐦 小鸟的英文是哪个？', answer: 'Bird',  opts: ['Bird', 'Fish', 'Ant', 'Bee', 'Cow'], voice: 'v-claw-q-17' },
+  { kind: '英文词', prompt: '🥛 牛奶的英文是哪个？', answer: 'Milk',  opts: ['Milk', 'Cake', 'Egg', 'Tea', 'Rice'], voice: 'v-claw-q-18' },
+  { kind: '英文词', prompt: '📖 故事书的英文是哪个？', answer: 'Book', opts: ['Book', 'Pen', 'Bag', 'Hat', 'Cup'], voice: 'v-claw-q-19' },
+  // 趣味自然猜谜（4 题）
+  { kind: '猜谜语', prompt: '🎋 爱吃竹子的黑白国宝是？', answer: '熊猫', opts: ['熊猫', '老虎', '小兔', '山羊', '狐狸'], voice: 'v-claw-q-20' },
+  { kind: '猜谜语', prompt: '💦 长长鼻子会喷水的是？',   answer: '大象', opts: ['大象', '长颈鹿', '狮子', '斑马', '猴子'], voice: 'v-claw-q-21' },
+  { kind: '猜谜语', prompt: '🐾 汪汪叫会看门的是？',     answer: '小狗', opts: ['小狗', '小猫', '小鸭', '青蛙', '松鼠'], voice: 'v-claw-q-22' },
+  { kind: '猜谜语', prompt: '🥚 清晨喔喔叫会下蛋的是？', answer: '小鸡', opts: ['小鸡', '小鱼', '海豚', '企鹅', '考拉'], voice: 'v-claw-q-23' },
 ];
 
 function generateClawRound(idx = 0) {
@@ -383,11 +398,14 @@ function waveTimeBonus(remainingSec) {
   return { cash: 0, label: '' };
 }
 
-// 🕰️ 魔法钟楼：认时钟小火车（整点、半点、一刻/三刻）
+// 🕰️ 魔法钟楼：认时钟小火车（24 题阶梯：整点 → 半点 → 一刻/三刻 → 5/10/20/40/50分全覆盖！）
 const CLOCK_PRESETS = [
   { h: 3,  m: 0 },  { h: 6,  m: 0 },  { h: 9,  m: 0 },  { h: 12, m: 0 },
   { h: 2,  m: 30 }, { h: 4,  m: 30 }, { h: 7,  m: 30 }, { h: 10, m: 30 },
   { h: 1,  m: 15 }, { h: 5,  m: 15 }, { h: 8,  m: 45 }, { h: 11, m: 45 },
+  { h: 1,  m: 0 },  { h: 5,  m: 0 },  { h: 8,  m: 0 },  { h: 11, m: 0 },
+  { h: 6,  m: 30 }, { h: 12, m: 30 }, { h: 3,  m: 15 }, { h: 9,  m: 45 },
+  { h: 2,  m: 10 }, { h: 4,  m: 20 }, { h: 7,  m: 40 }, { h: 10, m: 50 },
 ];
 
 function formatClockLabel(h, m) {
@@ -400,7 +418,7 @@ function generateClockRound(idx = 0) {
   const target = CLOCK_PRESETS[Math.abs(idx) % CLOCK_PRESETS.length];
   const answer = formatClockLabel(target.h, target.m);
   const alt1H = (target.h % 12) + 1;
-  const alt2M = target.m === 0 ? 30 : target.m === 30 ? 0 : (target.m === 15 ? 45 : 15);
+  const alt2M = target.m === 0 ? 30 : target.m === 30 ? 0 : (target.m + 15) % 60;
   const opts = [
     { ...answer, correct: true },
     { ...formatClockLabel(alt1H, target.m), correct: false },
@@ -417,16 +435,40 @@ function checkClockChoice(round, digital) {
   return Boolean(round && round.answer === digital);
 }
 
-// 🔭 星空天文台：图形与数字找规律密码
+// 🔭 星空天文台：24 题 8 大思维找规律密码（交替/AAB/ABC/递增/倒数/递增差值/顺逆旋转/数量阶梯/镜像对称）
 const PATTERN_BANK = [
+  // 1. AB 交替
   { seq: ['🔺', '⭕', '🔺', '⭕'], answer: '🔺', choices: ['🔺', '⭕', '⭐'], hint: '三角形、圆形交替出现' },
   { seq: ['☀️', '🌙', '☀️', '🌙'], answer: '☀️', choices: ['☀️', '🌙', '☁️'], hint: '太阳、月亮轮流值班' },
-  { seq: ['🍎', '🍎', '🍌', '🍎', '🍎'], answer: '🍌', choices: ['🍎', '🍌', '🍓'], hint: '两个苹果配一根香蕉' },
-  { seq: ['2', '4', '6', '8'], answer: '10', choices: ['9', '10', '12'], hint: '每次加 2 的双数阶梯' },
-  { seq: ['5', '10', '15', '20'], answer: '25', choices: ['22', '25', '30'], hint: '五个五个往后数' },
-  { seq: ['1', '3', '5', '7'], answer: '9', choices: ['8', '9', '11'], hint: '每次加 2 的单数阶梯' },
+  { seq: ['🌸', '🍃', '🌸', '🍃'], answer: '🌸', choices: ['🌸', '🍃', '🌻'], hint: '樱花、绿叶一前一后交替' },
+  // 2. AAB / ABB 节奏循环
+  { seq: ['🍎', '🍎', '🍌', '🍎', '🍎'], answer: '🍌', choices: ['🍎', '🍌', '🍓'], hint: '两个苹果配一根香蕉（AAB）' },
+  { seq: ['⭐', '🌙', '🌙', '⭐', '🌙'], answer: '🌙', choices: ['⭐', '🌙', '☀️'], hint: '一颗星配两个月亮（ABB）' },
+  { seq: ['🐸', '🐸', '🦆', '🐸', '🐸'], answer: '🦆', choices: ['🐸', '🦆', '🐟'], hint: '两只青蛙配一只小鸭（AAB）' },
+  // 3. ABC 三元循环
   { seq: ['🐶', '🐱', '🐰', '🐶', '🐱'], answer: '🐰', choices: ['🐶', '🐱', '🐰'], hint: '小狗、小猫、小兔三人组循环' },
-  { seq: ['10', '20', '30', '40'], answer: '50', choices: ['45', '50', '60'], hint: '十个十个往后数' },
+  { seq: ['🔴', '🟡', '🔵', '🔴', '🟡'], answer: '🔵', choices: ['🔴', '🟡', '🔵'], hint: '红、黄、蓝三色灯循环' },
+  { seq: ['🚗', '🚌', '🚲', '🚗', '🚌'], answer: '🚲', choices: ['🚗', '🚌', '🚲'], hint: '小汽车、巴士、自行车三人循环' },
+  // 4. 递增跳数（+2 / +3 / +5 / +10）
+  { seq: ['2', '4', '6', '8'], answer: '10', choices: ['9', '10', '12'], hint: '每次加 2 的双数阶梯' },
+  { seq: ['1', '3', '5', '7'], answer: '9', choices: ['8', '9', '11'], hint: '每次加 2 的单数阶梯' },
+  { seq: ['3', '6', '9', '12'], answer: '15', choices: ['14', '15', '18'], hint: '三个三个往后数（+3）' },
+  { seq: ['5', '10', '15', '20'], answer: '25', choices: ['22', '25', '30'], hint: '五个五个往后数（+5）' },
+  { seq: ['10', '20', '30', '40'], answer: '50', choices: ['45', '50', '60'], hint: '十个十个往后数（+10）' },
+  // 5. 倒数递减（-2 / -3）
+  { seq: ['10', '8', '6', '4'], answer: '2', choices: ['1', '2', '3'], hint: '每次减 2 的双数倒计时' },
+  { seq: ['15', '12', '9', '6'], answer: '3', choices: ['2', '3', '4'], hint: '每次减 3 往回倒数' },
+  { seq: ['20', '18', '16', '14'], answer: '12', choices: ['10', '12', '13'], hint: '从 20 开始每次减 2' },
+  // 6. 递增差值（+1, +2, +3, +4）
+  { seq: ['1', '2', '4', '7'], answer: '11', choices: ['10', '11', '12'], hint: '差值越来越大：+1、+2、+3、+4' },
+  { seq: ['2', '3', '5', '8'], answer: '12', choices: ['11', '12', '13'], hint: '差值每次多 1：+1、+2、+3、+4' },
+  // 7. 方向顺时针/逆时针旋转
+  { seq: ['⬆️', '➡️', '⬇️', '⬅️'], answer: '⬆️', choices: ['⬆️', '➡️', '⬇️'], hint: '箭头顺时针转完一圈回到向上' },
+  { seq: ['⬆️', '⬅️', '⬇️', '➡️'], answer: '⬆️', choices: ['⬆️', '⬅️', '⬇️'], hint: '箭头逆时针转完一圈回到向上' },
+  // 8. 成长/数量阶梯 & 镜像回文对称
+  { seq: ['🌱', '🌿', '🌳', '🌱', '🌿'], answer: '🌳', choices: ['🌱', '🌿', '🌳'], hint: '小芽、嫩枝、大树成长循环' },
+  { seq: ['●', '●●', '●●●'], answer: '●●●●', choices: ['●●', '●●●', '●●●●'], hint: '圆点每次多 1 颗（1、2、3、4）' },
+  { seq: ['🔴', '🟡', '🔵', '🟡'], answer: '🔴', choices: ['🔴', '🟡', '🔵'], hint: '左右照镜子一样的回文对称' },
 ];
 
 function generatePatternRound(idx = 0) {
@@ -473,21 +515,29 @@ function generateMusicRound(idx = 0) {
   return { title: m.title, notes: [...m.notes], reward: 300 };
 }
 
-// 🫧 吹泡泡形状/数字规律挑战（组合 A：听语音戳对目标泡泡掉零钱，戳错轻弹不扣分）
+// 🫧 吹泡泡 10 大形状/数字/生活主题规律挑战（0 门票免费玩，兼顾趣味与零钱兜底）
 const BUBBLE_CHALLENGES = [
-  { id: 'tri',  kind: 'shape', target: 'tri',  label: '戳破所有三角形 🔺',   voice: 'v-bub-tri',  pool: ['tri', 'cir', 'sq', 'star'] },
-  { id: 'cir',  kind: 'shape', target: 'cir',  label: '戳破所有圆形 ⭕',     voice: 'v-bub-cir',  pool: ['tri', 'cir', 'sq', 'star'] },
-  { id: 'star', kind: 'shape', target: 'star', label: '戳破所有五角星 ⭐',   voice: 'v-bub-star', pool: ['tri', 'cir', 'sq', 'star'] },
-  { id: 'even', kind: 'num',   target: 'even', label: '戳破所有双数 (2/4/6/8)', voice: 'v-bub-even', pool: [2, 3, 4, 5, 6, 7, 8, 9] },
-  { id: 'big',  kind: 'num',   target: 'big',  label: '戳破比 5 大的数 (>5)', voice: 'v-bub-big',  pool: [2, 3, 4, 5, 6, 7, 8, 9] },
+  { id: 'tri',   kind: 'shape', target: 'tri',  label: '戳破所有三角形 🔺',       voice: 'v-bub-tri',   pool: ['tri', 'cir', 'sq', 'star'] },
+  { id: 'cir',   kind: 'shape', target: 'cir',  label: '戳破所有圆形 ⭕',         voice: 'v-bub-cir',   pool: ['tri', 'cir', 'sq', 'star'] },
+  { id: 'star',  kind: 'shape', target: 'star', label: '戳破所有五角星 ⭐',       voice: 'v-bub-star',  pool: ['tri', 'cir', 'sq', 'star'] },
+  { id: 'sq',    kind: 'shape', target: 'sq',   label: '戳破所有正方形 🟦',       voice: 'v-bub-sq',    pool: ['tri', 'cir', 'sq', 'star'] },
+  { id: 'even',  kind: 'num',   target: 'even', label: '戳破所有双数 (2/4/6/8)',  voice: 'v-bub-even',  pool: [2, 3, 4, 5, 6, 7, 8, 9] },
+  { id: 'odd',   kind: 'num',   target: 'odd',  label: '戳破所有单数 (1/3/5/7/9)', voice: 'v-bub-odd',  pool: [1, 2, 3, 4, 5, 6, 7, 8, 9] },
+  { id: 'big',   kind: 'num',   target: 'big',  label: '戳破比 5 大的数 (>5)',    voice: 'v-bub-big',   pool: [2, 3, 4, 5, 6, 7, 8, 9] },
+  { id: 'small', kind: 'num',   target: 'small', label: '戳破比 5 小的数 (<5)',   voice: 'v-bub-small', pool: [1, 2, 3, 4, 5, 6, 7, 8] },
+  { id: 'red',   kind: 'group', targetList: ['🍎', '🍓', '🍒'], label: '戳破所有红色水果 🍎🍓', voice: 'v-bub-red', pool: ['🍎', '🍓', '🍒', '🍌', '🥝', '🍇'] },
+  { id: 'sea',   kind: 'group', targetList: ['🐳', '🐟', '🐙'], label: '戳破所有海洋生物 🐳🐟', voice: 'v-bub-sea', pool: ['🐳', '🐟', '🐙', '🐶', '🐰', '🐻'] },
 ];
 
 function matchesBubbleChallenge(ch, token) {
   if (!ch) return true;
   if (ch.kind === 'shape') return token === ch.target;
+  if (ch.kind === 'group') return Array.isArray(ch.targetList) && ch.targetList.includes(token);
   const n = Number(token);
   if (ch.target === 'even') return n % 2 === 0;
+  if (ch.target === 'odd') return n % 2 === 1;
   if (ch.target === 'big') return n > 5;
+  if (ch.target === 'small') return n < 5;
   return false;
 }
 
@@ -565,6 +615,101 @@ const MULTI_SORT_SETS = [
       { key: 'water', label: '按爱不爱游泳分', voice: 'v-sort-hab', a: { icon: '🌊', name: '爱游泳车厢', bg: '#0284c7' }, b: { icon: '🌿', name: '陆地/天空车', bg: '#22c55e' } },
     ],
   },
+  {
+    id: 'vehicles',
+    title: '🚗 交通工具总动员',
+    reward: 200,
+    items: [
+      { id: 'vcar',  icon: '🚗', name: '小汽车', wheel: 'a', sky: 'b' },
+      { id: 'vbus',  icon: '🚌', name: '大巴士', wheel: 'a', sky: 'b' },
+      { id: 'vbike', icon: '🚲', name: '自行车', wheel: 'a', sky: 'b' },
+      { id: 'vtruk', icon: '🚚', name: '大卡车', wheel: 'a', sky: 'b' },
+      { id: 'vpln',  icon: '✈️', name: '大飞机', wheel: 'a', sky: 'a' },
+      { id: 'vheli', icon: '🚁', name: '直升机', wheel: 'b', sky: 'a' },
+      { id: 'vbal',  icon: '🎈', name: '热气球', wheel: 'b', sky: 'a' },
+      { id: 'vship', icon: '⛵', name: '小帆船', wheel: 'b', sky: 'b' },
+    ],
+    rules: [
+      { key: 'wheel', label: '按有没有轮子分', voice: 'v-sort-dim-wheel', a: { icon: '🛞', name: '有轮子车厢', bg: '#f59e0b' }, b: { icon: '🌊', name: '没轮子车厢', bg: '#0ea5e9' } },
+      { key: 'sky',   label: '按能不能飞分',   voice: 'v-sort-dim-sky',   a: { icon: '☁️', name: '天上飞车厢', bg: '#38bdf8' }, b: { icon: '🛣️', name: '陆地/水面车', bg: '#16a34a' } },
+    ],
+  },
+  {
+    id: 'market',
+    title: '🥗 营养蔬果超市',
+    reward: 200,
+    items: [
+      { id: 'mapp', icon: '🍎', name: '红苹果', fv: 'a', tree: 'a' },
+      { id: 'mpea', icon: '🍑', name: '水蜜桃', fv: 'a', tree: 'a' },
+      { id: 'mban', icon: '🍌', name: '黄香蕉', fv: 'a', tree: 'a' },
+      { id: 'mstr', icon: '🍓', name: '红草莓', fv: 'a', tree: 'b' },
+      { id: 'mwm',  icon: '🍉', name: '大西瓜', fv: 'a', tree: 'b' },
+      { id: 'mcar', icon: '🥕', name: '胡萝卜', fv: 'b', tree: 'b' },
+      { id: 'mpot', icon: '🥔', name: '小土豆', fv: 'b', tree: 'b' },
+      { id: 'mcorn', icon: '🌽', name: '甜玉米', fv: 'b', tree: 'b' },
+    ],
+    rules: [
+      { key: 'fv',   label: '按水果/蔬菜分', voice: 'v-sort-dim-fv',   a: { icon: '🍎', name: '甜甜水果车', bg: '#ef4444' }, b: { icon: '🥕', name: '营养蔬菜车', bg: '#22c55e' } },
+      { key: 'tree', label: '按树上/土里分', voice: 'v-sort-dim-tree', a: { icon: '🌳', name: '长树上车厢', bg: '#16a34a' }, b: { icon: '🌱', name: '土里/藤上车', bg: '#d97706' } },
+    ],
+  },
+  {
+    id: 'wardrobe',
+    title: '❄️ 四季时尚衣橱',
+    reward: 200,
+    items: [
+      { id: 'wcap',  icon: '👒', name: '遮阳帽', season: 'a', wear: 'a' },
+      { id: 'wgl',   icon: '🕶️', name: '太阳镜', season: 'a', wear: 'a' },
+      { id: 'wtee',  icon: '👕', name: '短袖衫', season: 'a', wear: 'b' },
+      { id: 'wshrt', icon: '🩳', name: '凉爽短裤', season: 'a', wear: 'b' },
+      { id: 'wcoat', icon: '🧥', name: '厚棉袄', season: 'b', wear: 'b' },
+      { id: 'wscrf', icon: '🧣', name: '暖围巾', season: 'b', wear: 'b' },
+      { id: 'wglv',  icon: '🧤', name: '棉手套', season: 'b', wear: 'b' },
+      { id: 'wtop',  icon: '🎩', name: '保暖帽', season: 'b', wear: 'a' },
+    ],
+    rules: [
+      { key: 'season', label: '按夏天/冬天分',   voice: 'v-sort-dim-season', a: { icon: '☀️', name: '清凉夏装车', bg: '#f59e0b' }, b: { icon: '❄️', name: '保暖冬装车', bg: '#3b82f6' } },
+      { key: 'wear',   label: '按戴头上/穿身上分', voice: 'v-sort-dim-wear',   a: { icon: '👒', name: '戴头上车厢', bg: '#ec4899' }, b: { icon: '👕', name: '穿身上车厢', bg: '#8b5cf6' } },
+    ],
+  },
+  {
+    id: 'schoolbag',
+    title: '🎒 书包与美味点心',
+    reward: 200,
+    items: [
+      { id: 'spen', icon: '✏️', name: '小铅笔', study: 'a', shape: 'b' },
+      { id: 'srlr', icon: '📏', name: '直尺',   study: 'a', shape: 'b' },
+      { id: 'sbk',  icon: '📚', name: '课本',   study: 'a', shape: 'b' },
+      { id: 'ssc',  icon: '✂️', name: '小剪刀', study: 'a', shape: 'b' },
+      { id: 'sdnt', icon: '🍩', name: '甜甜圈', study: 'b', shape: 'a' },
+      { id: 'sck',  icon: '🍪', name: '曲奇饼', study: 'b', shape: 'a' },
+      { id: 'spiz', icon: '🍕', name: '小披萨', study: 'b', shape: 'b' },
+      { id: 'sorg', icon: '🍊', name: '大橘子', study: 'b', shape: 'a' },
+    ],
+    rules: [
+      { key: 'study', label: '按文具/点心分', voice: 'v-sort-dim-study', a: { icon: '✏️', name: '学习文具车', bg: '#2563eb' }, b: { icon: '🍩', name: '美味点心车', bg: '#f97316' } },
+      { key: 'shape', label: '按圆/不圆分',   voice: 'v-sort-dim-shape', a: { icon: '⭕', name: '圆滚滚车厢', bg: '#0ea5e9' }, b: { icon: '📐', name: '长长方方车', bg: '#7c3aed' } },
+    ],
+  },
+  {
+    id: 'biomeParty',
+    title: '🌊 海洋与森林派对',
+    reward: 200,
+    items: [
+      { id: 'bwhl', icon: '🐳', name: '大鲸鱼', biome: 'a', size: 'a' },
+      { id: 'bshk', icon: '🦈', name: '大鲨鱼', biome: 'a', size: 'a' },
+      { id: 'boct', icon: '🐙', name: '小章鱼', biome: 'a', size: 'b' },
+      { id: 'bcrb', icon: '🦀', name: '小螃蟹', biome: 'a', size: 'b' },
+      { id: 'bele', icon: '🐘', name: '大象',   biome: 'b', size: 'a' },
+      { id: 'blio', icon: '🦁', name: '大狮子', biome: 'b', size: 'a' },
+      { id: 'brab', icon: '🐰', name: '小白兔', biome: 'b', size: 'b' },
+      { id: 'bsqr', icon: '🐿️', name: '小松鼠', biome: 'b', size: 'b' },
+    ],
+    rules: [
+      { key: 'biome', label: '按海洋/森林分', voice: 'v-sort-dim-biome', a: { icon: '🌊', name: '海洋朋友车', bg: '#0284c7' }, b: { icon: '🌲', name: '陆地森林车', bg: '#15803d' } },
+      { key: 'size',  label: '按大块头/小可爱分', voice: 'v-sort-open',   a: { icon: '🐘', name: '大块头车厢', bg: '#d97706' }, b: { icon: '🐰', name: '小巧可爱车', bg: '#ec4899' } },
+    ],
+  },
 ];
 
 function checkMultiSort(item, rule, side) {
@@ -600,7 +745,7 @@ const TANK_SKINS = [
 // - lv 1: 宝宝, lv 2: 星星队长 ⭐, lv 3: 皇冠大明星 👑（满级后同种自动汇聚升星 ★2/★3… 不再无限堆数量）
 // - 3 只同种同级可合体进化，同时草地最多展示 12 只（高阶明星优先），超出自动住进小屋轮班
 const PARK_MAX_VISIBLE = 12;
-const FEED_SNACKS = ['🍎', '🍓', '🥕', '🍪', '🍌', '🍑'];
+const FEED_SNACKS = ['🍎', '🍓', '🥕', '🍪', '🍌', '🍑', '🍇', '🍉', '🧁', '🍩', '🧀', '🍒'];
 
 function normalizeParkAnimal(a) {
   return {
@@ -1293,8 +1438,10 @@ if (typeof module !== 'undefined') {
     pickAnimalWish,
     completeAnimalWish,
     waveTimeBonus,
+    CLOCK_PRESETS,
     generateClockRound,
     checkClockChoice,
+    PATTERN_BANK,
     generatePatternRound,
     checkPatternChoice,
     MUSIC_NOTES,

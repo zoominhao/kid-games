@@ -4,8 +4,8 @@
 // - 🧺 公平分零食（平均分/乘除启蒙）+ 全程真人语音引导
 
 const BASE_PARK = (() => {
-  const PW = 1160, PH = 640;
-  const TANK_X = 580, TANK_Y = 552;
+  const PW = 1380, PH = 760;
+  const TANK_X = 690, TANK_Y = 665;
   let rafId = 0;
   let parkCanvas = null;
   let pctx = null;
@@ -16,6 +16,9 @@ const BASE_PARK = (() => {
   let bubbleRound = null;
   let bubbleRoundIdx = 0;
   let sortRoundIdx = 0;
+  let clockRoundIdx = 0;
+  let patternRoundIdx = 0;
+  let musicRoundIdx = 0;
   let parkCoins = [];   // 👑皇冠大明星吐出的可点击真钱
   let evolveAnim = null;// 3合1彩虹旋涡进化演出
   let parkFx = [];
@@ -23,43 +26,43 @@ const BASE_PARK = (() => {
   let coinDropTimer = 4.5;
 
   const clouds = [
-    { x: 160, y: 58, s: 1.05, spd: 14 },
-    { x: 640, y: 98, s: 0.9, spd: 11 },
-    { x: 980, y: 185, s: 1.0, spd: 13 },
+    { x: 180, y: 62, s: 1.1, spd: 14 },
+    { x: 760, y: 102, s: 0.95, spd: 11 },
+    { x: 1180, y: 195, s: 1.05, spd: 13 },
   ];
   const butterflies = [
-    { x: 350, y: 245, col: '#ffce44', ph: 0 },
-    { x: 740, y: 245, col: '#ff85c0', ph: 2.1 },
-    { x: 430, y: 455, col: '#60efff', ph: 4.3 },
-    { x: 860, y: 465, col: '#a3e635', ph: 1.2 },
+    { x: 360, y: 295, col: '#ffce44', ph: 0 },
+    { x: 830, y: 290, col: '#ff85c0', ph: 2.1 },
+    { x: 470, y: 545, col: '#60efff', ph: 4.3 },
+    { x: 1030, y: 530, col: '#a3e635', ph: 1.2 },
   ];
   const moodGlyphs = ['🎵', '❤️', '⭐', '🍦', '✨'];
 
   function pickMeadowSpot() {
     const zones = [
-      [340, 210], [450, 240], [340, 390], [460, 445],
-      [690, 175], [775, 255], [720, 425], [840, 345],
-      [300, 300], [580, 230], [670, 475], [470, 165],
+      [345, 250], [520, 320], [340, 480], [520, 560],
+      [780, 210], [820, 355], [780, 535], [1030, 350],
+      [330, 360], [685, 275], [960, 360], [560, 195],
     ];
     const [bx, by] = zones[Math.floor(Math.random() * zones.length)];
     return {
-      x: clamp(bx + (Math.random() - 0.5) * 90, 135, PW - 155),
-      y: clamp(by + (Math.random() - 0.5) * 62, 105, PH - 115),
+      x: clamp(bx + (Math.random() - 0.5) * 95, 145, PW - 165),
+      y: clamp(by + (Math.random() - 0.5) * 68, 115, PH - 135),
     };
   }
 
-  // 绘制不规则双湾手绘海岛轮廓（西侧花田岬角 + 东北天鹅湖湾 + 东南海港半岛 + 南侧沙滩湾）
+  // 三区联景不规则大岛轮廓（西花田半岛 + 中央大湖广场 + 东星光港湾）
   function traceIslandPath(ctx, dy = 0) {
     ctx.beginPath();
-    ctx.moveTo(118, 128 + dy);
-    ctx.bezierCurveTo(220, 36 + dy, 390, 56 + dy, 540, 42 + dy);
-    ctx.bezierCurveTo(720, 26 + dy, 930, 44 + dy, 1045, 118 + dy);
-    ctx.bezierCurveTo(1122, 172 + dy, 1085, 265 + dy, 1055, 325 + dy);
-    ctx.bezierCurveTo(1098, 405 + dy, 1105, 505 + dy, 990, 558 + dy);
-    ctx.bezierCurveTo(850, 616 + dy, 710, 578 + dy, 580, 594 + dy);
-    ctx.bezierCurveTo(430, 612 + dy, 230, 598 + dy, 145, 535 + dy);
-    ctx.bezierCurveTo(58, 468 + dy, 92, 368 + dy, 78, 295 + dy);
-    ctx.bezierCurveTo(64, 222 + dy, 66, 172 + dy, 118, 128 + dy);
+    ctx.moveTo(128, 145 + dy);
+    ctx.bezierCurveTo(255, 36 + dy, 465, 62 + dy, 665, 44 + dy);
+    ctx.bezierCurveTo(885, 24 + dy, 1125, 48 + dy, 1255, 138 + dy);
+    ctx.bezierCurveTo(1345, 202 + dy, 1295, 315 + dy, 1265, 390 + dy);
+    ctx.bezierCurveTo(1315, 485 + dy, 1325, 608 + dy, 1190, 672 + dy);
+    ctx.bezierCurveTo(1015, 742 + dy, 845, 694 + dy, 690, 712 + dy);
+    ctx.bezierCurveTo(510, 734 + dy, 265, 718 + dy, 165, 642 + dy);
+    ctx.bezierCurveTo(60, 560 + dy, 102, 435 + dy, 84, 348 + dy);
+    ctx.bezierCurveTo(68, 262 + dy, 70, 200 + dy, 128, 145 + dy);
     ctx.closePath();
   }
 
@@ -274,10 +277,47 @@ const BASE_PARK = (() => {
       circ(ctx, -24 + Math.sin(bp * 6) * 6, -36 - bp * 20, 5, stripes[shiftIdx % 5] + 'aa');
       circ(ctx, 24 - Math.sin(bp * 6) * 6, -34 - ((bp + 0.5) % 1) * 20, 4, stripes[(shiftIdx + 2) % 5] + 'aa');
       txt(ctx, '🎨', 0, 8, 28, '#fff', '');
+    } else if (b.id === 6) {
+      // 🕰️ 魔法钟楼（砖木钟塔 + 实时走动的圆表盘，点一下玩认时钟！）
+      rRect(ctx, -30, -32, 60, 68, 9, '#f3d59b', '#4f2a10', 3);
+      ctx.beginPath();
+      ctx.moveTo(-38, -30); ctx.lineTo(0, -64); ctx.lineTo(38, -30); ctx.closePath();
+      ctx.fillStyle = '#c2410c'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#4f2a10'; ctx.stroke();
+      circ(ctx, 0, -6, 20, '#fffdf6', '#4f2a10', 2.8);
+      ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(Math.cos(nowSec * 0.4) * 10, -6 + Math.sin(nowSec * 0.4) * 10); ctx.stroke();
+      ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(Math.cos(nowSec * 2.2) * 15, -6 + Math.sin(nowSec * 2.2) * 15); ctx.stroke();
+      circ(ctx, 0, -6, 2.5, '#4f2a10');
+    } else if (b.id === 7) {
+      // 🔭 星空天文台（深蓝星穹圆顶 + 摇摆黄铜望远镜，点一下玩找规律！）
+      rRect(ctx, -38, -8, 76, 44, 10, '#e2e8f0', '#18354b', 3);
+      ctx.beginPath(); ctx.arc(0, -8, 36, Math.PI, 0); ctx.closePath();
+      ctx.fillStyle = '#312e81'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#18354b'; ctx.stroke();
+      const sway = Math.sin(nowSec * 1.4) * 0.16;
+      ctx.save(); ctx.translate(10, -24); ctx.rotate(-0.55 + sway);
+      rRect(ctx, 0, -6, 36, 12, 4, '#f59e0b', '#4f2a10', 2.2);
+      ctx.restore();
+      if (Math.sin(nowSec * 4) > 0) txt(ctx, '✦', -18, -22, 13, '#fde047', '');
+      if (Math.cos(nowSec * 4) > 0) txt(ctx, '★', 4, -34, 11, '#fde047', '');
+    } else if (b.id === 8) {
+      // 🎼 彩虹音乐厅（彩色扇形剧场 + 空中飘动音符，点一下弹彩虹木琴！）
+      rRect(ctx, -46, -16, 92, 52, 12, '#fff7ed', '#4f2a10', 3);
+      const rCols = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#38bdf8', '#a855f7'];
+      rCols.forEach((col, i) => {
+        ctx.beginPath(); ctx.arc(0, -14, 42 - i * 4.5, Math.PI, 0);
+        ctx.strokeStyle = col; ctx.lineWidth = 4.5; ctx.stroke();
+      });
+      rRect(ctx, -16, 6, 32, 30, 8, '#7c3aed', '#4f2a10', 2.5);
+      const np = (nowSec * 0.9) % 1;
+      txt(ctx, '🎵', -22 + Math.sin(np * 6) * 6, -34 - np * 24, 16, '#f59e0b', '');
+      txt(ctx, '🎶', 22 - Math.sin(np * 6) * 6, -28 - ((np + 0.5) % 1) * 24, 16, '#ec4899', '');
     }
 
-    rRect(ctx, -44, 34, 88, 21, 10, '#18354be8', '#fffce8', 1.8);
-    txt(ctx, b.name, 0, 45, 11.5, '#ffdf49', '');
+    const badgeBg = b.game ? '#ffdf49' : '#18354be8';
+    const badgeCol = b.game ? '#3f220f' : '#ffdf49';
+    rRect(ctx, -48, 34, 96, 22, 10, badgeBg, '#4f2a10', 2);
+    txt(ctx, b.game ? `${b.perk}` : b.name, 0, 45.5, 11.5, badgeCol, '');
     ctx.restore();
   }
 
@@ -353,12 +393,12 @@ const BASE_PARK = (() => {
     // 西南暖金沙滩浅湾
     ctx.save();
     ctx.beginPath();
-    ctx.ellipse(260, 548, 125, 34, 0.14, 0, Math.PI * 2);
+    ctx.ellipse(310, 650, 155, 38, 0.14, 0, Math.PI * 2);
     ctx.fillStyle = '#fde6a8cc';
     ctx.fill();
     ctx.restore();
 
-    // 蜿蜒曲线石子小路网（环喷泉、绕花田、过天鹅湖拱桥、通东南小码头！）
+    // 蜿蜒曲线石子小路网（三区联景：西花田广场 ↔ 中央钟楼游乐场 ↔ 天鹅湖双拱桥 ↔ 东星光半岛与码头）
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -366,85 +406,108 @@ const BASE_PARK = (() => {
       ctx.strokeStyle = col;
       ctx.lineWidth = lw;
       ctx.beginPath();
-      // 南门 -> 中央涂装广场 -> 游乐场（微弯 S 形）
+      // 南门 -> 涂装广场 -> 动物游乐场（S 弯）
       ctx.moveTo(TANK_X, TANK_Y - 12);
-      ctx.bezierCurveTo(540, 465, 625, 420, 575, 345);
-      ctx.bezierCurveTo(525, 265, 595, 205, 560, 132);
-      // 涂装广场 -> 西侧音乐喷泉 -> 车库 & 金币银行
-      ctx.moveTo(575, 345);
-      ctx.quadraticCurveTo(475, 335, 395, 290);
-      ctx.quadraticCurveTo(285, 250, 215, 170);
-      ctx.moveTo(395, 290);
-      ctx.quadraticCurveTo(275, 345, 225, 425);
-      // 游乐场 -> 车库（北侧弧形花园小径）
-      ctx.moveTo(560, 132);
-      ctx.quadraticCurveTo(380, 95, 215, 170);
-      // 涂装广场 -> 跨过天鹅湖拱桥 -> 修理厂 & 冰冻塔 -> 东南小码头
-      ctx.moveTo(575, 345);
-      ctx.quadraticCurveTo(685, 300, 775, 255);
-      ctx.quadraticCurveTo(855, 205, 920, 155);
-      ctx.moveTo(775, 255);
-      ctx.quadraticCurveTo(875, 325, 930, 420);
-      ctx.quadraticCurveTo(995, 465, 1055, 505);
+      ctx.bezierCurveTo(645, 560, 745, 490, 690, 400);
+      ctx.bezierCurveTo(635, 310, 725, 230, 685, 145);
+      // 涂装广场 -> 音乐喷泉 -> 车库 & 金币银行 & 魔法钟楼
+      ctx.moveTo(690, 400);
+      ctx.quadraticCurveTo(525, 390, 355, 350);
+      ctx.quadraticCurveTo(265, 285, 215, 195);
+      ctx.moveTo(355, 350);
+      ctx.quadraticCurveTo(265, 415, 210, 470);
+      ctx.moveTo(355, 350);
+      ctx.quadraticCurveTo(405, 290, 455, 235);
+      ctx.quadraticCurveTo(570, 165, 685, 145);
+      ctx.moveTo(455, 235);
+      ctx.quadraticCurveTo(335, 160, 215, 195);
+      // 涂装广场 -> 天鹅湖大拱桥 -> 天文台 -> 修理厂
+      ctx.moveTo(690, 400);
+      ctx.quadraticCurveTo(790, 360, 865, 355);
+      ctx.quadraticCurveTo(895, 290, 920, 230);
+      ctx.quadraticCurveTo(1030, 185, 1135, 195);
+      // 天鹅湖 -> 彩虹音乐厅 & 冰冻塔 -> 东南小码头
+      ctx.moveTo(865, 355);
+      ctx.quadraticCurveTo(915, 455, 930, 545);
+      ctx.quadraticCurveTo(1045, 515, 1150, 465);
+      ctx.quadraticCurveTo(1205, 535, 1255, 595);
+      ctx.moveTo(690, 400);
+      ctx.quadraticCurveTo(815, 520, 930, 545);
       ctx.stroke();
     };
-    drawWindingPaths('#cfa463', 28);
-    drawWindingPaths('#f5dba0', 22);
+    drawWindingPaths('#cfa463', 30);
+    drawWindingPaths('#f5dba0', 23);
     ctx.restore();
 
-    // 中央西侧「音乐喷泉花园广场」(395, 290)
-    circ(ctx, 395, 290, 46, '#f6e4b8', '#cfa463', 3);
-    circ(ctx, 395, 290, 26, '#e2e8f0', '#64748b', 2.5);
-    circ(ctx, 395, 290, 20, '#38bdf8', '#bae6fd', 2);
-    circ(ctx, 395, 290, 8 + ((nowSec * 12) % 10), '#0000', 'rgba(255,255,255,0.65)', 1.8);
-    circ(ctx, 395, 286 - Math.abs(Math.sin(nowSec * 5)) * 5, 5, '#e0f2fe', '#fff', 1.5);
+    // 西区「音乐喷泉花田广场」(355, 350)
+    circ(ctx, 355, 350, 50, '#f6e4b8', '#cfa463', 3);
+    circ(ctx, 355, 350, 28, '#e2e8f0', '#64748b', 2.5);
+    circ(ctx, 355, 350, 21, '#38bdf8', '#bae6fd', 2);
+    circ(ctx, 355, 350, 8 + ((nowSec * 12) % 11), '#0000', 'rgba(255,255,255,0.65)', 1.8);
+    circ(ctx, 355, 346 - Math.abs(Math.sin(nowSec * 5)) * 5, 5, '#e0f2fe', '#fff', 1.5);
 
-    // 东北「天鹅湖」+ 拱形木桥 + 两只戏水白天鹅 (775, 255)
+    // 东中区「天鹅湖」+ 跨湖弧形木桥 + 白天鹅 (865, 355)
     ctx.save();
     ctx.beginPath();
-    ctx.ellipse(775, 255, 88, 52, -0.18, 0, Math.PI * 2);
+    ctx.ellipse(865, 355, 98, 56, -0.14, 0, Math.PI * 2);
     ctx.fillStyle = '#48b8d6';
     ctx.fill();
     ctx.lineWidth = 5;
     ctx.strokeStyle = '#b3f3ebcc';
     ctx.stroke();
     ctx.restore();
-    for (const [lx, ly] of [[728, 238], [824, 274], [748, 284]]) {
+    for (const [lx, ly] of [[810, 338], [922, 374], [835, 386]]) {
       circ(ctx, lx, ly, 9, '#2f9e44', '#166534', 1.5);
       circ(ctx, lx + 2, ly - 2, 2.5, '#f472b6');
     }
-    txt(ctx, '🦢', 735 + Math.sin(nowSec * 1.4) * 14, 264 + Math.cos(nowSec * 1.2) * 5, 20, '#fff', '');
-    // 跨湖弧形小木桥
+    txt(ctx, '🦢', 822 + Math.sin(nowSec * 1.4) * 16, 362 + Math.cos(nowSec * 1.2) * 5, 22, '#fff', '');
     ctx.save();
-    ctx.translate(775, 255);
-    ctx.rotate(-0.48);
-    rRect(ctx, -46, -18, 92, 36, 7, '#c87d3b', '#4f2a10', 2.5);
+    ctx.translate(865, 355);
+    ctx.rotate(-0.42);
+    rRect(ctx, -48, -18, 96, 36, 7, '#c87d3b', '#4f2a10', 2.5);
     for (let bi = -36; bi <= 36; bi += 14) rRect(ctx, bi - 5, -15, 10, 30, 2, '#eba760', '#7c4a26', 1.2);
-    rRect(ctx, -48, -21, 96, 6, 3, '#8c5223', '#4f2a10', 1.5);
-    rRect(ctx, -48, 15, 96, 6, 3, '#8c5223', '#4f2a10', 1.5);
+    rRect(ctx, -50, -21, 100, 6, 3, '#8c5223', '#4f2a10', 1.5);
+    rRect(ctx, -50, 15, 100, 6, 3, '#8c5223', '#4f2a10', 1.5);
     ctx.restore();
 
-    // 东南海港「木栈道小码头」+ 摇晃小帆船 (1055, 505)
+    // 东侧小溪 + 第二座跨溪拱桥 (1035, 325)
     ctx.save();
-    ctx.translate(1055, 505);
-    ctx.rotate(0.45);
-    rRect(ctx, -20, -14, 78, 28, 5, '#b8783f', '#4f2a10', 2.5);
-    for (let di = -10; di <= 46; di += 14) rRect(ctx, di, -12, 10, 24, 2, '#dfa167', '#7c4a26', 1.2);
+    ctx.beginPath();
+    ctx.ellipse(1040, 325, 42, 64, 0.25, 0, Math.PI * 2);
+    ctx.fillStyle = '#48b8d6';
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#b3f3ebbb';
+    ctx.stroke();
     ctx.restore();
-    txt(ctx, '⛵', 1112, 540 + Math.sin(nowSec * 3.2) * 4, 24, '#fff', '');
+    ctx.save();
+    ctx.translate(1040, 325);
+    ctx.rotate(0.25);
+    rRect(ctx, -38, -15, 76, 30, 6, '#c87d3b', '#4f2a10', 2.2);
+    for (let bi = -28; bi <= 28; bi += 14) rRect(ctx, bi - 4, -12, 8, 24, 2, '#eba760', '#7c4a26', 1.2);
+    ctx.restore();
 
-    // 花坛野花与岛屿树林点缀
-    for (const [fx, fy, col] of [[155, 275, '#ff85c0'], [310, 128, '#ffce44'], [465, 215, '#fffce8'], [345, 485, '#a78bfa'], [680, 130, '#ff85c0'], [710, 480, '#ffce44'], [995, 285, '#ff85c0'], [845, 515, '#fffce8']]) {
-      circ(ctx, fx, fy, 5, col);
-      circ(ctx, fx, fy, 2.2, '#f59e0b');
+    // 东南海港「木栈道小码头」+ 摇晃小帆船 (1255, 595)
+    ctx.save();
+    ctx.translate(1255, 595);
+    ctx.rotate(0.45);
+    rRect(ctx, -20, -14, 84, 28, 5, '#b8783f', '#4f2a10', 2.5);
+    for (let di = -10; di <= 50; di += 14) rRect(ctx, di, -12, 10, 24, 2, '#dfa167', '#7c4a26', 1.2);
+    ctx.restore();
+    txt(ctx, '⛵', 1318, 635 + Math.sin(nowSec * 3.2) * 4, 26, '#fff', '');
+
+    // 花坛野花与大岛树林点缀
+    for (const [fx, fy, col] of [[155, 325, '#ff85c0'], [345, 130, '#ffce44'], [545, 295, '#fffce8'], [385, 580, '#a78bfa'], [805, 135, '#ff85c0'], [810, 590, '#ffce44'], [1205, 330, '#ff85c0'], [1045, 610, '#fffce8']]) {
+      circ(ctx, fx, fy, 5.5, col);
+      circ(ctx, fx, fy, 2.4, '#f59e0b');
     }
 
-    for (const [tx, ty] of [[126, 158], [1022, 155], [142, 468], [998, 465], [385, 86], [760, 82], [440, 545], [785, 535]]) {
+    for (const [tx, ty] of [[126, 180], [1225, 175], [140, 545], [1215, 545], [465, 92], [915, 90], [520, 648], [895, 645]]) {
       const sway = Math.sin(nowSec * 2.2 + tx * 0.03) * 3;
-      circ(ctx, tx, ty + 6, 17, '#22453730');
+      circ(ctx, tx, ty + 6, 18, '#22453730');
       rRect(ctx, tx - 4, ty - 6, 8, 18, 3, '#945333');
-      circ(ctx, tx + sway, ty - 10, 19, '#328b55');
-      circ(ctx, tx - 3 + sway * 1.2, ty - 14, 14, '#57af55');
+      circ(ctx, tx + sway, ty - 10, 20, '#328b55');
+      circ(ctx, tx - 3 + sway * 1.2, ty - 14, 15, '#57af55');
     }
 
     // 2. 6 座动态建筑
@@ -983,6 +1046,9 @@ const BASE_PARK = (() => {
           );
           return;
         }
+        if (b.game === 'clock') { openClockGame(); return; }
+        if (b.game === 'pattern') { openPatternGame(); return; }
+        if (b.game === 'music') { openMusicGame(); return; }
         AUDIO.playSfx('sfx-select', 0.7);
         spawnConfetti(b.x, b.y - 10, 14);
         spawnGlyph(b.x, b.y - 20, b.perk);
@@ -1161,6 +1227,257 @@ const BASE_PARK = (() => {
     redraw(false);
   }
 
+  // 🕰️ 魔法钟楼：认时钟小火车（手绘大号木艺表盘，红短时针 + 蓝长分针，认对发 2 元！）
+  function openClockGame() {
+    stopLoop();
+    const round = generateClockRound(clockRoundIdx++);
+    let solved = false;
+    AUDIO.playVoice('v-clock-open', { force: true });
+
+    const drawClockFace = (cv) => {
+      const g = cv.getContext('2d');
+      const s = 240;
+      cv.width = s * 2; cv.height = s * 2;
+      g.setTransform(2, 0, 0, 2, 0, 0);
+      const cx = s / 2, cy = s / 2;
+      // 胡桃木表框 + 黄铜内圈 + 奶油表盘
+      g.beginPath(); g.arc(cx, cy, 112, 0, Math.PI * 2); g.fillStyle = '#965726'; g.fill();
+      g.lineWidth = 6; g.strokeStyle = '#4f2a10'; g.stroke();
+      g.beginPath(); g.arc(cx, cy, 98, 0, Math.PI * 2); g.fillStyle = '#fffdf6'; g.fill();
+      g.lineWidth = 4; g.strokeStyle = '#d6a449'; g.stroke();
+      // 12 个刻度与大号数字
+      g.font = '900 18px system-ui, "PingFang SC", sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      for (let i = 1; i <= 12; i++) {
+        const a = (i * Math.PI) / 6 - Math.PI / 2;
+        g.fillStyle = i % 3 === 0 ? '#b45309' : '#3f220f';
+        g.fillText(String(i), cx + Math.cos(a) * 76, cy + Math.sin(a) * 76);
+        g.beginPath();
+        g.arc(cx + Math.cos(a) * 91, cy + Math.sin(a) * 91, i % 3 === 0 ? 3 : 1.8, 0, Math.PI * 2);
+        g.fillStyle = '#8c5223'; g.fill();
+      }
+      // 蓝色长分针
+      const minA = (round.m / 60) * Math.PI * 2 - Math.PI / 2;
+      g.strokeStyle = '#2563eb'; g.lineWidth = 6; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(minA) * 68, cy + Math.sin(minA) * 68); g.stroke();
+      // 红色短时针（随分钟平滑微偏）
+      const hrA = (((round.h % 12) + round.m / 60) / 12) * Math.PI * 2 - Math.PI / 2;
+      g.strokeStyle = '#dc2626'; g.lineWidth = 8.5;
+      g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(hrA) * 46, cy + Math.sin(hrA) * 46); g.stroke();
+      // 中心黄铜轴
+      g.beginPath(); g.arc(cx, cy, 8, 0, Math.PI * 2); g.fillStyle = '#ffce44'; g.fill();
+      g.lineWidth = 2.5; g.strokeStyle = '#4f2a10'; g.stroke();
+    };
+
+    const redraw = (wrongChoice = null) => {
+      show('🕰️ 魔法钟楼 · 认时钟小火车', '红色短针是【时针】，蓝色长针是【分针】！现在几点啦？');
+      const cv = document.createElement('canvas');
+      cv.className = 'clock-canvas';
+      drawClockFace(cv);
+      panel.append(cv);
+
+      if (solved) {
+        const win = document.createElement('p');
+        win.innerHTML = `<b class="feed-win-eq">🚂 准点发车！现在是 ${round.answer} · 奖 ${money(round.reward)}</b>`;
+        panel.append(win);
+      }
+
+      const row = document.createElement('div');
+      row.className = 'choice-row';
+      for (const opt of round.options) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'big-choice-btn' + (wrongChoice === opt.digital ? ' shake' : '');
+        b.disabled = solved;
+        b.innerHTML = `<b>${opt.digital}</b><small>${opt.cn}</small>`;
+        b.onclick = () => {
+          if (checkClockChoice(round, opt.digital)) {
+            solved = true;
+            save.cash += round.reward;
+            store();
+            hud();
+            AUDIO.playSfx('sfx-win', 0.9);
+            AUDIO.playVoice('v-clock-win', { force: true });
+            redraw(null);
+          } else {
+            AUDIO.playSfx('sfx-bounce', 0.7);
+            AUDIO.playVoice('v-clock-wrong', { cooldownMs: 2500 });
+            redraw(opt.digital);
+          }
+        };
+        row.append(b);
+      }
+      panel.append(row);
+
+      const actions = document.createElement('div');
+      actions.className = 'dialog-actions';
+      if (solved) btn(actions, '🕰️ 再认一个时间', openClockGame, true);
+      btn(actions, '⬅️ 回乐园', () => open(backFn, -1));
+      panel.append(actions);
+    };
+    redraw(null);
+  }
+
+  // 🔭 星空天文台：图形与数字找规律密码（解开星空宝箱奖 2 元 5 角！）
+  function openPatternGame() {
+    stopLoop();
+    const round = generatePatternRound(patternRoundIdx++);
+    let solved = false;
+    AUDIO.playVoice('v-pattern-open', { force: true });
+
+    const redraw = (wrongVal = null) => {
+      show('🔭 星空天文台 · 找规律密码', solved ? `✨ 规律揭秘：${round.hint}` : '看看排列规律，问号里应该填哪一个？');
+      const track = document.createElement('div');
+      track.className = 'pattern-track';
+      for (const tok of round.seq) {
+        const tEl = document.createElement('div');
+        tEl.className = 'pattern-tile';
+        tEl.textContent = tok;
+        track.append(tEl);
+      }
+      const qEl = document.createElement('div');
+      qEl.className = 'pattern-tile' + (solved ? '' : ' missing');
+      qEl.textContent = solved ? round.answer : '？';
+      track.append(qEl);
+      panel.append(track);
+
+      if (solved) {
+        const win = document.createElement('p');
+        win.innerHTML = `<b class="feed-win-eq">🌟 星空密码解锁成功！奖 ${money(round.reward)}</b>`;
+        panel.append(win);
+      }
+
+      const row = document.createElement('div');
+      row.className = 'choice-row';
+      for (const ch of round.choices) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'big-choice-btn' + (wrongVal === ch ? ' shake' : '');
+        b.disabled = solved;
+        b.textContent = ch;
+        b.onclick = () => {
+          if (checkPatternChoice(round, ch)) {
+            solved = true;
+            save.cash += round.reward;
+            store();
+            hud();
+            AUDIO.playSfx('sfx-win', 0.9);
+            AUDIO.playVoice('v-pattern-win', { force: true });
+            redraw(null);
+          } else {
+            AUDIO.playSfx('sfx-bounce', 0.7);
+            AUDIO.playVoice('v-sort-wrong', { cooldownMs: 2500 });
+            redraw(ch);
+          }
+        };
+        row.append(b);
+      }
+      panel.append(row);
+
+      const actions = document.createElement('div');
+      actions.className = 'dialog-actions';
+      if (solved) btn(actions, '🔭 下一道星空规律', openPatternGame, true);
+      btn(actions, '⬅️ 回乐园', () => open(backFn, -1));
+      panel.append(actions);
+    };
+    redraw(null);
+  }
+
+  // 🎼 彩虹音乐厅：6 键彩虹木琴听觉记忆秀（Web Audio 真木琴音阶，跟着弹完奖 3 元！）
+  function openMusicGame() {
+    stopLoop();
+    const round = generateMusicRound(musicRoundIdx++);
+    let stepIdx = 0;
+    let playingDemo = false;
+    let solved = false;
+    let litKey = -1;
+    let demoTimers = [];
+
+    const clearDemoTimers = () => {
+      for (const id of demoTimers) clearTimeout(id);
+      demoTimers = [];
+    };
+
+    const playDemo = () => {
+      clearDemoTimers();
+      playingDemo = true;
+      stepIdx = 0;
+      redraw();
+      round.notes.forEach((noteId, i) => {
+        demoTimers.push(setTimeout(() => {
+          litKey = noteId;
+          AUDIO.playNote(MUSIC_NOTES[noteId].freq, 0.45);
+          redraw();
+        }, 420 + i * 520));
+        demoTimers.push(setTimeout(() => {
+          litKey = -1;
+          if (i === round.notes.length - 1) playingDemo = false;
+          redraw();
+        }, 420 + i * 520 + 360));
+      });
+    };
+
+    const redraw = () => {
+      show(`🎼 彩虹音乐厅 · ${round.title}`, playingDemo ? '👂 认真听小动物示范弹一遍…' : solved ? `🎉 演奏成功！奖 ${money(round.reward)}` : '🎹 轮到你啦！跟着按彩色木琴键！');
+
+      const prog = document.createElement('div');
+      prog.className = 'xylo-progress';
+      round.notes.forEach((nid, i) => {
+        const dot = document.createElement('span');
+        dot.className = 'xylo-dot' + (i < stepIdx ? ' hit' : '');
+        dot.textContent = i < stepIdx ? MUSIC_NOTES[nid].num : '♪';
+        prog.append(dot);
+      });
+      panel.append(prog);
+
+      const rack = document.createElement('div');
+      rack.className = 'xylo-rack';
+      for (const nk of MUSIC_NOTES) {
+        const kb = document.createElement('button');
+        kb.type = 'button';
+        kb.className = 'xylo-key' + (litKey === nk.id ? ' lit' : '');
+        kb.style.background = `linear-gradient(180deg, ${nk.col}dd 0%, ${nk.col} 100%)`;
+        kb.disabled = playingDemo || solved;
+        kb.innerHTML = `<b>${nk.num}</b><span>${nk.solfege}</span>`;
+        kb.onclick = () => {
+          AUDIO.playNote(nk.freq, 0.42);
+          if (nk.id === round.notes[stepIdx]) {
+            stepIdx++;
+            if (stepIdx >= round.notes.length) {
+              solved = true;
+              save.cash += round.reward;
+              store();
+              hud();
+              AUDIO.playSfx('sfx-win', 0.9);
+              AUDIO.playVoice('v-music-win', { force: true });
+            }
+            redraw();
+          } else {
+            AUDIO.playSfx('sfx-bounce', 0.55);
+            stepIdx = 0;
+            redraw();
+          }
+        };
+        rack.append(kb);
+      }
+      panel.append(rack);
+
+      const actions = document.createElement('div');
+      actions.className = 'dialog-actions';
+      if (solved) {
+        btn(actions, '🎼 下一首旋律', () => { clearDemoTimers(); openMusicGame(); }, true);
+      } else {
+        btn(actions, '🔊 再听一遍示范', playDemo, true);
+      }
+      btn(actions, '⬅️ 回乐园', () => { clearDemoTimers(); open(backFn, -1); });
+      panel.append(actions);
+    };
+
+    AUDIO.playVoice('v-music-open', { force: true });
+    redraw();
+    demoTimers.push(setTimeout(playDemo, 2600));
+  }
+
   // 📖 动物图鉴（8 种小动物收藏墙，显示累计救回数量、最高星级与吐钱能力）
   function openCodex() {
     stopLoop();
@@ -1306,5 +1623,5 @@ const BASE_PARK = (() => {
     rafId = requestAnimationFrame(renderPark);
   }
 
-  return { open, stopLoop, dropOffAnimals, openFeedGame, openSortGame, openCodex, triggerEvolve, blowBubbles };
+  return { open, stopLoop, dropOffAnimals, openFeedGame, openSortGame, openClockGame, openPatternGame, openMusicGame, openCodex, triggerEvolve, blowBubbles };
 })();

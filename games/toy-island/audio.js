@@ -227,5 +227,38 @@ const AUDIO = (() => {
     }
   }
 
-  return { unlock, playSfx, playVoice, playVoiceSequence, speakText, speakPoem, stopVoice };
+  // 🎼 实时 Web Audio 彩虹木琴音阶合成（清脆木质共鸣，零延迟适配 iPad Safari）
+  function playNote(freq = 523.25, dur = 0.42) {
+    if (typeof save !== 'undefined' && !save.sound) return;
+    unlock();
+    const ac = ensureCtx();
+    if (!ac) return;
+    try {
+      const now = ac.currentTime;
+      const osc = ac.createOscillator();
+      const overtone = ac.createOscillator();
+      const gain = ac.createGain();
+      const overGain = ac.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      overtone.type = 'sine';
+      overtone.frequency.setValueAtTime(freq * 2, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.32, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      overGain.gain.setValueAtTime(0.001, now);
+      overGain.gain.exponentialRampToValueAtTime(0.1, now + 0.01);
+      overGain.gain.exponentialRampToValueAtTime(0.001, now + dur * 0.55);
+      osc.connect(gain);
+      overtone.connect(overGain);
+      gain.connect(ac.destination);
+      overGain.connect(ac.destination);
+      osc.start(now);
+      overtone.start(now);
+      osc.stop(now + dur + 0.02);
+      overtone.stop(now + dur + 0.02);
+    } catch {}
+  }
+
+  return { unlock, playSfx, playVoice, playVoiceSequence, speakText, speakPoem, playNote, stopVoice };
 })();

@@ -253,7 +253,7 @@ function retryCurrentWave() {
   hud();
 }
 
-function startDirectionalRescue() {
+function startDirectionalRescue(timeBonus = null) {
   const dirs = rescueDirectionSet(save.n, info.landmark?.id || 'windmill');
   // 尽量选离玩家稍微有点距离的方位，避免原地直接碰对
   const farDirs = dirs.filter((d) => dist(d, p) > 150);
@@ -291,8 +291,13 @@ function startDirectionalRescue() {
   }));
 
   shots = [];
-  notify(`📣 ${animal.icon} ${chosen.label}（奖 ${money(reward)}）`);
-  AUDIO.playVoice(chosen.voice, { force: true });
+  const bonusTxt = timeBonus && timeBonus.cash > 0 ? `${timeBonus.label} +${money(timeBonus.cash)} · ` : '';
+  notify(`${bonusTxt}📣 ${animal.icon} ${chosen.label}（奖 ${money(reward)}）`);
+  if (timeBonus && timeBonus.cash >= 300) {
+    AUDIO.playVoiceSequence(['v-time-bonus', chosen.voice], { force: true });
+  } else {
+    AUDIO.playVoice(chosen.voice, { force: true });
+  }
 }
 
 function terrain(o, r) {
@@ -722,9 +727,17 @@ function bulletStep(b, dt) {
 function nextGroup(dt) {
   if (enemies.length || clearTime) return;
 
-  // 清完当前波敌人 -> 触发方位搜救任务
+  // 清完当前波敌人 -> 先发倒计时剩余时间「⚡ 速通真钱奖」，再触发方位搜救任务！
   if (!rescueMission && countdown < 0) {
-    startDirectionalRescue();
+    const tb = waveTimeBonus(timeLeft);
+    if (tb.cash > 0) {
+      save.cash += tb.cash;
+      store();
+      if (typeof spawnBillBurst === 'function') spawnBillBurst(p, tb.cash);
+      label(p, `${tb.label} +${money(tb.cash)}`, '#ffdf49');
+      AUDIO.playSfx('sfx-coin', 0.85);
+    }
+    startDirectionalRescue(tb);
     return;
   }
 

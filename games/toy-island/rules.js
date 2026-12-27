@@ -191,15 +191,107 @@ function rescueRewardAfterMisses(baseReward, misses) {
   return 0;
 }
 
-// 基地 6 座可视化建筑（适配 1160×640 不规则双湾大乐园，走真实人民币收银台购买）
+// 基地 9 座可视化建筑（适配 1380×760 三区联景超大乐园，6座经典基础建筑 + 3座高阶知识点解锁建筑！）
 const BASE_BUILDINGS = [
-  { id: 0, icon: '🏠', name: '坦克车库',   price: 500,  x: 215, y: 170, perk: '开局护盾' },
-  { id: 1, icon: '🎡', name: '动物游乐场', price: 1000, x: 560, y: 132, perk: '长效护盾' },
-  { id: 2, icon: '🔧', name: '修理厂',     price: 1500, x: 920, y: 155, perk: '自动回血' },
-  { id: 3, icon: '🏦', name: '金币银行',   price: 2000, x: 225, y: 425, perk: '奖金升级' },
-  { id: 4, icon: '❄️', name: '冰冻水晶塔', price: 2500, x: 930, y: 420, perk: '开局充能' },
-  { id: 5, icon: '🎨', name: '涂装工坊',   price: 3000, x: 575, y: 345, perk: '坦克皮肤' },
+  { id: 0, icon: '🏠', name: '坦克车库',   price: 500,  x: 215,  y: 195, perk: '开局护盾' },
+  { id: 1, icon: '🎡', name: '动物游乐场', price: 1000, x: 685,  y: 145, perk: '长效护盾' },
+  { id: 2, icon: '🔧', name: '修理厂',     price: 1500, x: 1135, y: 195, perk: '自动回血' },
+  { id: 3, icon: '🏦', name: '金币银行',   price: 2000, x: 210,  y: 470, perk: '奖金升级' },
+  { id: 4, icon: '❄️', name: '冰冻水晶塔', price: 2500, x: 1150, y: 465, perk: '开局充能' },
+  { id: 5, icon: '🎨', name: '涂装工坊',   price: 3000, x: 690,  y: 400, perk: '坦克皮肤' },
+  { id: 6, icon: '🕰️', name: '魔法钟楼',   price: 4000, x: 455,  y: 235, perk: '▶ 认时钟',   game: 'clock' },
+  { id: 7, icon: '🔭', name: '星空天文台', price: 6000, x: 920,  y: 230, perk: '▶ 找规律',   game: 'pattern' },
+  { id: 8, icon: '🎼', name: '彩虹音乐厅', price: 8000, x: 930,  y: 545, perk: '▶ 弹木琴',   game: 'music' },
 ];
+
+// 每小波清完按表盘剩余倒计时发额外「⚡ 速通真钱奖」（鼓励买大炮弹打得更快、赚得更多！）
+function waveTimeBonus(remainingSec) {
+  const s = Math.max(0, Math.floor(Number(remainingSec) || 0));
+  if (s >= 90) return { cash: 500, label: '⚡ 闪电速通奖' };
+  if (s >= 60) return { cash: 300, label: '🚀 神速通关奖' };
+  if (s >= 30) return { cash: 200, label: '⏱️ 时间奖励' };
+  if (s >= 10) return { cash: 100, label: '⏱️ 时间奖励' };
+  return { cash: 0, label: '' };
+}
+
+// 🕰️ 魔法钟楼：认时钟小火车（整点、半点、一刻/三刻）
+const CLOCK_PRESETS = [
+  { h: 3,  m: 0 },  { h: 6,  m: 0 },  { h: 9,  m: 0 },  { h: 12, m: 0 },
+  { h: 2,  m: 30 }, { h: 4,  m: 30 }, { h: 7,  m: 30 }, { h: 10, m: 30 },
+  { h: 1,  m: 15 }, { h: 5,  m: 15 }, { h: 8,  m: 45 }, { h: 11, m: 45 },
+];
+
+function formatClockLabel(h, m) {
+  const mm = String(m).padStart(2, '0');
+  const cn = m === 0 ? `${h}点整` : m === 30 ? `${h}点半` : `${h}点${m}分`;
+  return { digital: `${h}:${mm}`, cn };
+}
+
+function generateClockRound(idx = 0) {
+  const target = CLOCK_PRESETS[Math.abs(idx) % CLOCK_PRESETS.length];
+  const answer = formatClockLabel(target.h, target.m);
+  const alt1H = (target.h % 12) + 1;
+  const alt2M = target.m === 0 ? 30 : target.m === 30 ? 0 : (target.m === 15 ? 45 : 15);
+  const opts = [
+    { ...answer, correct: true },
+    { ...formatClockLabel(alt1H, target.m), correct: false },
+    { ...formatClockLabel(target.h, alt2M), correct: false },
+  ];
+  for (let i = opts.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [opts[i], opts[j]] = [opts[j], opts[i]];
+  }
+  return { h: target.h, m: target.m, answer: answer.digital, options: opts, reward: 200 };
+}
+
+function checkClockChoice(round, digital) {
+  return Boolean(round && round.answer === digital);
+}
+
+// 🔭 星空天文台：图形与数字找规律密码
+const PATTERN_BANK = [
+  { seq: ['🔺', '⭕', '🔺', '⭕'], answer: '🔺', choices: ['🔺', '⭕', '⭐'], hint: '三角形、圆形交替出现' },
+  { seq: ['☀️', '🌙', '☀️', '🌙'], answer: '☀️', choices: ['☀️', '🌙', '☁️'], hint: '太阳、月亮轮流值班' },
+  { seq: ['🍎', '🍎', '🍌', '🍎', '🍎'], answer: '🍌', choices: ['🍎', '🍌', '🍓'], hint: '两个苹果配一根香蕉' },
+  { seq: ['2', '4', '6', '8'], answer: '10', choices: ['9', '10', '12'], hint: '每次加 2 的双数阶梯' },
+  { seq: ['5', '10', '15', '20'], answer: '25', choices: ['22', '25', '30'], hint: '五个五个往后数' },
+  { seq: ['1', '3', '5', '7'], answer: '9', choices: ['8', '9', '11'], hint: '每次加 2 的单数阶梯' },
+  { seq: ['🐶', '🐱', '🐰', '🐶', '🐱'], answer: '🐰', choices: ['🐶', '🐱', '🐰'], hint: '小狗、小猫、小兔三人组循环' },
+  { seq: ['10', '20', '30', '40'], answer: '50', choices: ['45', '50', '60'], hint: '十个十个往后数' },
+];
+
+function generatePatternRound(idx = 0) {
+  const p = PATTERN_BANK[Math.abs(idx) % PATTERN_BANK.length];
+  const choices = [...p.choices].sort(() => Math.random() - 0.5);
+  return { seq: p.seq, answer: p.answer, choices, hint: p.hint, reward: 250 };
+}
+
+function checkPatternChoice(round, pick) {
+  return Boolean(round && round.answer === pick);
+}
+
+// 🎼 彩虹音乐厅：6 键彩虹木琴听觉记忆秀
+const MUSIC_NOTES = [
+  { id: 0, num: '1', solfege: 'Do', freq: 523.25, col: '#ef4444' },
+  { id: 1, num: '2', solfege: 'Re', freq: 587.33, col: '#f97316' },
+  { id: 2, num: '3', solfege: 'Mi', freq: 659.25, col: '#eab308' },
+  { id: 3, num: '4', solfege: 'Fa', freq: 698.46, col: '#22c55e' },
+  { id: 4, num: '5', solfege: 'Sol', freq: 783.99, col: '#38bdf8' },
+  { id: 5, num: '6', solfege: 'La', freq: 880.00, col: '#a855f7' },
+];
+
+const MUSIC_MELODIES = [
+  { title: '小星星片段', notes: [0, 0, 4, 4] },
+  { title: '两只老虎片段', notes: [0, 1, 2, 0] },
+  { title: '爬楼梯音阶', notes: [0, 1, 2, 3] },
+  { title: '彩虹跳跃曲', notes: [0, 2, 4, 5, 4] },
+  { title: '快乐小步舞', notes: [2, 2, 3, 4, 4] },
+];
+
+function generateMusicRound(idx = 0) {
+  const m = MUSIC_MELODIES[Math.abs(idx) % MUSIC_MELODIES.length];
+  return { title: m.title, notes: [...m.notes], reward: 300 };
+}
 
 // 🫧 吹泡泡形状/数字规律挑战（组合 A：听语音戳对目标泡泡掉零钱，戳错轻弹不扣分）
 const BUBBLE_CHALLENGES = [
@@ -987,6 +1079,13 @@ if (typeof module !== 'undefined') {
     waveTimeLimit,
     stageTimeLimit,
     BASE_BUILDINGS,
+    waveTimeBonus,
+    generateClockRound,
+    checkClockChoice,
+    generatePatternRound,
+    checkPatternChoice,
+    MUSIC_NOTES,
+    generateMusicRound,
     BUBBLE_CHALLENGES,
     matchesBubbleChallenge,
     generateBubbleRound,

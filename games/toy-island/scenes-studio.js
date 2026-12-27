@@ -964,7 +964,7 @@ const PARK_SCENES_STUDIO = (() => {
           sb.style.background = cur ? '#b45309' : '#6b3e1b';
           sb.innerHTML = `${tp.icon} ${tp.name}${owned ? '' : ` · ${money(tp.price)}`}<small style="display:block;font-size:10.5px;opacity:0.92;">${tp.perk}</small>`;
           sb.onclick = () => {
-            if (owned) { save.tankTopper = tp.id; store(); triggerSpray('#fde047'); refreshTabsAndGrid(); return; }
+            if (owned) { save.tankTopper = tp.id; store(); triggerSpray('#fde047'); AUDIO.playVoice('v-tank-mod', { cooldownMs: 2500 }); refreshTabsAndGrid(); return; }
             if (save.cash < tp.price) {
               AUDIO.playSfx('sfx-bounce', 0.7); AUDIO.playVoice('v-base-need-money', { force: true });
               notify(`💰 买 ${tp.name} 需要 ${money(tp.price)}！`); return;
@@ -972,7 +972,7 @@ const PARK_SCENES_STUDIO = (() => {
             stopScene();
             checkout(`坦克顶饰·${tp.name}`, `<span class="checkout-emoji">${tp.icon}</span>`, tp.price, () => {
               if (!save.ownedToppers.includes(tp.id)) save.ownedToppers.push(tp.id);
-              save.tankTopper = tp.id; store(); AUDIO.playVoice('v-base-skin', { force: true });
+              save.tankTopper = tp.id; store(); AUDIO.playVoice('v-tank-mod', { force: true });
             }, () => openSkinModal(api, 'topper'));
           };
           bar.append(sb);
@@ -987,7 +987,7 @@ const PARK_SCENES_STUDIO = (() => {
           sb.style.background = cur ? '#0f766e' : '#334155';
           sb.innerHTML = `${tr.icon} ${tr.name}${owned ? '' : ` · ${money(tr.price)}`}<small style="display:block;font-size:10.5px;opacity:0.92;">${tr.perk}</small>`;
           sb.onclick = () => {
-            if (owned) { save.tankTrail = tr.id; store(); triggerSpray('#38bdf8'); refreshTabsAndGrid(); return; }
+            if (owned) { save.tankTrail = tr.id; store(); triggerSpray('#38bdf8'); AUDIO.playVoice('v-tank-mod', { cooldownMs: 2500 }); refreshTabsAndGrid(); return; }
             if (save.cash < tr.price) {
               AUDIO.playSfx('sfx-bounce', 0.7); AUDIO.playVoice('v-base-need-money', { force: true });
               notify(`💰 买 ${tr.name} 需要 ${money(tr.price)}！`); return;
@@ -995,7 +995,7 @@ const PARK_SCENES_STUDIO = (() => {
             stopScene();
             checkout(`坦克特效·${tr.name}`, `<span class="checkout-emoji">${tr.icon}</span>`, tr.price, () => {
               if (!save.ownedTrails.includes(tr.id)) save.ownedTrails.push(tr.id);
-              save.tankTrail = tr.id; store(); AUDIO.playVoice('v-base-skin', { force: true });
+              save.tankTrail = tr.id; store(); AUDIO.playVoice('v-tank-mod', { force: true });
             }, () => openSkinModal(api, 'trail'));
           };
           bar.append(sb);

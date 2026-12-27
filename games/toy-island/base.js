@@ -538,10 +538,17 @@ const BASE_PARK = (() => {
     }
   }
 
-  // 🎡 点击任意已装扮的海岛场景设施 -> 立刻触发专属互动游玩效果！
+  // 🎡 点击任意已装扮的海岛场景设施 -> 立刻触发专属互动游玩效果 + 真人欢呼语音！
+  const DECOR_VOICE = {
+    fireworks: 'v-dec-fireworks', trampoline: 'v-dec-trampoline', slide: 'v-dec-slide',
+    icecream: 'v-dec-icecream', duckboat: 'v-dec-duckboat', wishtree: 'v-dec-wishtree',
+    camp: 'v-dec-camp', balloon: 'v-dec-balloon', carousel: 'v-dec-carousel',
+    rainbow: 'v-dec-nature', sakura: 'v-dec-nature', sunflowers: 'v-dec-nature',
+  };
   function interactParkDecor(d) {
     decorFx[d.id] = d.id === 'balloon' || d.id === 'duckboat' ? 3.5 : d.id === 'slide' ? 1.4 : 2.6;
     spawnRing(d.x, d.y, '#ffdf49');
+    AUDIO.playVoice(DECOR_VOICE[d.id] || 'v-dec-nature', { cooldownMs: 2500 });
     if (d.id === 'fireworks') {
       AUDIO.playSfx('sfx-boom', 0.65);
       for (const [ox, oy, col] of [[-46, -95, '#ff6b6b'], [0, -125, '#fde047'], [48, -90, '#38bdf8']]) {

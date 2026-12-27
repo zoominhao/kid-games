@@ -1662,6 +1662,41 @@ function applyWrongPenalty(cashFen, penaltyFen = 20) {
   return { cash: cur - deducted, deducted };
 }
 
+// 🚁 特种新战车（6~12关逐步解锁）与方位空投补给纯规则
+// 0:侦察 1:楔形 2:重装 3:尖刺 4:散射 5:狙击 | 7:奇偶护盾无人机 8:激光双子车 9:维修工程车 10:冰霜喷射车 11:滚筒迫击炮
+function unlockedEnemyTypes(stageNum = 1) {
+  const n = Math.max(1, Number(stageNum) || 1);
+  const base = [];
+  const cap = Math.min(6, n + 1);
+  for (let i = 0; i < cap; i++) base.push(i);
+  if (n >= 6) base.push(7);  // 🚁 奇偶护盾无人机
+  if (n >= 7) base.push(8);  // ⚖️ 大小比较激光双子车
+  if (n >= 8) base.push(9);  // 🚑 维修工程车
+  if (n >= 9) base.push(10); // ❄️ 冰霜喷射车
+  if (n >= 10) base.push(11); // 💣 滚筒迫击炮车
+  return base;
+}
+
+function matchesParityShield(shield, shellPower) {
+  if (!shield) return true;
+  const p = Number(shellPower) || 0;
+  if (shield === 'even') return p % 2 === 0;
+  if (shield === 'odd') return p % 2 === 1;
+  return true;
+}
+
+function checkTwinTargetOrder(rule, killedVal, partnerVal) {
+  if (rule === 'big') return killedVal >= partnerVal;
+  if (rule === 'small') return killedVal <= partnerVal;
+  return false;
+}
+
+function airdropShellReward(stageNum = 1) {
+  const n = Math.max(1, Number(stageNum) || 1);
+  const power = n >= 8 ? 20 : n >= 5 ? 10 : n >= 3 ? 5 : 3;
+  return { power, qty: 2, heal: 20 };
+}
+
 function pay(cash, price, given) {
   if (given > cash || given < price) return null;
   return cash - price;
@@ -1776,6 +1811,10 @@ if (typeof module !== 'undefined') {
     enemyKillReward,
     rescueReward,
     applyWrongPenalty,
+    unlockedEnemyTypes,
+    matchesParityShield,
+    checkTwinTargetOrder,
+    airdropShellReward,
     pay,
     stage,
   };

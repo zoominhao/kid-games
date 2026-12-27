@@ -21,6 +21,11 @@ let stageTransition = null;   // { mode: 'enter' | 'exit', age, dur, fromX, from
 let poemStage = null;         // 📜 实景诗文封印状态：{ poem, lineIdx, charIdx, targets, done, wrongStreak, peekUntil, totalChars, hitChars, reward }
 let runeOrbs = [];            // 破封仪式感：打中正确汉字后，金色符文流星沿弧线飞向东侧石拱封印门！
 let sealShatter = null;       // 破封大高潮演出：{ age, dur, text }
+let mortars = [];             // 💣 迫击炮车红色预警落点圈
+let healBeams = [];           // 🚑 维修工程车绿色维修光束
+let airdropCrate = null;      // 🪂 方位降落伞空投补给箱
+let airdropTimer = 0;
+let twinSeq = 1;
 let rescueMission = null;     // { animal, dir, reward, isPartner, partnerId, startedAt }
 let rescueAnims = [];     // [{ animal, sx, sy, age, dur }]
 let tankTrail = [];       // [{ x, y, body }] for smooth articulated toy trailer
@@ -90,6 +95,10 @@ function begin(withEnterAnim = false) {
   blocks = buildLayoutBlocks(info.layout);
   drops = [];
   fx = [];
+  mortars = [];
+  healBeams = [];
+  airdropCrate = null;
+  airdropTimer = 0;
   buffs = {};
 
   ensureUnlockedStarterAmmo();
@@ -100,7 +109,7 @@ function begin(withEnterAnim = false) {
   const startY = withEnterAnim ? 420 : 545;
   p = {
     x: startX, y: startY, hp: 100, a: withEnterAnim ? 0 : -Math.PI / 2, body: withEnterAnim ? 0 : -Math.PI / 2,
-    cd: 0, immune: 2.2, kick: 0, shield: 0, charge: 0, cheer: 0, wheel: 0, hurtFlash: 0,
+    cd: 0, immune: 2.2, kick: 0, shield: 0, charge: 0, cheer: 0, wheel: 0, hurtFlash: 0, chill: 0,
   };
   tankTrail = Array.from({ length: 14 }, (_, i) => ({ x: p.x - (withEnterAnim ? i * 6 : 0), y: p.y + (withEnterAnim ? 0 : i * 6), body: p.body }));
   if (save.homes.includes(0)) p.shield = 6;
@@ -186,9 +195,9 @@ function pickPoemTargetAtPoint(pos) {
   return best;
 }
 
-function robot(x, y, type, boss = false) {
-  const target = pickEnemyTarget(save.n, wave, boss, 0);
-  enemies.push({
+function robot(x, y, type, boss = false, extra = {}) {
+  const target = extra.max || pickEnemyTarget(save.n, wave, boss, 0);
+  const e = {
     x, y, type, boss,
     max: target,
     progress: 0,
@@ -199,6 +208,7 @@ function robot(x, y, type, boss = false) {
     cd: 2.2 + Math.random() * 1.1,
     kick: 0,
     slow: 0,
+    stun: 0,
     flash: 0,
     bounceFlash: 0,
     wind: 0,
@@ -206,7 +216,24 @@ function robot(x, y, type, boss = false) {
     phase: 0,
     plates: boss ? 2 : 0,
     plateIdx: 0,
-  });
+    parityShield: type === 7 ? (extra.parityShield || rand(['even', 'odd'])) : null,
+    twinId: extra.twinId || 0,
+    twinRule: extra.twinRule || '',
+    healCd: 4.5,
+  };
+  enemies.push(e);
+  return e;
+}
+
+function spawnDirectionalAirdrop() {
+  if (airdropCrate || poemStage || gateOpen) return;
+  const dirs = rescueDirectionSet(save.n, info.landmark?.id || 'windmill');
+  const far = dirs.filter((d) => dist(d, p) > 170);
+  const chosen = rand(far.length ? far : dirs);
+  const rw = airdropShellReward(save.n);
+  airdropCrate = { x: chosen.x, y: chosen.y, dir: chosen, reward: rw, fall: 1.0, age: 0 };
+  notify(`🪂 空投补给！${chosen.label}（免费 +${rw.power} 炮弹 ×${rw.qty}）`);
+  AUDIO.playVoiceSequence(['v-airdrop-in', chosen.voice], { force: true });
 }
 
 function spawnWave() {
@@ -214,9 +241,13 @@ function spawnWave() {
   countdown = -1;
   rescueMission = null;
   markers = [];
+  mortars = [];
+  healBeams = [];
   const isBossWave = wave === 3 && info.boss;
   timeLeft = waveTimeLimit(save.n, wave, isBossWave);
   lowTimeWarned = false;
+  // 第 3 关起，每关第 2 波战斗中途触发 1 次「🪂 方位空投免费大炮弹补给箱」！
+  airdropTimer = (!isBossWave && save.n >= 3 && wave === 2 && !airdropCrate) ? 8.5 : 0;
 
   if (isBossWave) {
     robot(640, 178, 6, true);
@@ -231,15 +262,63 @@ function spawnWave() {
       [520, 300], [760, 300], [410, 190], [870, 190],
       [410, 620], [870, 620], [640, 180], [640, 660],
     ];
-  const total = wave === 1 && save.n === 1 ? 2 : Math.min(4, 2 + (wave >= 2 ? 1 : 0) + (save.n >= 5 ? 1 : 0));
-  for (let i = 0; i < total; i++) {
-    const [sx, sy] = spots[(i + 2 * (wave - 1)) % spots.length];
+  const pickSafeSpot = (idx) => {
+    const [sx, sy] = spots[(idx + 2 * (wave - 1)) % spots.length];
     const spawn = point(sx, sy);
     let tries = 0;
     while (terrain(spawn, 22) && tries++ < 6) spawn.y = spawn.y > 400 ? spawn.y - 46 : spawn.y + 46;
     if (dist(spawn, p) < 150) spawn.y = p.y > 400 ? 155 : 675;
-    robot(spawn.x, spawn.y, Math.floor(Math.random() * Math.min(6, save.n + 1)));
+    return spawn;
+  };
+
+  const total = wave === 1 && save.n === 1 ? 2 : Math.min(4, 2 + (wave >= 2 ? 1 : 0) + (save.n >= 5 ? 1 : 0));
+  const pool = unlockedEnemyTypes(save.n);
+  let spawned = 0;
+  let announcedVoice = null;
+
+  // ⚖️ 第 7 关起第 1 波：必刷一对「激光双子战车」（比较大小先打对目标，激光崩断晕眩另一辆！）
+  if (save.n >= 7 && wave === 1 && total >= 2) {
+    const tid = twinSeq++;
+    const rule = rand(['big', 'small']);
+    const v1 = pickEnemyTarget(save.n, wave, false, 0);
+    const v2 = v1 + (Math.random() < 0.5 ? 6 : 8);
+    const s1 = pickSafeSpot(0), s2 = pickSafeSpot(1);
+    robot(s1.x, s1.y, 8, false, { max: v1, twinId: tid, twinRule: rule });
+    robot(s2.x, s2.y, 8, false, { max: v2, twinId: tid, twinRule: rule });
+    spawned += 2;
+    announcedVoice = rule === 'big' ? 'v-twin-big' : 'v-twin-small';
+    notify(rule === 'big' ? '⚖️ 激光双子战车！先击破数字更大的那一辆！' : '⚖️ 激光双子战车！先击破数字更小的那一辆！');
   }
+
+  // 🚁 第 6 关起第 2 波：必刷 1 架「奇偶护盾无人机」（能飞越河道砖墙，需匹配单/双数炮弹破盾！）
+  if (save.n >= 6 && wave === 2 && spawned < total) {
+    const sp = pickSafeSpot(spawned++);
+    const sh = rand(['even', 'odd']);
+    robot(sp.x, sp.y, 7, false, { parityShield: sh });
+    announcedVoice = sh === 'even' ? 'v-drone-even' : 'v-drone-odd';
+    notify(sh === 'even' ? '🚁 双数护盾无人机！用 2 / 10 / 20 双数炮弹破盾！' : '🚁 单数护盾无人机！用 1 / 3 / 5 单数炮弹破盾！');
+  }
+
+  // 🚑 / ❄️ / 💣 第 8/9/10 关起逐步登场维修工程车、冰霜喷射车、滚筒迫击炮车！
+  if (save.n >= 8 && wave === 2 && spawned < total) {
+    const sp = pickSafeSpot(spawned++);
+    const specType = save.n >= 10 && Math.random() < 0.45 ? 11 : save.n >= 9 && Math.random() < 0.5 ? 10 : 9;
+    robot(sp.x, sp.y, specType);
+    if (!announcedVoice) {
+      announcedVoice = specType === 11 ? 'v-mortar-in' : specType === 10 ? 'v-frost-in' : 'v-medic-in';
+    }
+  }
+
+  while (spawned < total) {
+    const sp = pickSafeSpot(spawned++);
+    const normalPool = pool.filter((x) => x !== 8);
+    const chosen = rand(normalPool);
+    robot(sp.x, sp.y, chosen);
+    if (!announcedVoice && chosen >= 7) {
+      announcedVoice = chosen === 7 ? 'v-drone-even' : chosen === 9 ? 'v-medic-in' : chosen === 10 ? 'v-frost-in' : 'v-mortar-in';
+    }
+  }
+  if (announcedVoice) AUDIO.playVoice(announcedVoice, { force: true });
 }
 
 // 清完一波守卫坦克后，围绕中央风车生成 4 个方位的神秘营地帐篷，真人语音呼救播报正确方位！
@@ -316,6 +395,8 @@ function move(o, a, d) {
   const inEastArch = gateOpen && o === p && Math.abs(next.y - 420) < 64;
   const x = clamp(next.x, 44, inEastArch ? W - 12 : W - 44);
   const y = clamp(next.y, 66, H - 48);
+  // 🚁 无人机 (type 7) 凌空飞越河道与砖墙！
+  if (o.type === 7) { o.x = x; o.y = y; return; }
   if (!terrain(point(x, o.y), r)) o.x = x;
   if (!terrain(point(o.x, y), r)) o.y = y;
 }
@@ -377,6 +458,23 @@ function hurt(d) {
 function damage(e, power) {
   if (e.hp <= 0) return;
   if (!Array.isArray(e.hits)) e.hits = [];
+
+  // 🚁 奇偶护盾无人机：必须先用匹配单/双数炮弹破盾（打错弹开，不扣付费炮弹！）
+  if (e.parityShield) {
+    if (!matchesParityShield(e.parityShield, power)) {
+      e.bounceFlash = 0.55;
+      burst(e, e.parityShield === 'even' ? '#38bdf8' : '#f59e0b', 8);
+      AUDIO.playSfx('sfx-bounce', 0.72);
+      AUDIO.playVoice(e.parityShield === 'even' ? 'v-drone-even' : 'v-drone-odd', { cooldownMs: 3600 });
+      label(e, e.parityShield === 'even' ? '🛡️ 需双数炮弹!' : '🛡️ 需单数炮弹!', '#fef08a');
+      return;
+    }
+    e.parityShield = null;
+    fx.push({ x: e.x, y: e.y, ring: true, color: '#60efff', life: 0.45, maxLife: 0.45, a: 0, v: 0 });
+    AUDIO.playVoice('v-drone-break', { force: true });
+    label(e, '💥 奇偶护盾破啦!', '#60efff');
+  }
+
   const res = applyShellHit(e.progress, e.max, power);
 
   if (res.outcome === 'partial') {
@@ -433,6 +531,23 @@ function damage(e, power) {
   const coinBonus = enemyKillReward(save.n, e.boss) * (1 + has(6)) + (save.tankTopper === 'crown' ? 10 : 0);
   drops.push({ ...point(e.x, e.y), cash: coinBonus, age: 0 });
   if (typeof spawnBillBurst === 'function') spawnBillBurst(e, coinBonus);
+
+  // ⚖️ 激光双子战车：若按「先打大 / 先打小」顺序击破，激光立刻崩断、另一辆晕眩 4.2 秒 + 奖励 5 角！
+  if (e.twinId) {
+    const partner = enemies.find((o) => o !== e && o.hp > 0 && o.twinId === e.twinId);
+    if (partner) {
+      partner.twinId = 0;
+      if (checkTwinTargetOrder(e.twinRule, e.max, partner.max)) {
+        partner.stun = 4.2;
+        partner.wind = 0;
+        burst(partner, '#fde047', 16);
+        fx.push({ x: partner.x, y: partner.y, ring: true, color: '#fde047', life: 0.5, maxLife: 0.5, a: 0, v: 0 });
+        label(partner, '⚡ 晕住啦!', '#fde047');
+        drops.push({ x: e.x - 20, y: e.y + 14, cash: 50, age: 0 });
+        AUDIO.playVoice('v-twin-win', { force: true });
+      }
+    }
+  }
   // 💎 击破敌车（35%）或 Boss（100%）随机掉落一颗科普宝石收藏！
   if (typeof GEM_CATALOG !== 'undefined' && (e.boss || Math.random() < 0.35)) {
     const gem = rand(GEM_CATALOG);
@@ -441,16 +556,17 @@ function damage(e, power) {
   if (has(7)) repair(6);
 }
 
-function shoot(o, a, v, power, hostile = false, target = null) {
+function shoot(o, a, v, power, hostile = false, target = null, frost = false) {
   shots.push({
     ...shift(o, a, 22),
     a,
     v,
     power,
     hostile,
+    frost,
     target: hostile ? null : target,
     life: hostile ? 3.8 : 2.6,
-    color: hostile ? '#ff443b' : (SHELL_TYPES[power]?.color || '#ffdc27'),
+    color: frost ? '#38bdf8' : hostile ? '#ff443b' : (SHELL_TYPES[power]?.color || '#ffdc27'),
   });
   o.kick = 1;
 }
@@ -460,7 +576,9 @@ function playerStep(dt) {
   let moved = 0;
   if (x || y) {
     p.body = Math.atan2(y, x);
-    const spd = (212 + 26 * has(0) + (save.pal === 0 ? 22 : 0)) * (save.tankTopper === 'propeller' ? 1.12 : 1);
+    const spd = (212 + 26 * has(0) + (save.pal === 0 ? 22 : 0))
+      * (save.tankTopper === 'propeller' ? 1.12 : 1)
+      * ((p.chill || 0) > 0 ? 0.62 : 1);
     const ox = p.x, oy = p.y;
     move(p, p.body, dt * spd * Math.min(1, Math.hypot(x, y)));
     moved = Math.hypot(p.x - ox, p.y - oy);
@@ -491,7 +609,7 @@ function playerStep(dt) {
   }
   AUDIO.setEngineMoving(moved > 0.4);
   oneCd = Math.max(0, oneCd - dt);
-  for (const k of ['immune', 'kick', 'cd', 'shield', 'cheer', 'hurtFlash']) {
+  for (const k of ['immune', 'kick', 'cd', 'shield', 'cheer', 'hurtFlash', 'chill']) {
     p[k] = Math.max(0, (p[k] || 0) - dt * (k === 'kick' ? 7 : 1));
   }
   aim();
@@ -581,7 +699,20 @@ function pressFire() {
 function attack(e) {
   const boss = e.boss;
   const z = info.zone;
-  if ((e.type === 3 || (boss && z === 0)) && e.phase % 2 === 1) {
+  if (e.type === 9) {
+    // 🚑 维修工程车不直接打玩家，改为维修受损队友
+    e.cd = 4.2;
+    return;
+  }
+  if (e.type === 10) {
+    // ❄️ 冰霜喷射车发射减速雪球
+    shoot(e, e.a, 175, 12, true, null, true);
+  } else if (e.type === 11) {
+    // 💣 滚筒迫击炮车：在玩家当前位置画出红色地面轰炸预警圈，1.55 秒后爆炸！
+    mortars.push({ x: p.x, y: p.y, r: 54, age: 0, dur: 1.55 });
+    e.kick = 1;
+    AUDIO.playSfx('sfx-shoot', 0.5);
+  } else if ((e.type === 3 || (boss && z === 0)) && e.phase % 2 === 1) {
     e.dash = 0.45;
   } else if (boss) {
     const total = z === 0 ? 6 : z === 1 ? 8 : 10;
@@ -591,16 +722,36 @@ function attack(e) {
     for (const a of pattern) shoot(e, e.a + a, e.type === 5 ? 255 : 152, e.type === 2 ? 22 : 15, true);
   }
   e.phase++;
-  e.cd = boss ? 1.85 : save.n === 1 ? 3.5 : 2.3 + Math.random();
+  e.cd = boss ? 1.85 : e.type === 11 ? 3.4 : save.n === 1 ? 3.5 : 2.3 + Math.random();
 }
 
 function enemyStep(e, dt) {
   e.slow = Math.max(0, e.slow - dt);
+  e.stun = Math.max(0, (e.stun || 0) - dt);
   e.flash = Math.max(0, e.flash - dt);
   e.bounceFlash = Math.max(0, e.bounceFlash - dt);
   e.kick = Math.max(0, e.kick - dt * 8);
+  if (e.stun > 0) return;
 
-  const speed = [48, 86, 34, 70, 48, 56, 62][e.type] * (e.slow > 0 ? 0.35 : 1);
+  // 🚑 维修工程车：每 5.2 秒给血量进度最高的队友回退 1~2 点，迫使小车长手动锁定先消灭它！
+  if (e.type === 9) {
+    e.healCd = (e.healCd || 4.5) - dt;
+    if (e.healCd <= 0) {
+      e.healCd = 5.2;
+      const ally = enemies.filter((o) => o !== e && o.hp > 0 && o.progress > 0).sort((a, b) => b.progress - a.progress)[0];
+      if (ally) {
+        const undo = Math.min(2, ally.progress);
+        ally.progress -= undo;
+        ally.hp = ally.max - ally.progress;
+        healBeams.push({ sx: e.x, sy: e.y, tx: ally.x, ty: ally.y, life: 0.55 });
+        label(ally, `🔧 修回 -${undo}`, '#4ade80');
+        AUDIO.playSfx('sfx-select', 0.6);
+      }
+    }
+  }
+
+  const speedTable = [48, 86, 34, 70, 48, 56, 62, 74, 58, 52, 50, 38];
+  const speed = (speedTable[e.type] || 52) * (e.slow > 0 ? 0.35 : 1);
   const gap = dist(p, e);
 
   if (e.dash > 0) {
@@ -612,10 +763,10 @@ function enemyStep(e, dt) {
   } else {
     e.a = angle(e, p);
     e.cd -= dt;
-    const reach = e.type === 5 ? 360 : e.type === 3 ? 110 : 185;
+    const reach = e.type === 5 || e.type === 11 ? 360 : e.type === 3 ? 110 : 185;
     e.body = e.a + (gap > reach ? 0.22 * Math.sin(t) : gap < reach * 0.65 ? Math.PI : 1.57);
     move(e, e.body, speed * dt);
-    if (e.cd <= 0 && gap < 470 && !hiddenInGrass() && e.slow <= 0) {
+    if (e.type !== 9 && e.cd <= 0 && gap < 470 && !hiddenInGrass() && e.slow <= 0) {
       e.wind = e.boss ? 0.95 : 0.78;
     }
   }
@@ -665,6 +816,11 @@ function bulletStep(b, dt) {
         return;
       }
       hurt(b.power);
+      if (b.frost) {
+        p.chill = 2.2;
+        label(p, '❄️ 减速!', '#7dd3fc');
+        AUDIO.playVoice('v-frost-hit', { cooldownMs: 4500 });
+      }
       b.life = 0;
     }
     return;
@@ -873,6 +1029,44 @@ function tick(dt) {
     }
   } else {
     for (const e of enemies) enemyStep(e, dt);
+    // 💣 更新迫击炮红色预警落点圈：计时到即爆炸，走出圈外即可无伤躲避！
+    for (const m of mortars) {
+      m.age += dt;
+      if (m.age >= m.dur) {
+        m.done = true;
+        burst(m, '#f97316', 18);
+        fx.push({ x: m.x, y: m.y, ring: true, color: '#ef4444', life: 0.4, maxLife: 0.4, a: 0, v: 0 });
+        AUDIO.playSfx('sfx-boom', 0.7);
+        if (dist(p, m) <= m.r + 12) hurt(20);
+      }
+    }
+    mortars = mortars.filter((m) => !m.done);
+    for (const hb of healBeams) hb.life -= dt;
+    healBeams = healBeams.filter((hb) => hb.life > 0);
+
+    // 🪂 方位空投降落伞补给箱触发与拾取
+    if (airdropTimer > 0 && enemies.length) {
+      airdropTimer -= dt;
+      if (airdropTimer <= 0) spawnDirectionalAirdrop();
+    }
+    if (airdropCrate) {
+      airdropCrate.age += dt;
+      airdropCrate.fall = Math.max(0, airdropCrate.fall - dt * 0.65);
+      if (airdropCrate.fall <= 0 && dist(p, airdropCrate) < 52) {
+        const rw = airdropCrate.reward;
+        save.ammo[rw.power] = (save.ammo[rw.power] || 0) + rw.qty;
+        repair(rw.heal);
+        store();
+        burst(airdropCrate, '#fde047', 24);
+        label(p, `🪂 +${rw.power}炮弹 ×${rw.qty} +${rw.heal}血`, '#fde047');
+        notify(`🪂 抢到空投大礼包！获得 ${rw.qty} 发免费 +${rw.power} 炮弹！`);
+        AUDIO.playSfx('sfx-win', 0.9);
+        AUDIO.playVoice('v-airdrop-get', { force: true });
+        airdropCrate = null;
+        renderRack();
+        hud();
+      }
+    }
   }
   // 符文流星飞向东侧石拱门撞击法阵
   for (const orb of runeOrbs) {

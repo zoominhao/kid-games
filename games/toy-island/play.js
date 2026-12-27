@@ -1091,6 +1091,7 @@ function failModal(reason = 'timeout') {
         resume();
         retryCurrentWave();
         ready = true;
+        AUDIO.playVoice('v-repair-done', { force: true });
         notify(`🔧 修车完成！第 ${wave} 小局满血再战！`);
       },
     );

@@ -852,6 +852,11 @@ function tank(o) {
         ['#b45309', '#fbbf24'], // 4: 三管散射炮车
         ['#1d4ed8', '#93c5fd'], // 5: 长管狙击车
         ['#991b1b', '#f97316'], // 6: Boss
+        ['#0284c7', '#7dd3fc'], // 7: 🚁 奇偶护盾无人机
+        ['#9333ea', '#fde047'], // 8: ⚖️ 激光双子战车
+        ['#f8fafc', '#4ade80'], // 9: 🚑 维修工程车
+        ['#06b6d4', '#cffafe'], // 10: ❄️ 冰霜喷射车
+        ['#4d7c0f', '#facc15'], // 11: 💣 滚筒迫击炮车
       ][o.type] || ['#e84538', '#ff8c59'];
 
   c.save();
@@ -873,6 +878,14 @@ function tank(o) {
     if (me) {
       circle(0, 1, 32, '#fff7bb45', '#fff8b5', 2);
       if (o.shield > 0 || o.immune > 0) circle(0, 0, 37, '#aaffff44', '#9affff', 3);
+      if (o.chill > 0) circle(0, 0, 35, 'rgba(56, 189, 248, 0.25)', '#38bdf8', 3);
+    }
+    if (!me && o.parityShield) {
+      const shCol = o.parityShield === 'even' ? '#38bdf8' : '#f59e0b';
+      circle(0, 0, 35 + Math.sin(t * 6) * 2, shCol + '28', shCol, 3.5);
+    }
+    if (!me && o.stun > 0) {
+      text('💫', Math.cos(t * 7) * 14, -26, 16, '#fde047');
     }
     if (isAimed) {
       // 显眼的金色锁定脉动光环 + 四角准星括号，让小朋友一眼确认正在瞄准哪辆车！
@@ -902,9 +915,35 @@ function tank(o) {
 
     rect(-22, -13, 49, 40, 12, '#11293746');
 
-    // 车体（6种敌车各有鲜明外形 + Boss专属配件）
+    // 车体（11种敌车各有鲜明外形 + Boss专属配件）
     local(point(0, 0), o.body, () => {
-      if (!me && !boss && o.type === 0) {
+      if (!me && !boss && o.type === 7) {
+        // 7: 🚁 奇偶护盾四旋翼无人机（四臂高速旋转桨叶）
+        for (const [rx, ry] of [[-18, -16], [18, -16], [-18, 16], [18, 16]]) {
+          line(0, 0, rx, ry, '#475569', 3.5);
+          circle(rx, ry, 8, 'rgba(186, 230, 253, 0.45)', '#0284c7', 1.8);
+          local(point(rx, ry), t * 24, () => line(-7, 0, 7, 0, '#0f172a', 2));
+        }
+        circle(0, 0, 14, paint[0], ink, 2.5);
+        circle(0, 0, 7, paint[1]);
+      } else if (!me && !boss && o.type === 9) {
+        // 9: 🚑 白色绿十字维修工程车 + 闪烁红蓝警灯
+        for (const y of [-17, 17]) rect(-22, y - 4, 44, 8, 3, '#1e293b', ink, 2);
+        rect(-21, -15, 42, 30, 7, '#f8fafc', ink, 2.8);
+        rect(-10, -4, 20, 8, 2, '#16a34a');
+        rect(-4, -10, 8, 20, 2, '#16a34a');
+        circle(12, 0, 4.5, Math.floor(t * 6) % 2 ? '#ef4444' : '#38bdf8', ink, 1.5);
+      } else if (!me && !boss && o.type === 10) {
+        // 10: ❄️ 冰霜喷射车
+        for (const y of [-17, 17]) rect(-22, y - 5, 44, 10, 4, '#0e7490', ink, 2);
+        rect(-20, -15, 40, 30, 8, paint[0], ink, 2.8);
+        rect(-15, -11, 28, 22, 6, paint[1]);
+      } else if (!me && !boss && o.type === 11) {
+        // 11: 💣 滚筒迫击炮车
+        for (const y of [-19, 19]) rect(-24, y - 5, 48, 10, 4, '#1e293b', ink, 2.4);
+        rect(-22, -17, 44, 34, 6, paint[0], ink, 3);
+        rect(-14, -12, 28, 24, 5, paint[1], ink, 1.6);
+      } else if (!me && !boss && o.type === 0) {
         // 0: 轮式侦察车（4大橡胶轮 + 圆润车体）
         for (const wx of [-14, 14]) for (const wy of [-19, 19]) rect(wx - 7, wy - 4, 14, 8, 4, '#1e293b', ink, 2);
         rect(-19, -15, 38, 30, 12, paint[0], ink, 3);
@@ -965,8 +1004,8 @@ function tank(o) {
       }
     });
 
-    // 炮管（按敌车类型差异化：三管散射 / 超长狙击 / 重型迫击炮 / Boss双管）
-    local(point(0, 0), o.a, () => {
+    // 炮管（无人机与维修工程车不画炮管，辨识度更高；其余敌车按类型差异化）
+    if (me || boss || (o.type !== 7 && o.type !== 9)) local(point(0, 0), o.a, () => {
       const kick = Math.max(0, o.kick) * 6;
       if (!me && !boss && o.type === 4) {
         for (const ang of [-0.22, 0, 0.22]) {
@@ -1034,6 +1073,65 @@ function tank(o) {
     }
     const badgeText = o.progress > 0 ? `${o.progress} / ${o.max}` : `目标 ${o.max}`;
     text(badgeText, o.x, y + 1, boss ? 18 : 16, '#fffce8', ink);
+    // 🚁 奇偶护盾无人机：头顶清晰标注「双数盾」/「单数盾」
+    if (o.parityShield) {
+      const shCol = o.parityShield === 'even' ? '#0284c7' : '#d97706';
+      rect(o.x - 34, y - 34, 68, 19, 9, shCol, '#fffce8', 2);
+      text(o.parityShield === 'even' ? '双数盾' : '单数盾', o.x, y - 24, 11.5, '#fff', '');
+    } else if (o.type === 9) {
+      text('🚑 维修车', o.x, y - 22, 11.5, '#86efac', ink);
+    }
+  }
+}
+
+// ⚖️ 激光双子连线 + 💣 迫击炮红圈预警 + 🚑 维修光束 + 🪂 方位空投降落伞补给箱
+function drawSpecialBattleFx() {
+  // 1) 迫击炮地面红色倒计时预警圈
+  for (const m of (typeof mortars !== 'undefined' ? mortars : [])) {
+    const pRatio = clamp(m.age / m.dur, 0, 1);
+    c.save();
+    c.setLineDash([8, 6]);
+    circle(m.x, m.y, m.r, 'rgba(239, 68, 68, 0.16)', '#ef4444', 3);
+    c.setLineDash([]);
+    circle(m.x, m.y, Math.max(4, m.r * (1 - pRatio)), 'rgba(251, 146, 60, 0.25)', '#fbbf24', 2.2);
+    text('💣', m.x, m.y, 20, '#fff', ink);
+    c.restore();
+  }
+  // 2) 激光双子战车金色链接光束 + 「先打更大/先打更小」提示牌
+  const drawnTwins = new Set();
+  for (const a of enemies) {
+    if (!a.twinId || drawnTwins.has(a.twinId)) continue;
+    const b = enemies.find((o) => o !== a && o.hp > 0 && o.twinId === a.twinId);
+    if (!b) continue;
+    drawnTwins.add(a.twinId);
+    line(a.x, a.y, b.x, b.y, '#fde047cc', 5 + Math.sin(t * 14) * 1.5);
+    line(a.x, a.y, b.x, b.y, '#ffffffdd', 2);
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    rect(mx - 44, my - 13, 88, 24, 11, '#7c2d12', '#fde047', 2.2);
+    text(a.twinRule === 'big' ? '⚖️ 先打更大!' : '⚖️ 先打更小!', mx, my - 1, 12, '#fef08a', '');
+  }
+  // 3) 维修工程车绿色修补光束
+  for (const hb of (typeof healBeams !== 'undefined' ? healBeams : [])) {
+    line(hb.sx, hb.sy, hb.tx, hb.ty, '#4ade80dd', 6 * hb.life);
+  }
+  // 4) 🪂 降落伞方位空投补给箱
+  if (typeof airdropCrate !== 'undefined' && airdropCrate) {
+    const cr = airdropCrate;
+    const dropY = cr.y - cr.fall * 210;
+    circle(cr.x, cr.y + 8, 26 + Math.sin(t * 6) * 4, 'rgba(253, 224, 71, 0.2)', '#fde047', 2.5);
+    if (cr.fall > 0.02) {
+      // 红白条纹降落伞伞盖与拉绳
+      line(cr.x - 14, dropY - 12, cr.x - 24, dropY - 46, '#fffce8', 2);
+      line(cr.x + 14, dropY - 12, cr.x + 24, dropY - 46, '#fffce8', 2);
+      c.fillStyle = '#ef4444'; c.strokeStyle = ink; c.lineWidth = 2.4;
+      c.beginPath(); c.arc(cr.x, dropY - 44, 28, Math.PI, 0); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#fffdf6';
+      c.beginPath(); c.arc(cr.x, dropY - 44, 14, Math.PI, 0); c.closePath(); c.fill();
+    }
+    rect(cr.x - 20, dropY - 18, 40, 34, 7, '#f59e0b', ink, 2.8);
+    rect(cr.x - 15, dropY - 13, 30, 24, 4, '#fef3c7', '#b45309', 1.6);
+    text(`+${cr.reward.power}`, cr.x, dropY, 15, '#7c2d12', '');
+    text('🪂 空投', cr.x, dropY + 26, 12, '#fef08a', ink);
   }
 }
 
@@ -1201,6 +1299,7 @@ function draw() {
 
   landscape();
   supplies();
+  drawSpecialBattleFx();
   // 石拱门已开时，画一条闪耀的金色虚线指引坦克开进右侧过关通道！
   if (gateOpen && !stageTransition) {
     c.save();

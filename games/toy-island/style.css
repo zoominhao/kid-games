@@ -1068,6 +1068,76 @@ dialog.park-dialog {
 }
 
 /* 🕰️ 魔法钟楼认时钟 + 🔭 星空找规律 + 🎼 彩虹木琴记忆秀样式 */
+/* 🏦 金币银行金库 + 🌱 魔法温室木尺样式 */
+.bank-vault {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  background: #f5e6c0;
+  border: 2.5px dashed #b5743a;
+  border-radius: 18px;
+  padding: 10px;
+  margin: 6px 0 12px;
+}
+
+.bank-stat-box {
+  background: #fffdf6;
+  border: 2.5px solid var(--wood-dark);
+  border-radius: 14px;
+  padding: 8px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.bank-stat-box small { font-size: 12px; color: #7c4a21; }
+.bank-stat-box b { font-size: clamp(17px, 2.6vmin, 21px); color: var(--ink); }
+.bank-stat-box.interest b { color: #16a34a; }
+.bank-stat-box.total { background: linear-gradient(180deg, #fff9d6 0%, #fde68a 100%); }
+
+.bank-deposit-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.ruler-canvas {
+  display: block;
+  width: min(320px, 84vw);
+  height: auto;
+  aspect-ratio: 320 / 230;
+  margin: 4px auto 12px;
+  border-radius: 18px;
+  border: 3px solid var(--wood-dark);
+  background: #f0fdf4;
+  box-shadow: 0 5px 14px rgba(79, 42, 16, 0.22);
+}
+
+.plant-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 8px 0 12px;
+}
+
+.plant-pick-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 8px;
+  margin: 0;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #fffdf8 0%, #ecfccb 100%);
+  color: var(--ink);
+  box-shadow: 0 4px 0 var(--wood-dark);
+}
+
+.plant-pick-btn span { font-size: 40px; line-height: 1.05; }
+
 .clock-canvas {
   display: block;
   width: min(240px, 56vw);

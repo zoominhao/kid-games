@@ -279,12 +279,13 @@ const BASE_PARK = (() => {
     if (!built) {
       const canAfford = save.cash >= b.price;
       ctx.setLineDash([8, 6]);
-      rRect(ctx, -68, -46, 136, 90, 18, canAfford ? '#fff8d6e2' : '#ffffff92', canAfford ? '#f59e0b' : '#5b7991', 3);
+      rRect(ctx, -74, -50, 148, 100, 18, canAfford ? '#fff8d6e6' : '#ffffff98', canAfford ? '#f59e0b' : '#5b7991', 3);
       ctx.setLineDash([]);
       const bob = canAfford ? Math.sin(nowSec * 4) * 3 : 0;
-      txt(ctx, b.icon, 0, -14 + bob, 32, '#fff', '');
-      rRect(ctx, -50, 10, 100, 26, 12, canAfford ? '#ffce44' : '#cbd5e1', '#4f2a10', 2);
-      txt(ctx, `🏗️ ${money(b.price)}`, 0, 23.5, 13.5, '#3f220f', '');
+      txt(ctx, b.icon, 0, -22 + bob, 30, '#fff', '');
+      rRect(ctx, -56, 2, 112, 24, 11, canAfford ? '#ffce44' : '#cbd5e1', '#4f2a10', 2);
+      txt(ctx, `🏗️ ${money(b.price)}`, 0, 14.5, 13, '#3f220f', '');
+      txt(ctx, b.desc || b.name, 0, 38, 11.5, '#4f2a10', '');
       ctx.restore();
       return;
     }
@@ -339,15 +340,23 @@ const BASE_PARK = (() => {
       circ(ctx, 0, 0, 14, '#ffce44', '#4f2a10', 2.5);
       txt(ctx, '¥', 0, 1, 16, '#9a241b', '');
       ctx.restore();
-    } else if (b.id === 4) {
-      rRect(ctx, -30, -22, 60, 58, 12, '#bae6fd', '#4f2a10', 3);
-      const lev = Math.sin(nowSec * 3.4) * 5;
-      ctx.beginPath(); ctx.moveTo(-24, -24 + lev); ctx.lineTo(0, -64 + lev); ctx.lineTo(24, -24 + lev); ctx.closePath();
-      ctx.fillStyle = '#38bdf8'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#4f2a10'; ctx.stroke();
-      for (let i = 0; i < 2; i++) {
-        const a = nowSec * 2.1 + i * Math.PI;
-        txt(ctx, '❄️', Math.cos(a) * 36, Math.sin(a) * 12 - 28, 18, '#fff', '');
+      const bankInt = save.bank?.interest || 0;
+      if (bankInt > 0) {
+        const ib = Math.sin(nowSec * 5) * 3;
+        rRect(ctx, -54, -76 + ib, 108, 22, 11, '#22c55e', '#4f2a10', 2);
+        txt(ctx, `💰 利息+${money(bankInt)}`, 0, -64.5 + ib, 11.5, '#fffdf5', '');
       }
+    } else if (b.id === 4) {
+      // 🌱 魔法温室（阳光玻璃木框花房 + 摇曳向日葵幼苗 + 闪烁阳光微粒！）
+      rRect(ctx, -46, -12, 92, 48, 8, '#dcfce7', '#4f2a10', 3);
+      ctx.beginPath(); ctx.moveTo(-50, -10); ctx.lineTo(-26, -44); ctx.lineTo(26, -44); ctx.lineTo(50, -10); ctx.closePath();
+      ctx.fillStyle = '#bae6fdcc'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#4f2a10'; ctx.stroke();
+      ctx.strokeStyle = '#7c4a26'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(0, -44); ctx.lineTo(0, 36); ctx.moveTo(-46, 12); ctx.lineTo(46, 12); ctx.stroke();
+      const sway = Math.sin(nowSec * 3) * 3;
+      txt(ctx, '🌻', -18 + sway, 10, 22, '#fff', '');
+      txt(ctx, '🍓', 18 - sway, 12, 20, '#fff', '');
+      txt(ctx, '☀️', 30, -34 + Math.sin(nowSec * 4) * 3, 16, '#f59e0b', '');
     } else if (b.id === 5) {
       rRect(ctx, -46, -20, 92, 56, 14, '#fffce8', '#4f2a10', 3);
       const stripes = ['#ff6b6b', '#ffce44', '#7dff8a', '#60efff', '#c56cf0'];
@@ -1266,6 +1275,243 @@ const BASE_PARK = (() => {
     demoTimers.push(setTimeout(playDemo, 2600));
   }
 
+  // 🏦 金币银行：小猪存钱罐 · 存钱生 20% 成长利息（财商与延迟满足启蒙）
+  function openBankModal() {
+    stopLoop();
+    if (!save.bank || typeof save.bank !== 'object') save.bank = { principal: 0, interest: 0 };
+    AUDIO.playVoice('v-bank-open', { force: true });
+
+    const redraw = () => {
+      const { principal, interest } = save.bank;
+      const total = principal + interest;
+      show('🏦 金币银行 · 小猪存钱罐', '把零花钱存进金库，每打完 1 关自动涨 20% 成长利息！');
+
+      const vault = document.createElement('div');
+      vault.className = 'bank-vault';
+      vault.innerHTML = `
+        <div class="bank-stat-box"><small>🐷 已存本金</small><b>${money(principal)}</b></div>
+        <div class="bank-stat-box interest"><small>✨ 已赚利息</small><b>+${money(interest)}</b></div>
+        <div class="bank-stat-box total"><small>💰 金库总额</small><b>${money(total)}</b></div>
+      `;
+      panel.append(vault);
+
+      if (total > 0) {
+        const billsStrip = document.createElement('div');
+        billsStrip.className = 'wallet-strip';
+        const bHtml = splitToBills(total).slice(0, 8).map((b) => `<span class="rmb-thumb ${b.kind}"><img src="${b.img}" alt="${b.label}"></span>`).join('');
+        const nextGain = calcBankInterest(principal);
+        billsStrip.innerHTML = `<span>金库真钱：</span>${bHtml}<small class="wallet-more">（下关再涨 +${money(nextGain)}）</small>`;
+        panel.append(billsStrip);
+      }
+
+      const walletLine = document.createElement('p');
+      walletLine.style.fontSize = '14px';
+      walletLine.innerHTML = `👜 当前随身钱包：<b>${money(save.cash)}</b>`;
+      panel.append(walletLine);
+
+      const depRow = document.createElement('div');
+      depRow.className = 'bank-deposit-row';
+      for (const amt of [500, 1000, 2000]) {
+        const b = btn(depRow, `➕ 存入 ${money(amt)}`, () => {
+          if (save.cash < amt) return;
+          save.cash -= amt;
+          save.bank.principal += amt;
+          store();
+          hud();
+          AUDIO.playSfx('sfx-coin', 0.85);
+          AUDIO.playVoice('v-bank-deposit', { force: true });
+          redraw();
+        });
+        b.disabled = save.cash < amt;
+      }
+      panel.append(depRow);
+
+      const actions = document.createElement('div');
+      actions.className = 'dialog-actions';
+      const wdBtn = btn(actions, `💸 连本带利取出 ${money(total)}`, () => {
+        if (total <= 0) return;
+        save.cash += total;
+        save.bank = { principal: 0, interest: 0 };
+        store();
+        hud();
+        AUDIO.playSfx('sfx-win', 0.9);
+        AUDIO.playVoice('v-bank-withdraw', { force: true });
+        redraw();
+      }, total > 0);
+      wdBtn.disabled = total <= 0;
+      btn(actions, '⬅️ 回乐园', () => open(backFn, -1), total === 0);
+      panel.append(actions);
+    };
+    redraw();
+  }
+
+  // 🌱 魔法温室：科学照料植物 + 0~20 厘米手绘木尺量身高，盛开收获双奖励（+5元 + 2发大炮弹）
+  function openGreenhouseModal() {
+    stopLoop();
+    if (!save.greenhouse || typeof save.greenhouse !== 'object') {
+      save.greenhouse = { plantId: null, stage: 0, harvested: 0 };
+    }
+    let lastReward = null;
+    let rulerQ = null;
+    AUDIO.playVoice('v-greenhouse-open', { force: true });
+
+    const drawRulerScene = (cv, plant, targetCm) => {
+      const g = cv.getContext('2d');
+      const w = 320, h = 230;
+      cv.width = w * 2; cv.height = h * 2;
+      g.setTransform(2, 0, 0, 2, 0, 0);
+      g.fillStyle = '#ecfdf5'; g.fillRect(0, 0, w, h);
+      const baseY = 196;
+      const pxPerCm = 8.4; // 0..20cm => 168px!
+      const topY = baseY - targetCm * pxPerCm;
+
+      // 左侧手绘 0~20cm 木尺
+      rRect(g, 30, baseY - 20 * pxPerCm - 8, 56, 20 * pxPerCm + 16, 8, '#f5d487', '#4f2a10', 2.5);
+      g.font = '900 10.5px system-ui, sans-serif';
+      g.textAlign = 'right'; g.textBaseline = 'middle';
+      for (let cm = 0; cm <= 20; cm++) {
+        const y = baseY - cm * pxPerCm;
+        const major = cm % 5 === 0;
+        const len = major ? 18 : 10;
+        g.strokeStyle = '#4f2a10'; g.lineWidth = major ? 2 : 1.2;
+        g.beginPath(); g.moveTo(86 - len, y); g.lineTo(86, y); g.stroke();
+        if (major) {
+          g.fillStyle = '#4f2a10';
+          g.fillText(String(cm), 62, y);
+        }
+      }
+      txt(g, 'cm', 58, 10, 11, '#7c4a21', '');
+
+      // 水平红色虚线精准对齐植物顶端与木尺刻度！
+      g.save();
+      g.strokeStyle = '#ef4444'; g.lineWidth = 2.2; g.setLineDash([6, 5]);
+      g.beginPath(); g.moveTo(88, topY); g.lineTo(222, topY); g.stroke();
+      g.restore();
+
+      // 右侧陶土花盆 + 拔节生长的植物茎叶与花苞
+      g.strokeStyle = '#16a34a'; g.lineWidth = 8; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(195, baseY); g.lineTo(195, topY + 14); g.stroke();
+      // 叶子
+      g.fillStyle = '#22c55e';
+      g.beginPath(); g.ellipse(177, (baseY + topY) / 2 + 6, 16, 8, -0.45, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(213, (baseY + topY) / 2 - 4, 16, 8, 0.45, 0, Math.PI * 2); g.fill();
+      txt(g, plant.icon, 195, topY + 10, 32, '#fff', '');
+      // 陶土花盆压在 0cm 基线上
+      rRect(g, 160, baseY - 2, 70, 26, 6, '#c87d3b', '#4f2a10', 2.5);
+      rRect(g, 154, baseY - 8, 82, 10, 4, '#dfa167', '#4f2a10', 2);
+    };
+
+    const redraw = (wrongTip = '') => {
+      const gh = save.greenhouse;
+      const plant = GREENHOUSE_PLANTS.find((x) => x.id === gh.plantId);
+      show(`🌱 魔法温室 · 已收获 ${gh.harvested || 0} 棵`);
+      if (lastReward) panel.append(makeRewardBanner(lastReward, '🌻 鲜花盛开大丰收'));
+
+      if (!plant) {
+        const pTip = document.createElement('p');
+        pTip.textContent = '挑一棵喜欢的小植物种进花盆吧！照料成长 + 木尺量身高就能领大奖励！';
+        panel.append(pTip);
+        const grid = document.createElement('div');
+        grid.className = 'plant-grid';
+        for (const pl of GREENHOUSE_PLANTS) {
+          const pb = document.createElement('button');
+          pb.type = 'button'; pb.className = 'plant-pick-btn';
+          pb.innerHTML = `<span>${pl.icon}</span><b>种一棵 ${pl.name}</b>`;
+          pb.onclick = () => {
+            lastReward = null;
+            save.greenhouse.plantId = pl.id;
+            save.greenhouse.stage = 0;
+            store();
+            AUDIO.playSfx('sfx-select', 0.7);
+            redraw('');
+          };
+          grid.append(pb);
+        }
+        panel.append(grid);
+      } else if (gh.stage === 0) {
+        // 第 1 步：植物自然科普照料
+        const infoBox = document.createElement('div');
+        infoBox.className = 'sort-spotlight';
+        infoBox.innerHTML = `<span class="sort-big-ico">${plant.sprout}</span><b class="sort-big-name">${plant.name}小嫩芽 · ${plant.careQ}</b>`;
+        panel.append(infoBox);
+        if (wrongTip) {
+          const w = document.createElement('p');
+          w.style.color = '#dc2626'; w.textContent = wrongTip;
+          panel.append(w);
+        }
+        const opts = [
+          { label: plant.good, ok: true },
+          { label: plant.bad, ok: false },
+        ].sort(() => Math.random() - 0.5);
+        const row = document.createElement('div');
+        row.className = 'dialog-actions';
+        for (const o of opts) {
+          btn(row, o.label, () => {
+            if (o.ok) {
+              save.greenhouse.stage = 1;
+              store();
+              rulerQ = generateRulerQuestion(plant.heights[1]);
+              AUDIO.playSfx('sfx-coin', 0.85);
+              AUDIO.playVoice('v-greenhouse-ruler', { force: true });
+              redraw('');
+            } else {
+              AUDIO.playSfx('sfx-bounce', 0.7);
+              AUDIO.playVoice('v-sort-wrong', { cooldownMs: 2200 });
+              redraw('哎呀这样照顾小苗会难过的，换另一种试试！');
+            }
+          }, true);
+        }
+        panel.append(row);
+      } else {
+        // 第 2 步：0~20cm 手绘木尺量身高，量对立刻开花收获双奖励！
+        if (!rulerQ) rulerQ = generateRulerQuestion(plant.heights[1]);
+        const tip = document.createElement('p');
+        tip.textContent = `📏 ${plant.name}长高啦！看看红色虚线对准左边木尺的几厘米（cm）？`;
+        panel.append(tip);
+        const cv = document.createElement('canvas');
+        cv.className = 'ruler-canvas';
+        drawRulerScene(cv, plant, rulerQ.cm);
+        panel.append(cv);
+        if (wrongTip) {
+          const w = document.createElement('p');
+          w.style.color = '#dc2626'; w.textContent = wrongTip;
+          panel.append(w);
+        }
+        const row = document.createElement('div');
+        row.className = 'choice-row';
+        for (const cmOpt of rulerQ.choices) {
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'big-choice-btn';
+          b.innerHTML = `<b>${cmOpt} cm</b><small>${cmOpt} 厘米</small>`;
+          b.onclick = () => {
+            if (cmOpt === rulerQ.cm) {
+              save.greenhouse.harvested = (save.greenhouse.harvested || 0) + 1;
+              save.greenhouse.plantId = null;
+              save.greenhouse.stage = 0;
+              rulerQ = null;
+              lastReward = grantParkReward('greenhouse');
+              AUDIO.playSfx('sfx-win', 0.92);
+              AUDIO.playVoice('v-greenhouse-win', { force: true });
+              redraw('');
+            } else {
+              AUDIO.playSfx('sfx-bounce', 0.7);
+              AUDIO.playVoice('v-sort-wrong', { cooldownMs: 2200 });
+              redraw('顺着红色虚线再仔细数一数木尺上的刻度哦！');
+            }
+          };
+          row.append(b);
+        }
+        panel.append(row);
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'dialog-actions';
+      btn(actions, '⬅️ 回乐园', () => open(backFn, -1));
+      panel.append(actions);
+    };
+    redraw('');
+  }
+
   // 📖 动物图鉴
   function openCodex() {
     stopLoop();
@@ -1402,7 +1648,9 @@ const BASE_PARK = (() => {
           );
           return;
         }
-        if (b.game === 'shop') { stopLoop(); shop(); return; }
+        if (b.game === 'shop') { stopLoop(); shop(null, () => open(backFn, -1)); return; }
+        if (b.game === 'bank') { openBankModal(); return; }
+        if (b.game === 'greenhouse') { openGreenhouseModal(); return; }
         if (b.game === 'skin') { openSkinModal(); return; }
         if (b.game === 'clock') { openClockGame(); return; }
         if (b.game === 'pattern') { openPatternGame(); return; }
@@ -1532,7 +1780,7 @@ const BASE_PARK = (() => {
     stat.style.margin = '0';
     stat.style.cursor = 'pointer';
     stat.title = '点我进炮弹仓库';
-    stat.onclick = () => { stopLoop(); shop(); };
+    stat.onclick = () => { stopLoop(); shop(null, () => open(backFn, -1)); };
     left.append(h, stat);
 
     const closeBtn = document.createElement('button');
@@ -1587,6 +1835,6 @@ const BASE_PARK = (() => {
 
   return {
     open, stopLoop, panTo,
-    dropOffAnimals, openFeedGame, openSortGame, openClockGame, openPatternGame, openMusicGame, openCodex, openSkinModal, triggerEvolve, blowBubbles,
+    dropOffAnimals, openFeedGame, openSortGame, openBankModal, openGreenhouseModal, openClockGame, openPatternGame, openMusicGame, openCodex, openSkinModal, triggerEvolve, blowBubbles,
   };
 })();

@@ -193,26 +193,60 @@ function rescueRewardAfterMisses(baseReward, misses) {
 
 // 基地 9 座可视化建筑（适配 2200×1260 超大可拖动四区探索海岛！建筑与玩法直接融合，零底栏杂乱按钮）
 const BASE_BUILDINGS = [
-  { id: 0, icon: '🏠', name: '坦克车库',   price: 500,  x: 590,  y: 860, perk: '▶ 炮弹仓库', game: 'shop' },
-  { id: 1, icon: '🎡', name: '动物游乐场', price: 1000, x: 1100, y: 265, perk: '长效护盾' },
-  { id: 2, icon: '🔧', name: '修理厂',     price: 1500, x: 1790, y: 310, perk: '自动回血' },
-  { id: 3, icon: '🏦', name: '金币银行',   price: 2000, x: 365,  y: 635, perk: '奖金升级' },
-  { id: 4, icon: '❄️', name: '冰冻水晶塔', price: 2500, x: 1850, y: 665, perk: '开局充能' },
-  { id: 5, icon: '🎨', name: '涂装工坊',   price: 3000, x: 1365, y: 785, perk: '▶ 换涂装',   game: 'skin' },
-  { id: 6, icon: '🕰️', name: '魔法钟楼',   price: 4000, x: 690,  y: 415, perk: '▶ 认时钟',   game: 'clock' },
-  { id: 7, icon: '🔭', name: '星空天文台', price: 6000, x: 1475, y: 335, perk: '▶ 找规律',   game: 'pattern' },
-  { id: 8, icon: '🎼', name: '彩虹音乐厅', price: 8000, x: 1515, y: 970, perk: '▶ 弹木琴',   game: 'music' },
+  { id: 0, icon: '🏠', name: '坦克车库',   price: 500,  x: 590,  y: 860, perk: '▶ 炮弹仓库', desc: '开局护盾·仓库', game: 'shop' },
+  { id: 1, icon: '🎡', name: '动物游乐场', price: 1000, x: 1100, y: 265, perk: '护盾翻倍10秒', desc: '护盾翻倍10秒' },
+  { id: 2, icon: '🔧', name: '修理厂',     price: 1500, x: 1790, y: 310, perk: '每10秒回血+10', desc: '每10秒自动回血' },
+  { id: 3, icon: '🏦', name: '金币银行',   price: 2000, x: 365,  y: 635, perk: '▶ 存钱生息', desc: '存钱每关涨20%息', game: 'bank' },
+  { id: 4, icon: '🌱', name: '魔法温室',   price: 2500, x: 1850, y: 665, perk: '▶ 种花量尺', desc: '种花量厘米·充能', game: 'greenhouse' },
+  { id: 5, icon: '🎨', name: '涂装工坊',   price: 3000, x: 1365, y: 785, perk: '▶ 换涂装',   desc: '解锁4套皮肤',   game: 'skin' },
+  { id: 6, icon: '🕰️', name: '魔法钟楼',   price: 4000, x: 690,  y: 415, perk: '▶ 认时钟',   desc: '认时钟赢真钱',   game: 'clock' },
+  { id: 7, icon: '🔭', name: '星空天文台', price: 6000, x: 1475, y: 335, perk: '▶ 找规律',   desc: '找规律赢真钱',   game: 'pattern' },
+  { id: 8, icon: '🎼', name: '彩虹音乐厅', price: 8000, x: 1515, y: 970, perk: '▶ 弹木琴',   desc: '弹木琴赢真钱',   game: 'music' },
 ];
 
-// 基地 6 大玩法「真钱纸币 + 免费大炮弹」双奖励配置
+// 基地 7 大玩法「真钱纸币 + 免费大炮弹」双奖励配置
 const PARK_GAME_REWARDS = {
-  bubble:  { cash: 100, shells: [2, 3],   shellQty: 2 }, // +1元 + 2发 +2/+3
-  feed:    { cash: 200, shells: [3, 5],   shellQty: 2 }, // +2元 + 2发 +3/+5
-  sort:    { cash: 200, shells: [5],      shellQty: 2 }, // +2元 + 2发 +5
-  clock:   { cash: 300, shells: [5, 10],  shellQty: 2 }, // +3元 + 2发 +5/+10
-  pattern: { cash: 300, shells: [10],     shellQty: 2 }, // +3元 + 2发 +10
-  music:   { cash: 500, shells: [10, 20], shellQty: 2 }, // +5元 + 2发 +10/+20
+  bubble:     { cash: 100, shells: [2, 3],   shellQty: 2 }, // +1元 + 2发 +2/+3
+  feed:       { cash: 200, shells: [3, 5],   shellQty: 2 }, // +2元 + 2发 +3/+5
+  sort:       { cash: 200, shells: [5],      shellQty: 2 }, // +2元 + 2发 +5
+  clock:      { cash: 300, shells: [5, 10],  shellQty: 2 }, // +3元 + 2发 +5/+10
+  pattern:    { cash: 300, shells: [10],     shellQty: 2 }, // +3元 + 2发 +10
+  music:      { cash: 500, shells: [10, 20], shellQty: 2 }, // +5元 + 2发 +10/+20
+  greenhouse: { cash: 500, shells: [10, 20], shellQty: 2 }, // +5元 + 2发 +10/+20
 };
+
+// 🏦 金币银行：小猪存钱罐 20% 成长利息（按 1 元向上取整，直观演示“钱生钱”）
+function calcBankInterest(principalFen) {
+  const p = Math.max(0, Math.round(Number(principalFen) || 0));
+  if (p <= 0) return 0;
+  return Math.max(100, Math.ceil((p * 0.2) / 100) * 100);
+}
+
+function accrueBankOnStageClear(bank) {
+  const cur = {
+    principal: Math.max(0, Math.round(Number(bank?.principal) || 0)),
+    interest: Math.max(0, Math.round(Number(bank?.interest) || 0)),
+  };
+  const gained = calcBankInterest(cur.principal);
+  cur.interest += gained;
+  return { bank: cur, gained };
+}
+
+// 🌱 魔法温室：4 种科普植物 + 0~20 厘米木尺测量成长玩法
+const GREENHOUSE_PLANTS = [
+  { id: 'sunflower', icon: '🌻', sprout: '🌱', bud: '🌿', name: '向日葵',   careQ: '向日葵最喜欢什么？',   good: '☀️ 多晒太阳', bad: '🧊 放进冰箱', heights: [6, 14] },
+  { id: 'berry',     icon: '🍓', sprout: '🌱', bud: '🪴', name: '草莓树',   careQ: '草莓苗口渴了怎么办？', good: '💧 浇点清水', bad: '🥤 倒冰可乐', heights: [5, 12] },
+  { id: 'tulip',     icon: '🌷', sprout: '🌱', bud: '🌿', name: '彩虹郁金香', careQ: '郁金香需要什么营养？', good: '🪴 松土施肥', bad: '🪨 压大石头', heights: [7, 16] },
+  { id: 'cactus',    icon: '🌵', sprout: '🌱', bud: '🌵', name: '沙漠仙人掌', careQ: '仙人掌怎么照顾才对？', good: '☀️ 少水多晒', bad: '🌊 天天泡水', heights: [4, 11] },
+];
+
+function generateRulerQuestion(targetCm) {
+  const cm = Math.max(3, Math.min(19, Math.round(targetCm || 10)));
+  const alt1 = cm > 4 ? cm - 2 : cm + 3;
+  const alt2 = cm < 18 ? cm + 2 : cm - 3;
+  const choices = [cm, alt1, alt2].sort(() => Math.random() - 0.5);
+  return { cm, choices };
+}
 
 // 每小波清完按表盘剩余倒计时发额外「⚡ 速通真钱奖」（配合不中不耗弹，经济节奏平衡耐玩）
 function waveTimeBonus(remainingSec) {
@@ -1085,6 +1119,10 @@ if (typeof module !== 'undefined') {
     stageTimeLimit,
     BASE_BUILDINGS,
     PARK_GAME_REWARDS,
+    calcBankInterest,
+    accrueBankOnStageClear,
+    GREENHOUSE_PLANTS,
+    generateRulerQuestion,
     waveTimeBonus,
     generateClockRound,
     checkClockChoice,

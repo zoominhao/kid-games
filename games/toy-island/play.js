@@ -10,6 +10,8 @@ let save = {
   parkAnimals: [], // 已放回基地乐园安家的小动物 [{ icon, name, lv, exp, stars }]
   codexCounts: {}, // 图鉴累计救回统计 { '🐰': 3, ... }
   poemIdx: 0,      // 小学生必背 75 首古诗进度序号
+  bank: { principal: 0, interest: 0 },            // 🏦 金币银行存钱罐
+  greenhouse: { plantId: null, stage: 0, harvested: 0 }, // 🌱 魔法温室种植进度
   skin: 0,         // 坦克涂装皮肤 id
   sound: true,
   homes: [],
@@ -708,9 +710,12 @@ function makeWalletStrip() {
   return wrap;
 }
 
-// 炮弹仓库：极简图文货架（大号炮弹箱插画 + 真实人民币标价）
-function shop(highlightPower = null) {
+let shopBackFn = null;
+
+// 炮弹仓库：极简图文货架（大号炮弹箱插画 + 真实人民币标价；支持记住返回目标如乐园）
+function shop(highlightPower = null, backFn = null) {
   unlock();
+  shopBackFn = backFn;
   show('🛒 炮弹仓库');
   AUDIO.playVoice('v-shop-open', { cooldownMs: 4000 });
   panel.append(makeWalletStrip());
@@ -791,8 +796,13 @@ function shop(highlightPower = null) {
   }
 
   panel.append(grid);
-  const shopReturn = () => (completed ? victory() : failed ? failModal(lastFailReason) : resume());
-  btn(panel, completed || failed ? '⬅️ 返回' : '⬅️ 回战场', shopReturn, true);
+  const returnTarget = shopBackFn || (completed ? victory : failed ? () => failModal(lastFailReason) : resume);
+  const backLabel = shopBackFn ? '⬅️ 回乐园' : (completed || failed ? '⬅️ 返回' : '⬅️ 回战场');
+  btn(panel, backLabel, () => {
+    const fn = returnTarget;
+    shopBackFn = null;
+    fn();
+  }, true);
 }
 
 // 真实人民币收银台：8张真实第五套人民币照片直接点击付款 + 图形化找零 + 全程真人语音引导
@@ -901,7 +911,7 @@ function checkout(title, artHtml, price, apply, afterReturn = null) {
       placed.length = 0;
       redraw();
     });
-    btn(actions, '⬅️ 返回', () => (afterReturn ? afterReturn() : shop()));
+    btn(actions, '⬅️ 返回', () => (afterReturn ? afterReturn() : shop(null, shopBackFn)));
     const confirmBtn = btn(actions, '✅ 买！', () => {
       const rest = pay(save.cash, price, given);
       if (rest === null) return;
@@ -912,6 +922,7 @@ function checkout(title, artHtml, price, apply, afterReturn = null) {
       AUDIO.playVoice(diff > 0 ? 'v-buy-change' : 'v-buy-ok', { force: true });
       notify(diff > 0 ? `✅ ${title} · 找回 ${money(diff)}` : `✅ ${title}`);
       if (afterReturn) afterReturn();
+      else if (shopBackFn) { const fn = shopBackFn; shopBackFn = null; fn(); }
       else if (completed) victory();
       else if (failed) failModal(lastFailReason);
       else resume();
@@ -1071,6 +1082,12 @@ function finish() {
   rescueAnims = [];
   const clearBonus = (save.homes.includes(3) ? 500 : 200) + drops.reduce((s, d) => s + (d.cash || 0), 0);
   save.cash += clearBonus;
+  // 🏦 若建成金币银行且有存款，每过一关自动涨 20% 成长利息！
+  if (save.homes.includes(3) && save.bank && save.bank.principal > 0) {
+    const res = accrueBankOnStageClear(save.bank);
+    save.bank = res.bank;
+    if (res.gained > 0) notify(`🏦 银行利息到账 +${money(res.gained)}！去乐园金库看看吧`);
+  }
   save.wins++;
   save.won = true;
   store();

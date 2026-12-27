@@ -32,6 +32,8 @@ const BASE_PARK = (() => {
   let parkCoins = [];
   let evolveAnim = null;
   let parkFx = [];
+  let ledSprite = null;        // 🐾 当前被小朋友牵着逛乐园的小动物
+  let activeCompanion = null;  // 🐾 当前陪伴一起玩建筑小游戏的小动物主角
   let lastNow = 0;
   let coinDropTimer = 4.5;
 
@@ -76,7 +78,56 @@ const BASE_PARK = (() => {
     };
   }
 
-  // 发放基地玩法双奖励（真实人民币 + 免费赠送强力付费炮弹！）
+  // 获取当前陪伴主角（优先当前牵着的小动物，其次乐园首位小动物，兜底小兔）
+  function getCompanion() {
+    if (activeCompanion) return activeCompanion;
+    if (sprites.length) return sprites[0];
+    if (save.parkAnimals?.length) return normalizeParkAnimal(save.parkAnimals[0]);
+    return { icon: '🐰', name: '小兔', lv: 1, exp: 0, stars: 1 };
+  }
+
+  function makePetHostBar(speech, cheer = false) {
+    const pet = getCompanion();
+    const div = document.createElement('div');
+    div.className = 'pet-host-bar' + (cheer ? ' cheer' : '');
+    div.innerHTML = `<span class="pet-host-avatar">${pet.icon}</span><span><b>${pet.name}</b>：${speech}</span>`;
+    return div;
+  }
+
+  // 小动物完成游泳 / 坐摩天轮 / 晒太阳 / 陪玩建筑游戏 -> 涨经验成长，若满足心愿额外奖 5 角 + 真人夸奖！
+  function rewardPetActivity(spriteOrPet, actionId, showFx = true) {
+    if (!spriteOrPet) return { fulfilled: false, leveledUp: false, bonusCash: 0 };
+    const idx = typeof spriteOrPet.parkIdx === 'number'
+      ? spriteOrPet.parkIdx
+      : (save.parkAnimals || []).findIndex((a) => a.icon === spriteOrPet.icon && a.lv === spriteOrPet.lv);
+    const res = completeAnimalWish(spriteOrPet, spriteOrPet.wish?.id, actionId);
+    if (idx >= 0 && save.parkAnimals[idx]) {
+      save.parkAnimals[idx] = res.animal;
+      save.parkAnimals = consolidateParkAnimals(save.parkAnimals);
+    }
+    spriteOrPet.lv = res.animal.lv;
+    spriteOrPet.exp = res.animal.exp;
+    if (res.fulfilled) {
+      spriteOrPet.wish = null;
+      spriteOrPet.wishCd = 9 + Math.random() * 6;
+      save.cash += res.bonusCash;
+      if (showFx && spriteOrPet.x) {
+        spawnConfetti(spriteOrPet.x, spriteOrPet.y, 26);
+        spawnGlyph(spriteOrPet.x, spriteOrPet.y - 18, `✨ 心愿达成 +${money(res.bonusCash)}`);
+      }
+      AUDIO.playSfx('sfx-win', 0.85);
+      AUDIO.playVoice('v-pet-wish', { force: true });
+    } else if (showFx && spriteOrPet.x) {
+      spawnConfetti(spriteOrPet.x, spriteOrPet.y, 12);
+      spawnGlyph(spriteOrPet.x, spriteOrPet.y - 14, res.leveledUp ? '⭐ 升级啦!' : '❤️ 开心长大');
+    }
+    store();
+    updateBaseHeader();
+    hud();
+    return res;
+  }
+
+  // 发放基地玩法双奖励（真实人民币 + 免费赠送强力付费炮弹 + 陪伴小动物成长/达成心愿！）
   function grantParkReward(gameKey) {
     const spec = PARK_GAME_REWARDS[gameKey] || { cash: 200, shells: [5], shellQty: 2 };
     const shellPower = spec.shells[Math.floor(Math.random() * spec.shells.length)];
@@ -84,10 +135,11 @@ const BASE_PARK = (() => {
     save.cash += spec.cash;
     if (!save.ammo || typeof save.ammo !== 'object') save.ammo = { ...INITIAL_AMMO };
     save.ammo[shellPower] = (save.ammo[shellPower] || 0) + shellQty;
+    const petRes = rewardPetActivity(activeCompanion || sprites[0], gameKey, false);
     store();
     if (typeof renderRack === 'function') renderRack();
     hud();
-    return { cash: spec.cash, shellPower, shellQty };
+    return { cash: spec.cash + (petRes.bonusCash || 0), shellPower, shellQty, wishFulfilled: petRes.fulfilled, leveledUp: petRes.leveledUp };
   }
 
   function makeRewardBanner(rw, prefix = '🎉 奖励到手') {
@@ -130,23 +182,29 @@ const BASE_PARK = (() => {
       if (existing && existing.icon === a.icon && existing.lv === a.lv) {
         existing.exp = a.exp;
         existing.stars = a.stars;
+        existing.parkIdx = a._idx;
         next.push(existing);
       } else {
         const spot = pickMeadowSpot();
         const target = pickMeadowSpot();
         next.push({
           icon: a.icon, name: a.name, lv: a.lv, exp: a.exp, stars: a.stars,
+          parkIdx: a._idx,
           x: existing ? existing.x : spot.x,
           y: existing ? existing.y : spot.y,
           tx: target.x, ty: target.y,
           wait: Math.random() * 1.4,
           hop: existing ? 0.5 : 0,
           moodCd: 2 + Math.random() * 4,
+          wish: i < 2 ? pickAnimalWish(save.homes) : null,
+          wishCd: 5 + Math.random() * 7,
+          activity: null,
           phase: Math.random() * Math.PI * 2,
         });
       }
     }
     sprites = next;
+    if (ledSprite && !sprites.includes(ledSprite)) ledSprite = null;
   }
 
   function spawnConfetti(x, y, n = 22) {
@@ -314,14 +372,17 @@ const BASE_PARK = (() => {
       circ(ctx, 0, -10, 42, '#0000', '#ffce44', 5.5);
       circ(ctx, 0, -10, 42, '#0000', '#4f2a10', 2);
       const cabColors = ['#ff6b6b', '#ff9f43', '#ffce44', '#7dff8a', '#60efff', '#c56cf0'];
-      const riders = (save.parkAnimals || []).slice(0, 3);
+      const wheelRiders = sprites.filter((sp) => sp.activity?.kind === 'wheel');
       for (let i = 0; i < 6; i++) {
         const a = wheelRot + (i * Math.PI * 2) / 6;
         const cx = Math.cos(a) * 42, cy = -10 + Math.sin(a) * 42;
         ctx.strokeStyle = '#ffffffcc'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(cx, cy); ctx.stroke();
-        circ(ctx, cx, cy, 11, cabColors[i], '#4f2a10', 2);
-        if (i % 2 === 0 && riders[i / 2]) txt(ctx, riders[i / 2].icon, cx, cy - 2, 14, '#fff', '');
+        circ(ctx, cx, cy, 12, cabColors[i], '#4f2a10', 2);
+        const activeRider = wheelRiders.find((sp) => sp.activity.cabIdx === i);
+        if (activeRider) {
+          txt(ctx, activeRider.icon, cx, cy - 2, 18, '#fff', '');
+        }
       }
       circ(ctx, 0, -10, 9, '#ff6b6b', '#4f2a10', 2.5);
     } else if (b.id === 2) {
@@ -630,38 +691,138 @@ const BASE_PARK = (() => {
       }
     }
 
-    // 4. 草地小动物漫步嬉戏
+    // 4. 草地小动物漫步嬉戏 + 游泳(救生圈) + 坐摩天轮 + 沙滩晒太阳 + 心愿气泡
     for (const s of sprites) {
       s.hop = Math.max(0, s.hop - dt);
       s.moodCd -= dt;
-      if (s.moodCd <= 0) {
-        s.moodCd = 3.5 + Math.random() * 5;
-        spawnGlyph(s.x, s.y - 10, moodGlyphs[Math.floor(Math.random() * moodGlyphs.length)]);
-      }
-      if (s.wait > 0) {
-        s.wait -= dt;
-      } else {
-        const dx = s.tx - s.x, dy = s.ty - s.y;
-        const d = Math.hypot(dx, dy);
-        if (d < 10) {
-          s.wait = 0.9 + Math.random() * 2;
-          const nxt = pickMeadowSpot();
-          s.tx = nxt.x; s.ty = nxt.y;
-        } else {
-          const speed = s.hop > 0 ? 110 : 62;
-          s.x += (dx / d) * speed * dt;
-          s.y += (dy / d) * speed * dt;
+      if (!s.wish && !s.activity) {
+        s.wishCd = (s.wishCd ?? 6) - dt;
+        if (s.wishCd <= 0) {
+          const activeWishes = sprites.filter((x) => x.wish).length;
+          if (activeWishes < 3) s.wish = pickAnimalWish(save.homes);
+          s.wishCd = 8 + Math.random() * 6;
         }
       }
+
+      // 正在进行专属乐园活动（游泳 / 坐摩天轮 / 沙滩晒太阳 / 跑向目的地）
+      if (s.activity) {
+        const act = s.activity;
+        if (act.kind === 'walkTo') {
+          const dx = act.tx - s.x, dy = act.ty - s.y, d = Math.hypot(dx, dy);
+          if (d < 16) {
+            if (act.targetKind === 'swim') {
+              s.activity = { kind: 'swim', timer: 7.5, angle: Math.random() * Math.PI * 2 };
+              spawnConfetti(s.x, s.y, 12);
+              spawnGlyph(s.x, s.y - 16, '💦 扑通!');
+              AUDIO.playSfx('sfx-select', 0.8);
+              AUDIO.playVoice('v-pet-swim', { cooldownMs: 4000 });
+            } else if (act.targetKind === 'wheel') {
+              const usedCabs = new Set(sprites.filter((x) => x.activity?.kind === 'wheel').map((x) => x.activity.cabIdx));
+              let cabIdx = 0;
+              while (usedCabs.has(cabIdx) && cabIdx < 5) cabIdx++;
+              s.activity = { kind: 'wheel', cabIdx, timer: 8.0 };
+              spawnConfetti(1100, 265, 14);
+              spawnGlyph(1100, 230, '🎡 兜风咯!');
+              AUDIO.playSfx('sfx-select', 0.8);
+              AUDIO.playVoice('v-pet-wheel', { cooldownMs: 4000 });
+            } else if (act.targetKind === 'beach') {
+              s.activity = { kind: 'beach', timer: 7.0 };
+              spawnConfetti(s.x, s.y, 10);
+              spawnGlyph(s.x, s.y - 16, '🕶️ 好舒服!');
+              AUDIO.playSfx('sfx-select', 0.75);
+            }
+          } else {
+            s.x += (dx / d) * 210 * dt;
+            s.y += (dy / d) * 210 * dt;
+          }
+        } else {
+          act.timer -= dt;
+          if (act.kind === 'swim') {
+            act.angle += dt * 0.85;
+            s.x = 1480 + Math.cos(act.angle) * 86;
+            s.y = 560 + Math.sin(act.angle) * 42;
+            if (Math.random() < 0.04) spawnGlyph(s.x, s.y - 10, '💦');
+          } else if (act.kind === 'wheel') {
+            s.x = 1100; s.y = 265;
+            if (Math.random() < 0.03) spawnGlyph(1100 + (Math.random() - 0.5) * 60, 230, '🎵');
+          } else if (act.kind === 'beach') {
+            if (Math.random() < 0.025) spawnGlyph(s.x, s.y - 14, '☀️');
+          }
+          if (act.timer <= 0) {
+            const doneKind = act.kind;
+            s.activity = null;
+            const outSpot = pickMeadowSpot();
+            if (doneKind === 'swim' || doneKind === 'wheel') {
+              s.x = doneKind === 'wheel' ? 1100 : 1345;
+              s.y = doneKind === 'wheel' ? 330 : 620;
+            }
+            s.tx = outSpot.x; s.ty = outSpot.y; s.hop = 0.65;
+            rewardPetActivity(s, doneKind, true);
+          }
+        }
+      } else {
+        if (s.moodCd <= 0) {
+          s.moodCd = 4 + Math.random() * 5;
+          if (!s.wish) spawnGlyph(s.x, s.y - 10, moodGlyphs[Math.floor(Math.random() * moodGlyphs.length)]);
+        }
+        if (s.wait > 0) {
+          s.wait -= dt;
+        } else {
+          const dx = s.tx - s.x, dy = s.ty - s.y;
+          const d = Math.hypot(dx, dy);
+          if (d < 10) {
+            s.wait = 0.9 + Math.random() * 2;
+            const nxt = pickMeadowSpot();
+            s.tx = nxt.x; s.ty = nxt.y;
+          } else {
+            const speed = s.hop > 0 ? 110 : 62;
+            s.x += (dx / d) * speed * dt;
+            s.y += (dy / d) * speed * dt;
+          }
+        }
+      }
+
+      // 坐进摩天轮吊舱时，已在摩天轮建筑内绘制，不在草地上重复画！
+      if (s.activity?.kind === 'wheel') continue;
+
       const size = s.lv >= 3 ? 38 : s.lv === 2 ? 33 : 28;
-      const walkBob = s.wait > 0 ? Math.sin(nowSec * 3.5 + s.phase) * 2 : Math.abs(Math.sin(nowSec * 10 + s.phase)) * 6;
+      const isSwim = s.activity?.kind === 'swim';
+      const isBeach = s.activity?.kind === 'beach';
+      const walkBob = isSwim
+        ? Math.sin(nowSec * 5 + s.phase) * 3.5
+        : (isBeach || s.wait > 0)
+          ? Math.sin(nowSec * 3.5 + s.phase) * 2
+          : Math.abs(Math.sin(nowSec * 10 + s.phase)) * 6;
       const joyHop = s.hop > 0 ? Math.sin((s.hop / 0.65) * Math.PI) * 26 : 0;
       const yDraw = s.y - walkBob - joyHop;
 
-      circ(ctx, s.x, s.y + 14, s.lv >= 3 ? 18 : 13, '#244e472c');
-      if (s.lv >= 3) circ(ctx, s.x, yDraw, 25, '#ffdf4938', '#ffce44', 2.2);
-      else if (s.lv === 2) circ(ctx, s.x, yDraw, 20, '#60efff28', '#ffce44aa', 2);
+      // 沙滩躺巾（晒太阳专属）
+      if (isBeach) {
+        rRect(ctx, s.x - 28, s.y - 6, 56, 30, 8, '#ff85c0', '#4f2a10', 2);
+        rRect(ctx, s.x - 24, s.y + 4, 48, 8, 2, '#fffdf5');
+      } else if (isSwim) {
+        // 天鹅湖水波 + 粉黄条纹救生圈！
+        const rip = 22 + ((nowSec * 18 + s.phase * 10) % 14);
+        circ(ctx, s.x, s.y + 8, rip, '#0000', 'rgba(255,255,255,0.65)', 2);
+        circ(ctx, s.x, yDraw + 9, 22, '#ff6b81', '#4f2a10', 2.4);
+        circ(ctx, s.x, yDraw + 9, 13, '#48b8d6', '#ffce44', 3);
+      } else {
+        circ(ctx, s.x, s.y + 14, s.lv >= 3 ? 18 : 13, '#244e472c');
+      }
+
+      // 牵手高亮光圈
+      if (ledSprite === s) {
+        const lp = 32 + Math.sin(nowSec * 8) * 4;
+        circ(ctx, s.x, yDraw, lp, 'rgba(255, 223, 73, 0.28)', '#ffdf49', 4);
+      } else if (s.lv >= 3) {
+        circ(ctx, s.x, yDraw, 25, '#ffdf4938', '#ffce44', 2.2);
+      } else if (s.lv === 2) {
+        circ(ctx, s.x, yDraw, 20, '#60efff28', '#ffce44aa', 2);
+      }
+
       txt(ctx, s.icon, s.x, yDraw, s.hop > 0 ? size + 5 : size, '#fff', '');
+      if (isBeach) txt(ctx, '🕶️', s.x, yDraw - 2, 18, '#fff', '');
+
       if (s.lv >= 3) {
         txt(ctx, '👑', s.x, yDraw - 25, 18, '#ffdf49', '');
         if ((s.stars || 1) >= 2) {
@@ -670,6 +831,13 @@ const BASE_PARK = (() => {
         }
       } else if (s.lv === 2) {
         txt(ctx, '⭐', s.x + 15, yDraw - 15, 14, '#ffdf49', '');
+      }
+
+      // 可爱云朵「💭 心愿气泡」（引导小朋友点它并带它完成心愿！）
+      if (s.wish && !s.activity) {
+        const wb = Math.sin(nowSec * 4 + s.phase) * 3;
+        rRect(ctx, s.x + 14, yDraw - 48 + wb, 46, 26, 13, '#fffdf6', '#4f2a10', 2);
+        txt(ctx, `💭${s.wish.icon}`, s.x + 37, yDraw - 34.5 + wb, 14, '#3f220f', '');
       }
     }
 
@@ -788,11 +956,15 @@ const BASE_PARK = (() => {
     parkFx = parkFx.filter((f) => f.life > 0);
     ctx.restore();
 
-    // 视口固定 UI：右上角小地图 + 泡泡挑战横幅
+    // 视口固定 UI：右上角小地图 + 泡泡挑战横幅 / 牵手引导横幅
     drawMinimap(ctx);
     if (bubbleRound && bubbles.length) {
       rRect(ctx, VW / 2 - 220, 14, 440, 42, 21, '#fdf6e3f5', '#4f2a10', 3);
       txt(ctx, `🫧 ${bubbleRound.challenge.label} · 剩 ${bubbleRound.remaining} 个 · 🔊`, VW / 2, 36, 16, '#3f220f', '');
+    } else if (ledSprite) {
+      const wishTxt = ledSprite.wish ? `（${ledSprite.wish.icon} ${ledSprite.wish.label}）` : '· 点湖游泳 / 摩天轮 / 沙滩 / 建筑';
+      rRect(ctx, VW / 2 - 275, 14, 550, 42, 21, '#fff8dbf5', '#4f2a10', 3);
+      txt(ctx, `🐾 正牵着 ${ledSprite.icon}${ledSprite.name} ${wishTxt} · ✕松手`, VW / 2, 36, 14.5, '#3f220f', '');
     }
   }
 
@@ -997,6 +1169,7 @@ const BASE_PARK = (() => {
     const redraw = (shakeWrong = false) => {
       const rule = curRule();
       show(`🚂 魔法分类秀 · ${set.title}`);
+      panel.append(makePetHostBar(setDone ? '太厉害啦，玩具小火车准点出发咯！' : `我当小小列车长！帮我【${rule.label}】装进魔法车厢吧！`, setDone));
       const dimBar = document.createElement('div');
       dimBar.className = 'sort-dim-bar';
       set.rules.forEach((r, idx) => {
@@ -1124,7 +1297,8 @@ const BASE_PARK = (() => {
     };
 
     const redraw = (wrongChoice = null) => {
-      show('🕰️ 魔法钟楼 · 认时钟小火车', '红色短针是【时针】，蓝色长针是【分针】！现在几点啦？');
+      show('🕰️ 魔法钟楼 · 认时钟小火车');
+      panel.append(makePetHostBar(solved ? '太准啦！谢谢你送我准时坐上小火车！' : '我背好小书包啦！红短时针、蓝长分针，现在几点发车呀？', solved));
       const cv = document.createElement('canvas'); cv.className = 'clock-canvas';
       drawClockFace(cv); panel.append(cv);
       if (rw) panel.append(makeRewardBanner(rw, `🕰️ 准点 ${round.answer}`));
@@ -1168,7 +1342,8 @@ const BASE_PARK = (() => {
     AUDIO.playVoice('v-pattern-open', { force: true });
 
     const redraw = (wrongVal = null) => {
-      show('🔭 星空天文台 · 找规律密码', solved ? `✨ 规律揭秘：${round.hint}` : '看看排列规律，问号里应该填哪一个？');
+      show('🔭 星空天文台 · 找规律密码');
+      panel.append(makePetHostBar(solved ? `耶！规律是「${round.hint}」，星空宝箱打开啦！` : '我举着望远镜看星星！帮我找出问号后面应该填哪一个吧！', solved));
       const track = document.createElement('div'); track.className = 'pattern-track';
       for (const tok of round.seq) {
         const tEl = document.createElement('div'); tEl.className = 'pattern-tile'; tEl.textContent = tok; track.append(tEl);
@@ -1226,7 +1401,11 @@ const BASE_PARK = (() => {
     };
 
     const redraw = () => {
-      show(`🎼 彩虹音乐厅 · ${round.title}`, playingDemo ? '👂 认真听小动物示范弹一遍…' : solved ? '🎉 演奏太好听啦！' : '🎹 轮到你啦！跟着按彩色木琴键！');
+      show(`🎼 彩虹音乐厅 · ${round.title}`);
+      panel.append(makePetHostBar(
+        playingDemo ? '嘘～先听我给你示范弹一遍旋律哦！' : solved ? '哇，弹得真好听！演唱会大成功！' : '轮到你弹彩虹木琴啦，我跟着你的节奏蹦跳！',
+        solved || litKey >= 0,
+      ));
       if (rw) panel.append(makeRewardBanner(rw, '🎼 小小音乐家大奖'));
       const prog = document.createElement('div'); prog.className = 'xylo-progress';
       round.notes.forEach((nid, i) => {
@@ -1405,6 +1584,7 @@ const BASE_PARK = (() => {
       const gh = save.greenhouse;
       const plant = GREENHOUSE_PLANTS.find((x) => x.id === gh.plantId);
       show(`🌱 魔法温室 · 已收获 ${gh.harvested || 0} 棵`);
+      panel.append(makePetHostBar(lastReward ? '鲜花盛开结果啦！我们是最佳小园丁！' : '我拿着小水壶等你呢，一起种花并用木尺量身高吧！', Boolean(lastReward)));
       if (lastReward) panel.append(makeRewardBanner(lastReward, '🌻 鲜花盛开大丰收'));
 
       if (!plant) {
@@ -1562,9 +1742,14 @@ const BASE_PARK = (() => {
       return;
     }
 
-    // 0.5 点顶部泡泡挑战横幅 -> 重听题目！
+    // 0.5 点顶部泡泡挑战横幅 -> 重听题目；点牵手横幅 -> 松手！
     if (bubbleRound && Math.abs(vx - VW / 2) < 225 && vy < 64) {
       AUDIO.playVoice(bubbleRound.challenge.voice, { force: true });
+      return;
+    }
+    if (ledSprite && Math.abs(vx - VW / 2) < 280 && vy < 64) {
+      ledSprite = null;
+      AUDIO.playSfx('sfx-select', 0.45);
       return;
     }
 
@@ -1624,13 +1809,42 @@ const BASE_PARK = (() => {
       return;
     }
 
-    // 5. 点 4 处自带免费互动设施（图鉴木牌 / 野餐分零食 / 喷泉吹泡泡 / 码头分类秀）
-    if (Math.hypot(x - PROPS.codex.x, y - PROPS.codex.y) < PROPS.codex.r) { openCodex(); return; }
-    if (Math.hypot(x - PROPS.picnic.x, y - PROPS.picnic.y) < PROPS.picnic.r) { openFeedGame(); return; }
-    if (Math.hypot(x - PROPS.fountain.x, y - PROPS.fountain.y) < PROPS.fountain.r) { blowBubbles(); return; }
-    if (Math.hypot(x - PROPS.train.x, y - PROPS.train.y) < PROPS.train.r) { openSortGame(); return; }
+    // 4.5 如果正牵着小动物：点天鹅湖 -> 下水游泳！点西南沙滩 -> 戴墨镜晒太阳！点已建摩天轮 -> 坐吊舱兜风！
+    if (ledSprite) {
+      const inLake = Math.pow((x - 1480) / 160, 2) + Math.pow((y - 560) / 100, 2) <= 1;
+      if (inLake) {
+        ledSprite.activity = { kind: 'walkTo', targetKind: 'swim', tx: 1455, ty: 560 };
+        spawnRing(1480, 560, '#60efff');
+        AUDIO.playSfx('sfx-select', 0.7);
+        ledSprite = null;
+        return;
+      }
+      const inBeach = Math.pow((x - 470) / 235, 2) + Math.pow((y - 1075) / 76, 2) <= 1;
+      if (inBeach) {
+        ledSprite.activity = { kind: 'walkTo', targetKind: 'beach', tx: clamp(x, 340, 600), ty: clamp(y, 1045, 1105) };
+        spawnRing(x, y, '#ffdf49');
+        AUDIO.playSfx('sfx-select', 0.7);
+        ledSprite = null;
+        return;
+      }
+      const wheelB = BASE_BUILDINGS.find((b) => b.id === 1);
+      if (wheelB && save.homes.includes(1) && Math.abs(x - wheelB.x) < 76 && Math.abs(y - wheelB.y) < 64) {
+        ledSprite.activity = { kind: 'walkTo', targetKind: 'wheel', tx: wheelB.x, ty: wheelB.y + 18 };
+        spawnRing(wheelB.x, wheelB.y, '#ffce44');
+        AUDIO.playSfx('sfx-select', 0.75);
+        ledSprite = null;
+        return;
+      }
+    }
 
-    // 6. 点 9 座建筑（未建进真钱收银台；已建直接触发对应玩法/商店/换肤！）
+    // 5. 点 4 处自带免费互动设施（图鉴木牌 / 野餐分零食 / 喷泉吹泡泡 / 码头分类秀）
+    const takeCompanion = () => { if (ledSprite) { activeCompanion = ledSprite; ledSprite = null; } };
+    if (Math.hypot(x - PROPS.codex.x, y - PROPS.codex.y) < PROPS.codex.r) { openCodex(); return; }
+    if (Math.hypot(x - PROPS.picnic.x, y - PROPS.picnic.y) < PROPS.picnic.r) { takeCompanion(); openFeedGame(); return; }
+    if (Math.hypot(x - PROPS.fountain.x, y - PROPS.fountain.y) < PROPS.fountain.r) { takeCompanion(); blowBubbles(); return; }
+    if (Math.hypot(x - PROPS.train.x, y - PROPS.train.y) < PROPS.train.r) { takeCompanion(); openSortGame(); return; }
+
+    // 6. 点 9 座建筑（未建进真钱收银台；已建直接触发对应玩法/商店/换肤，若有牵着的小动物自动同行当主角！）
     for (const b of BASE_BUILDINGS) {
       if (Math.abs(x - b.x) < 72 && Math.abs(y - b.y) < 58) {
         if (!save.homes.includes(b.id)) {
@@ -1648,6 +1862,7 @@ const BASE_PARK = (() => {
           );
           return;
         }
+        takeCompanion();
         if (b.game === 'shop') { stopLoop(); shop(null, () => open(backFn, -1)); return; }
         if (b.game === 'bank') { openBankModal(); return; }
         if (b.game === 'greenhouse') { openGreenhouseModal(); return; }
@@ -1655,6 +1870,16 @@ const BASE_PARK = (() => {
         if (b.game === 'clock') { openClockGame(); return; }
         if (b.game === 'pattern') { openPatternGame(); return; }
         if (b.game === 'music') { openMusicGame(); return; }
+        // 若点已建成的摩天轮但没牵小动物，随机邀请 1 只空闲小动物坐上去兜风！
+        if (b.id === 1) {
+          const idlePet = sprites.find((sp) => !sp.activity);
+          if (idlePet) {
+            idlePet.activity = { kind: 'walkTo', targetKind: 'wheel', tx: b.x, ty: b.y + 18 };
+            spawnRing(b.x, b.y, '#ffce44');
+            AUDIO.playSfx('sfx-select', 0.75);
+            return;
+          }
+        }
         AUDIO.playSfx('sfx-select', 0.7);
         spawnConfetti(b.x, b.y - 10, 14);
         spawnGlyph(b.x, b.y - 20, b.perk);
@@ -1662,20 +1887,36 @@ const BASE_PARK = (() => {
       }
     }
 
-    // 7. 点到小动物 -> 摸摸头翻跳冒爱心！
-    const hitAnimal = sprites.find((s) => Math.hypot(x - s.x, y - s.y) < 38);
+    // 7. 点到小动物 -> 牵起它的手（亮金色光圈 + 真人语音提示带它游泳/坐摩天轮/逛建筑）！
+    const hitAnimal = sprites.find((s) => s.activity?.kind !== 'wheel' && Math.hypot(x - s.x, y - s.y) < 42);
     if (hitAnimal) {
-      hitAnimal.hop = 0.65;
-      AUDIO.playSfx('sfx-select', 0.65);
-      spawnGlyph(hitAnimal.x, hitAnimal.y - 18, '❤️');
-      spawnConfetti(hitAnimal.x, hitAnimal.y, 10);
+      if (ledSprite === hitAnimal) {
+        ledSprite = null;
+        hitAnimal.hop = 0.65;
+        spawnGlyph(hitAnimal.x, hitAnimal.y - 18, '❤️');
+        AUDIO.playSfx('sfx-select', 0.55);
+      } else {
+        ledSprite = hitAnimal;
+        hitAnimal.activity = null;
+        hitAnimal.hop = 0.65;
+        AUDIO.playSfx('sfx-select', 0.7);
+        AUDIO.playVoice('v-pet-lead', { cooldownMs: 5000 });
+        spawnGlyph(hitAnimal.x, hitAnimal.y - 20, hitAnimal.wish ? `${hitAnimal.wish.icon} 带我去!` : '🐾 牵手!');
+        spawnConfetti(hitAnimal.x, hitAnimal.y, 10);
+      }
       return;
     }
 
-    // 8. 点空白草地 -> 呼唤附近小动物欢快跑过来！
+    // 8. 点空白草地 -> 如果正牵着小动物，带它走过去；否则呼唤附近小动物欢快跑过来！
     spawnRing(x, y, '#fffce8');
     AUDIO.playSfx('sfx-select', 0.4);
-    sprites.slice(0, 6).forEach((s, idx) => {
+    if (ledSprite) {
+      ledSprite.tx = clamp(x, 240, PW - 240);
+      ledSprite.ty = clamp(y, 200, PH - 200);
+      ledSprite.wait = 0; ledSprite.hop = 0.5;
+      return;
+    }
+    sprites.filter((s) => !s.activity).slice(0, 6).forEach((s, idx) => {
       const ang = (idx * Math.PI * 2) / 6;
       s.tx = clamp(x + Math.cos(ang) * 44, 240, PW - 240);
       s.ty = clamp(y + Math.sin(ang) * 34, 200, PH - 200);
@@ -1804,7 +2045,7 @@ const BASE_PARK = (() => {
 
     const dragTip = document.createElement('div');
     dragTip.className = 'park-drag-tip';
-    dragTip.textContent = '👆 拖动海岛逛四区 · 点建筑/设施直接玩';
+    dragTip.textContent = '🐾 点小动物牵手去游泳/坐摩天轮/逛建筑 · 拖动看全岛';
     canvasWrap.append(dragTip);
     panel.append(canvasWrap);
 
@@ -1825,7 +2066,7 @@ const BASE_PARK = (() => {
     rafId = requestAnimationFrame(renderPark);
   }
 
-  // 测试/辅助：允许外部或小地图平滑移动乐园镜头
+  // 测试/辅助：允许外部或小地图平滑移动乐园镜头，或直接引导首位小动物去体验活动
   function panTo(wx, wy) {
     camX = wx - VW / 2;
     camY = wy - VH / 2;
@@ -1833,8 +2074,24 @@ const BASE_PARK = (() => {
     clampCam();
   }
 
+  function demoActivities() {
+    if (sprites[0]) {
+      sprites[0].activity = { kind: 'swim', timer: 10, angle: 0.5 };
+      sprites[0].x = 1480 + Math.cos(0.5) * 86;
+      sprites[0].y = 560 + Math.sin(0.5) * 42;
+    }
+    if (sprites[1]) {
+      sprites[1].activity = { kind: 'wheel', cabIdx: 0, timer: 10 };
+    }
+    if (sprites[2]) {
+      ledSprite = sprites[2];
+      sprites[2].wish = ANIMAL_WISHES[0];
+      sprites[2].x = 1230; sprites[2].y = 660;
+    }
+  }
+
   return {
-    open, stopLoop, panTo,
+    open, stopLoop, panTo, demoActivities,
     dropOffAnimals, openFeedGame, openSortGame, openBankModal, openGreenhouseModal, openClockGame, openPatternGame, openMusicGame, openCodex, openSkinModal, triggerEvolve, blowBubbles,
   };
 })();

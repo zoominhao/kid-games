@@ -1068,7 +1068,37 @@ dialog.park-dialog {
 }
 
 /* 🕰️ 魔法钟楼认时钟 + 🔭 星空找规律 + 🎼 彩虹木琴记忆秀样式 */
-/* 🏦 金币银行金库 + 🌱 魔法温室木尺样式 */
+/* 🐾 小动物陪伴主角卡片（让全部基地玩法围绕你救回的小动物展开！） */
+.pet-host-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: linear-gradient(180deg, #fffdf5 0%, #f5e6c0 100%);
+  border: 2.5px dashed #b5743a;
+  border-radius: 18px;
+  padding: 7px 14px;
+  margin: 2px 0 10px;
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.pet-host-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #fff8db;
+  border: 2.5px solid var(--wood-dark);
+  display: grid;
+  place-items: center;
+  font-size: 28px;
+  flex: 0 0 auto;
+}
+
+.pet-host-bar.cheer .pet-host-avatar {
+  animation: crewPop 0.55s ease infinite;
+}
+
 .bank-vault {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

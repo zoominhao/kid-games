@@ -248,6 +248,37 @@ function generateRulerQuestion(targetCm) {
   return { cm, choices };
 }
 
+// 🐾 小动物活态互动心愿池（仅抽取当前大岛已建成或自带设施可满足的心愿，永不卡关）
+const ANIMAL_WISHES = [
+  { id: 'swim',       icon: '🏊', label: '想去天鹅湖游泳' },
+  { id: 'beach',      icon: '🏖️', label: '想去西南沙滩晒太阳' },
+  { id: 'feed',       icon: '🧺', label: '肚子饿啦想分零食' },
+  { id: 'bubble',     icon: '🫧', label: '想去喷泉戳泡泡' },
+  { id: 'sort',       icon: '🚂', label: '想坐码头分类火车' },
+  { id: 'wheel',      icon: '🎡', label: '想坐摩天轮兜风', needHome: 1 },
+  { id: 'greenhouse', icon: '🌱', label: '想去温室种花量尺', needHome: 4 },
+  { id: 'clock',      icon: '🕰️', label: '怕错过钟楼小火车', needHome: 6 },
+  { id: 'pattern',    icon: '🔭', label: '想去天文台看星星', needHome: 7 },
+  { id: 'music',      icon: '🎼', label: '想去音乐厅弹木琴', needHome: 8 },
+];
+
+function pickAnimalWish(builtHomes = []) {
+  const homes = Array.isArray(builtHomes) ? builtHomes : [];
+  const pool = ANIMAL_WISHES.filter((w) => w.needHome === undefined || homes.includes(w.needHome));
+  return pool[Math.floor(Math.random() * pool.length)] || ANIMAL_WISHES[0];
+}
+
+function completeAnimalWish(animal, wishId, actionId) {
+  const matched = Boolean(wishId && wishId === actionId);
+  const grown = growAnimal(animal, matched ? 2 : 1);
+  return {
+    fulfilled: matched,
+    animal: grown.animal,
+    leveledUp: grown.leveledUp,
+    bonusCash: matched ? 50 : 0,
+  };
+}
+
 // 每小波清完按表盘剩余倒计时发额外「⚡ 速通真钱奖」（配合不中不耗弹，经济节奏平衡耐玩）
 function waveTimeBonus(remainingSec) {
   const s = Math.max(0, Math.floor(Number(remainingSec) || 0));
@@ -1123,6 +1154,9 @@ if (typeof module !== 'undefined') {
     accrueBankOnStageClear,
     GREENHOUSE_PLANTS,
     generateRulerQuestion,
+    ANIMAL_WISHES,
+    pickAnimalWish,
+    completeAnimalWish,
     waveTimeBonus,
     generateClockRound,
     checkClockChoice,

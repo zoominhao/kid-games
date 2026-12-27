@@ -191,18 +191,28 @@ function rescueRewardAfterMisses(baseReward, misses) {
   return 0;
 }
 
-// 基地 9 座可视化建筑（适配 1380×760 三区联景超大乐园，6座经典基础建筑 + 3座高阶知识点解锁建筑！）
+// 基地 9 座可视化建筑（适配 2200×1260 超大可拖动四区探索海岛！建筑与玩法直接融合，零底栏杂乱按钮）
 const BASE_BUILDINGS = [
-  { id: 0, icon: '🏠', name: '坦克车库',   price: 500,  x: 215,  y: 195, perk: '开局护盾' },
-  { id: 1, icon: '🎡', name: '动物游乐场', price: 1000, x: 685,  y: 145, perk: '长效护盾' },
-  { id: 2, icon: '🔧', name: '修理厂',     price: 1500, x: 1135, y: 195, perk: '自动回血' },
-  { id: 3, icon: '🏦', name: '金币银行',   price: 2000, x: 210,  y: 470, perk: '奖金升级' },
-  { id: 4, icon: '❄️', name: '冰冻水晶塔', price: 2500, x: 1150, y: 465, perk: '开局充能' },
-  { id: 5, icon: '🎨', name: '涂装工坊',   price: 3000, x: 690,  y: 400, perk: '坦克皮肤' },
-  { id: 6, icon: '🕰️', name: '魔法钟楼',   price: 4000, x: 455,  y: 235, perk: '▶ 认时钟',   game: 'clock' },
-  { id: 7, icon: '🔭', name: '星空天文台', price: 6000, x: 920,  y: 230, perk: '▶ 找规律',   game: 'pattern' },
-  { id: 8, icon: '🎼', name: '彩虹音乐厅', price: 8000, x: 930,  y: 545, perk: '▶ 弹木琴',   game: 'music' },
+  { id: 0, icon: '🏠', name: '坦克车库',   price: 500,  x: 590,  y: 860, perk: '▶ 炮弹仓库', game: 'shop' },
+  { id: 1, icon: '🎡', name: '动物游乐场', price: 1000, x: 1100, y: 265, perk: '长效护盾' },
+  { id: 2, icon: '🔧', name: '修理厂',     price: 1500, x: 1790, y: 310, perk: '自动回血' },
+  { id: 3, icon: '🏦', name: '金币银行',   price: 2000, x: 365,  y: 635, perk: '奖金升级' },
+  { id: 4, icon: '❄️', name: '冰冻水晶塔', price: 2500, x: 1850, y: 665, perk: '开局充能' },
+  { id: 5, icon: '🎨', name: '涂装工坊',   price: 3000, x: 1365, y: 785, perk: '▶ 换涂装',   game: 'skin' },
+  { id: 6, icon: '🕰️', name: '魔法钟楼',   price: 4000, x: 690,  y: 415, perk: '▶ 认时钟',   game: 'clock' },
+  { id: 7, icon: '🔭', name: '星空天文台', price: 6000, x: 1475, y: 335, perk: '▶ 找规律',   game: 'pattern' },
+  { id: 8, icon: '🎼', name: '彩虹音乐厅', price: 8000, x: 1515, y: 970, perk: '▶ 弹木琴',   game: 'music' },
 ];
+
+// 基地 6 大玩法「真钱纸币 + 免费大炮弹」双奖励配置
+const PARK_GAME_REWARDS = {
+  bubble:  { cash: 100, shells: [2, 3],   shellQty: 2 }, // +1元 + 2发 +2/+3
+  feed:    { cash: 200, shells: [3, 5],   shellQty: 2 }, // +2元 + 2发 +3/+5
+  sort:    { cash: 200, shells: [5],      shellQty: 2 }, // +2元 + 2发 +5
+  clock:   { cash: 300, shells: [5, 10],  shellQty: 2 }, // +3元 + 2发 +5/+10
+  pattern: { cash: 300, shells: [10],     shellQty: 2 }, // +3元 + 2发 +10
+  music:   { cash: 500, shells: [10, 20], shellQty: 2 }, // +5元 + 2发 +10/+20
+};
 
 // 每小波清完按表盘剩余倒计时发额外「⚡ 速通真钱奖」（配合不中不耗弹，经济节奏平衡耐玩）
 function waveTimeBonus(remainingSec) {
@@ -910,16 +920,11 @@ function stageTimeLimit(n) {
 }
 
 function shellDeck(n) {
-  if (n <= 2) return [1, 2, 3, 5];     // 10 以内
-  if (n <= 5) return [1, 2, 5, 10];    // 20 以内
-  if (n <= 8) return [1, 5, 10, 20];   // 50 以内
-  return [1, 5, 10, 25];               // 100 以内
+  return [1, 2, 3, 5, 10, 20];
 }
 
 function unlockedShopShells(n) {
-  const list = [2, 3, 5];
-  if (n >= 3) list.push(10);
-  if (n >= 6) list.push(20);
+  const list = [2, 3, 5, 10, 20];
   if (n >= 9) list.push(25);
   return list;
 }
@@ -1079,6 +1084,7 @@ if (typeof module !== 'undefined') {
     waveTimeLimit,
     stageTimeLimit,
     BASE_BUILDINGS,
+    PARK_GAME_REWARDS,
     waveTimeBonus,
     generateClockRound,
     checkClockChoice,

@@ -523,7 +523,7 @@ header {
 
 #special[hidden] { display: none; }
 
-/* 底部木质手提弹药盒（方案 A 招牌设计） */
+/* 底部木质手提弹药盒（6 槽位：[+1 免费] + [+2 +3 +5 +10 +20] 紧凑高质感排布） */
 #rack {
   position: absolute;
   left: 50%;
@@ -531,8 +531,8 @@ header {
   bottom: calc(var(--safe) + 2vmin);
   display: flex;
   align-items: flex-end;
-  gap: 8px;
-  padding: 9px 12px 10px;
+  gap: 6px;
+  padding: 8px 10px 9px;
   border-radius: 22px;
   border: 3.5px solid var(--wood-dark);
   background: linear-gradient(180deg, #b8783f 0%, #8b5122 100%);
@@ -542,10 +542,10 @@ header {
 .shell-btn {
   position: relative;
   overflow: hidden;
-  min-width: clamp(62px, 11vmin, 86px);
-  min-height: clamp(66px, 11.5vmin, 88px);
-  padding: 6px 6px 5px;
-  border-radius: 16px;
+  min-width: clamp(54px, 8.8vmin, 76px);
+  min-height: clamp(64px, 10.5vmin, 84px);
+  padding: 5px 4px 4px;
+  border-radius: 15px;
   border: 2.5px solid var(--wood-dark);
   background: linear-gradient(180deg, var(--paper) 0%, #ecdcb4 100%);
   color: var(--ink);
@@ -558,14 +558,14 @@ header {
 }
 
 .shell-btn .shell-orb {
-  width: clamp(34px, 5.4vmin, 43px);
-  height: clamp(34px, 5.4vmin, 43px);
+  width: clamp(32px, 5vmin, 42px);
+  height: clamp(32px, 5vmin, 42px);
   border-radius: 50%;
   display: grid;
   place-items: center;
   color: var(--ink);
   font-weight: 900;
-  font-size: clamp(16px, 2.8vmin, 21px);
+  font-size: clamp(14px, 2.4vmin, 19px);
   border: 2.5px solid var(--wood-dark);
   box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.65), inset 0 -3px 0 rgba(0, 0, 0, 0.12), 0 2px 0 rgba(79, 42, 16, 0.35);
 }
@@ -955,12 +955,43 @@ p {
 }
 
 dialog.park-dialog {
-  width: min(1180px, 98vw);
-  max-height: 95dvh;
-  padding: 12px 14px 14px;
+  width: min(1240px, 98vw);
+  max-height: 96dvh;
+  padding: 10px 12px 12px;
+}
+
+.park-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.park-head-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.park-head h2 {
+  margin: 0;
+  font-size: clamp(17px, 2.5vmin, 22px);
+}
+
+.park-close-btn {
+  min-height: 38px;
+  padding: 5px 14px;
+  margin: 0;
+  font-size: 14px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ff9966 0%, #d9483b 100%);
+  color: #fffdf5;
 }
 
 .park-wrap {
+  position: relative;
   width: 100%;
   border-radius: 18px;
   overflow: hidden;
@@ -974,8 +1005,66 @@ dialog.park-dialog {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 1380 / 760;
-  cursor: pointer;
+  aspect-ratio: 1100 / 660;
+  cursor: grab;
+  touch-action: none;
+}
+
+.park-canvas:active {
+  cursor: grabbing;
+}
+
+.park-drag-tip {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  pointer-events: none;
+  font-size: 12.5px;
+  font-weight: 900;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(253, 246, 227, 0.9);
+  border: 2px solid var(--wood-dark);
+  color: var(--ink);
+}
+
+/* 基地玩法双奖励（真实人民币纸币 + 免费大炮弹弹丸）庆典横幅 */
+.park-reward-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: linear-gradient(180deg, #fff9db 0%, #fde68a 100%);
+  border: 3px solid #d97706;
+  border-radius: 18px;
+  padding: 8px 14px;
+  margin: 6px 0 10px;
+  color: var(--ink);
+  font-size: 15px;
+  box-shadow: 0 4px 0 #b45309;
+}
+
+.reward-shell-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #fffdf6;
+  border: 2px solid var(--wood-dark);
+  border-radius: 999px;
+  padding: 2px 10px 2px 4px;
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.reward-shell-orb {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  border: 2px solid var(--wood-dark);
 }
 
 /* 🕰️ 魔法钟楼认时钟 + 🔭 星空找规律 + 🎼 彩虹木琴记忆秀样式 */
@@ -1488,10 +1577,10 @@ dialog.park-dialog {
   }
   #rack {
     bottom: calc(var(--safe) + 18px);
-    gap: 6px;
-    padding: 7px 9px 8px;
+    gap: 5px;
+    padding: 6px 7px 7px;
   }
-  .shell-btn { min-width: 68px; min-height: 70px; }
+  .shell-btn { min-width: 60px; min-height: 66px; }
   #special {
     bottom: calc(var(--safe) + 138px);
     right: max(20px, env(safe-area-inset-right));
@@ -1537,8 +1626,10 @@ dialog.park-dialog {
   }
   #pad { width: 96px; bottom: calc(var(--safe) + 8px); }
   #fire { width: 88px; bottom: calc(var(--safe) + 10px); font-size: 17px; }
-  #rack { bottom: calc(var(--safe) + 108px); gap: 6px; padding: 6px 8px; }
-  .shell-btn { min-width: 64px; min-height: 60px; }
+  #rack { bottom: calc(var(--safe) + 106px); gap: 4px; padding: 5px 6px; }
+  .shell-btn { min-width: 52px; min-height: 58px; padding: 4px 2px; }
+  .shell-btn .shell-orb { width: 30px; height: 30px; font-size: 13.5px; }
+  .shell-btn .shell-stock { font-size: 10.5px; }
   #special { bottom: calc(var(--safe) + 180px); }
   #offer { bottom: calc(var(--safe) + 182px); max-width: 96vw; }
 }
@@ -1574,8 +1665,9 @@ dialog.park-dialog {
   }
   #pad { width: 92px; left: max(14px, env(safe-area-inset-left)); bottom: calc(var(--safe) + 6px); }
   #fire { width: 86px; right: max(14px, env(safe-area-inset-right)); bottom: calc(var(--safe) + 8px); font-size: 16px; }
-  #rack { bottom: calc(var(--safe) + 6px); gap: 5px; padding: 5px 7px; }
-  .shell-btn { min-width: 54px; min-height: 54px; padding: 3px; }
+  #rack { bottom: calc(var(--safe) + 6px); gap: 4px; padding: 4px 6px; }
+  .shell-btn { min-width: 50px; min-height: 52px; padding: 3px 2px; }
+  .shell-btn .shell-orb { width: 28px; height: 28px; font-size: 13px; }
   #special { bottom: calc(var(--safe) + 100px); right: max(14px, env(safe-area-inset-right)); font-size: 12px; padding: 4px 10px; }
   dialog { padding: 12px 14px; }
 }

@@ -256,7 +256,7 @@ function bindControls() {
       pauseGame();
       return;
     }
-    if (['1', '2', '3', '4'].includes(e.key)) {
+    if (['1', '2', '3', '4', '5', '6'].includes(e.key)) {
       const idx = Number(e.key) - 1;
       if (info.deck[idx] !== undefined) {
         e.preventDefault();
@@ -966,17 +966,8 @@ function pauseGame() {
     store();
     pauseGame();
   });
-  if (!poemStage) {
-    btn(actions, '📜 古诗75首靶场', openPoemCatalogModal);
-  } else {
-    btn(actions, '🪖 返回关卡', () => {
-      resume();
-      begin(true);
-      ready = true;
-    });
-  }
   btn(actions, '🛒 仓库', () => shop());
-  btn(actions, '🏠 基地', () => base(pauseGame));
+  btn(actions, '🏠 乐园', () => base(pauseGame));
   panel.append(actions);
   if (!canSave) panel.append('当前浏览器无法保存进度');
 }

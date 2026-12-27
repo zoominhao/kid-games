@@ -191,15 +191,130 @@ function rescueRewardAfterMisses(baseReward, misses) {
   return 0;
 }
 
-// 基地 6 座可视化建筑（走真实人民币收银台购买，永久显示在乐园小岛上）
+// 基地 6 座可视化建筑（适配 1160×640 不规则双湾大乐园，走真实人民币收银台购买）
 const BASE_BUILDINGS = [
-  { id: 0, icon: '🏠', name: '坦克车库',   price: 500,  x: 165, y: 125, perk: '开局护盾' },
-  { id: 1, icon: '🎡', name: '动物游乐场', price: 1000, x: 450, y: 112, perk: '长效护盾' },
-  { id: 2, icon: '🔧', name: '修理厂',     price: 1500, x: 735, y: 125, perk: '自动回血' },
-  { id: 3, icon: '🏦', name: '金币银行',   price: 2000, x: 165, y: 315, perk: '奖金升级' },
-  { id: 4, icon: '❄️', name: '冰冻水晶塔', price: 2500, x: 735, y: 315, perk: '开局充能' },
-  { id: 5, icon: '🎨', name: '涂装工坊',   price: 3000, x: 450, y: 278, perk: '坦克皮肤' },
+  { id: 0, icon: '🏠', name: '坦克车库',   price: 500,  x: 215, y: 170, perk: '开局护盾' },
+  { id: 1, icon: '🎡', name: '动物游乐场', price: 1000, x: 560, y: 132, perk: '长效护盾' },
+  { id: 2, icon: '🔧', name: '修理厂',     price: 1500, x: 920, y: 155, perk: '自动回血' },
+  { id: 3, icon: '🏦', name: '金币银行',   price: 2000, x: 225, y: 425, perk: '奖金升级' },
+  { id: 4, icon: '❄️', name: '冰冻水晶塔', price: 2500, x: 930, y: 420, perk: '开局充能' },
+  { id: 5, icon: '🎨', name: '涂装工坊',   price: 3000, x: 575, y: 345, perk: '坦克皮肤' },
 ];
+
+// 🫧 吹泡泡形状/数字规律挑战（组合 A：听语音戳对目标泡泡掉零钱，戳错轻弹不扣分）
+const BUBBLE_CHALLENGES = [
+  { id: 'tri',  kind: 'shape', target: 'tri',  label: '戳破所有三角形 🔺',   voice: 'v-bub-tri',  pool: ['tri', 'cir', 'sq', 'star'] },
+  { id: 'cir',  kind: 'shape', target: 'cir',  label: '戳破所有圆形 ⭕',     voice: 'v-bub-cir',  pool: ['tri', 'cir', 'sq', 'star'] },
+  { id: 'star', kind: 'shape', target: 'star', label: '戳破所有五角星 ⭐',   voice: 'v-bub-star', pool: ['tri', 'cir', 'sq', 'star'] },
+  { id: 'even', kind: 'num',   target: 'even', label: '戳破所有双数 (2/4/6/8)', voice: 'v-bub-even', pool: [2, 3, 4, 5, 6, 7, 8, 9] },
+  { id: 'big',  kind: 'num',   target: 'big',  label: '戳破比 5 大的数 (>5)', voice: 'v-bub-big',  pool: [2, 3, 4, 5, 6, 7, 8, 9] },
+];
+
+function matchesBubbleChallenge(ch, token) {
+  if (!ch) return true;
+  if (ch.kind === 'shape') return token === ch.target;
+  const n = Number(token);
+  if (ch.target === 'even') return n % 2 === 0;
+  if (ch.target === 'big') return n > 5;
+  return false;
+}
+
+function generateBubbleRound(roundIdx = 0) {
+  const ch = BUBBLE_CHALLENGES[Math.abs(roundIdx) % BUBBLE_CHALLENGES.length];
+  const goodPool = ch.pool.filter((tok) => matchesBubbleChallenge(ch, tok));
+  const badPool = ch.pool.filter((tok) => !matchesBubbleChallenge(ch, tok));
+  const tokens = [];
+  for (let i = 0; i < 5; i++) tokens.push(goodPool[i % goodPool.length]);
+  for (let i = 0; i < 5; i++) tokens.push(badPool[i % badPool.length]);
+  for (let i = tokens.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [tokens[i], tokens[j]] = [tokens[j], tokens[i]];
+  }
+  return { challenge: ch, tokens, targetCount: 5, bonus: 50 };
+}
+
+// 🎪 魔法多维分类秀（同一个 8 件玩具集合，连续按 3 种完全不同的属性维度分类！不死板、启蒙多元思维）
+const MULTI_SORT_SETS = [
+  {
+    id: 'colorFood',
+    title: '🧸 红绿玩具箱',
+    reward: 200,
+    items: [
+      { id: 'car',  icon: '🚗', name: '红汽车', color: 'a', eat: 'b', wheel: 'a' },
+      { id: 'fire', icon: '🚒', name: '消防车', color: 'a', eat: 'b', wheel: 'a' },
+      { id: 'str',  icon: '🍓', name: '大草莓', color: 'a', eat: 'a', wheel: 'b' },
+      { id: 'app',  icon: '🍎', name: '红苹果', color: 'a', eat: 'a', wheel: 'b' },
+      { id: 'frog', icon: '🐸', name: '绿青蛙', color: 'b', eat: 'b', wheel: 'b' },
+      { id: 'trtl', icon: '🐢', name: '小乌龟', color: 'b', eat: 'b', wheel: 'b' },
+      { id: 'cuc',  icon: '🥒', name: '绿黄瓜', color: 'b', eat: 'a', wheel: 'b' },
+      { id: 'broc', icon: '🥦', name: '西兰花', color: 'b', eat: 'a', wheel: 'b' },
+    ],
+    rules: [
+      { key: 'color', label: '按颜色分', voice: 'v-sort-dim-color', a: { icon: '🔴', name: '红色车厢', bg: '#ef4444' }, b: { icon: '🟢', name: '绿色车厢', bg: '#22c55e' } },
+      { key: 'eat',   label: '按能不能吃分', voice: 'v-sort-dim-eat', a: { icon: '😋', name: '美味食物车', bg: '#f59e0b' }, b: { icon: '🧸', name: '不能吃玩具车', bg: '#3b82f6' } },
+    ],
+  },
+  {
+    id: 'shapeBox',
+    title: '🎁 形状百宝箱',
+    reward: 200,
+    items: [
+      { id: 'org',  icon: '🍊', name: '大橙子', shape: 'a', eat: 'a', size: 'b' },
+      { id: 'wm',   icon: '🍉', name: '大西瓜', shape: 'a', eat: 'a', size: 'a' },
+      { id: 'dnt',  icon: '🍩', name: '甜甜圈', shape: 'a', eat: 'a', size: 'b' },
+      { id: 'ball', icon: '⚽', name: '小足球', shape: 'a', eat: 'b', size: 'a' },
+      { id: 'choc', icon: '🍫', name: '巧克力', shape: 'b', eat: 'a', size: 'b' },
+      { id: 'book', icon: '📖', name: '故事书', shape: 'b', eat: 'b', size: 'b' },
+      { id: 'gift', icon: '🎁', name: '大礼盒', shape: 'b', eat: 'b', size: 'a' },
+      { id: 'tv',   icon: '📺', name: '电视机', shape: 'b', eat: 'b', size: 'a' },
+    ],
+    rules: [
+      { key: 'shape', label: '按形状分', voice: 'v-sort-dim-shape', a: { icon: '⭕', name: '圆滚滚车厢', bg: '#0ea5e9' }, b: { icon: '⬛', name: '方方正正车', bg: '#8b5cf6' } },
+      { key: 'eat',   label: '按能不能吃分', voice: 'v-sort-dim-eat', a: { icon: '😋', name: '可以吃车厢', bg: '#f59e0b' }, b: { icon: '🎮', name: '用来玩/看车', bg: '#ec4899' } },
+      { key: 'size',  label: '按大小分', voice: 'v-sort-open', a: { icon: '🐘', name: '大块头车厢', bg: '#16a34a' }, b: { icon: '🐣', name: '小巧可爱车', bg: '#f97316' } },
+    ],
+  },
+  {
+    id: 'zooShow',
+    title: '🐾 神奇动物园',
+    reward: 200,
+    items: [
+      { id: 'eag',  icon: '🦅', name: '大老鹰', wing: 'a', water: 'b' },
+      { id: 'btf',  icon: '🦋', name: '花蝴蝶', wing: 'a', water: 'b' },
+      { id: 'bee',  icon: '🐝', name: '小蜜蜂', wing: 'a', water: 'b' },
+      { id: 'duck', icon: '🦆', name: '小鸭子', wing: 'a', water: 'a' },
+      { id: 'dolp', icon: '🐬', name: '小海豚', wing: 'b', water: 'a' },
+      { id: 'fish', icon: '🐟', name: '小金鱼', wing: 'b', water: 'a' },
+      { id: 'tr2',  icon: '🐢', name: '大海龟', wing: 'b', water: 'a' },
+      { id: 'pand', icon: '🐼', name: '大熊猫', wing: 'b', water: 'b' },
+    ],
+    rules: [
+      { key: 'wing',  label: '按有没有翅膀分', voice: 'v-sort-dim-wing', a: { icon: '🪽', name: '有翅膀车厢', bg: '#38bdf8' }, b: { icon: '🐾', name: '没翅膀车厢', bg: '#f59e0b' } },
+      { key: 'water', label: '按爱不爱游泳分', voice: 'v-sort-hab', a: { icon: '🌊', name: '爱游泳车厢', bg: '#0284c7' }, b: { icon: '🌿', name: '陆地/天空车', bg: '#22c55e' } },
+    ],
+  },
+];
+
+function checkMultiSort(item, rule, side) {
+  return Boolean(item && rule && item[rule.key] === side);
+}
+
+// 兼容保留旧分类引用
+const SORT_ROUNDS = MULTI_SORT_SETS;
+function generateSortRound(roundIdx = 0) {
+  const set = MULTI_SORT_SETS[Math.abs(roundIdx) % MULTI_SORT_SETS.length];
+  const rule = set.rules[0];
+  return {
+    theme: { ...set, boxes: [{ id: 'a', ...rule.a }, { id: 'b', ...rule.b }] },
+    queue: set.items.map((x) => ({ ...x, box: x[rule.key] })),
+    idx: 0,
+    sortedA: [],
+    sortedB: [],
+  };
+}
+function checkSortChoice(item, boxId) {
+  return Boolean(item && item.box === boxId);
+}
 
 // 4 套坦克皮肤（经典蓝星默认可用，建成涂装工坊后解锁全部炫酷涂装）
 const TANK_SKINS = [
@@ -859,6 +974,14 @@ if (typeof module !== 'undefined') {
     waveTimeLimit,
     stageTimeLimit,
     BASE_BUILDINGS,
+    BUBBLE_CHALLENGES,
+    matchesBubbleChallenge,
+    generateBubbleRound,
+    SORT_ROUNDS,
+    MULTI_SORT_SETS,
+    checkMultiSort,
+    generateSortRound,
+    checkSortChoice,
     TANK_SKINS,
     PARK_MAX_VISIBLE,
     normalizeParkAnimal,

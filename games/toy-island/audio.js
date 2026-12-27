@@ -119,6 +119,9 @@ const AUDIO = (() => {
       } catch {}
       currentVoiceSrc = null;
     }
+    try {
+      if (typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.cancel();
+    } catch {}
   }
 
   function playSfx(name, volume = 0.72) {
@@ -182,5 +185,47 @@ const AUDIO = (() => {
     next();
   }
 
-  return { unlock, playSfx, playVoice, playVoiceSequence, stopVoice };
+  // 朗读任意一首小学生古诗：优先播放录制的 MiniMax 真人 MP3，未录音的其余 69 首平滑调用中文语音朗读！
+  function speakText(text) {
+    if (typeof save !== 'undefined' && !save.sound) return;
+    if (typeof window === 'undefined' || !window.speechSynthesis || !text) return;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'zh-CN';
+      u.rate = 0.88;
+      u.pitch = 1.08;
+      window.speechSynthesis.speak(u);
+    } catch {}
+  }
+
+  function speakPoem(poem, prefixClip = null) {
+    if (!poem || (typeof save !== 'undefined' && !save.sound)) return;
+    if (poem.voice) {
+      if (prefixClip) playVoiceSequence([prefixClip, poem.voice], { force: true });
+      else playVoice(poem.voice, { force: true });
+      return;
+    }
+    const readStr = `${poem.title}。${poem.lines[0]}，${poem.lines[1]}。`;
+    if (prefixClip) {
+      unlock();
+      stopVoice();
+      const seq = voiceSeq;
+      loadClip(prefixClip).then((buf) => {
+        if (seq !== voiceSeq || (typeof save !== 'undefined' && !save.sound)) return;
+        if (!buf) { speakText(readStr); return; }
+        currentVoiceSrc = playBuffer(buf, 0.96, () => {
+          if (seq === voiceSeq) {
+            currentVoiceSrc = null;
+            speakText(readStr);
+          }
+        });
+      });
+    } else {
+      stopVoice();
+      speakText(readStr);
+    }
+  }
+
+  return { unlock, playSfx, playVoice, playVoiceSequence, speakText, speakPoem, stopVoice };
 })();

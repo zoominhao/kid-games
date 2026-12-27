@@ -109,50 +109,38 @@ function begin(withEnterAnim = false) {
   hud();
 }
 
-// 📜 启动「古诗靶场关」：坦克在阳光靶场按顺序打汉字靶子拼古诗！
-function startPoemStage(poemObj = null, onNext = null) {
-  const poem = poemObj || poemForStage(save.n);
-  info = stage(save.n, SCENES.sunny, MAP_LAYOUTS.twinRivers);
-  t = shake = clearTime = 0;
-  oneCd = 0;
-  failed = false;
-  completed = false;
-  gateOpen = false;
-  countdown = -1;
+// 📜 在当前实景地图直接升起「过关诗文木靶」，自然融入当前天气/地形，打对诗句震碎东侧石拱封印门即可进入下一关！
+function startGatePoemSeal(poemObj = null, isPractice = false) {
+  const poem = poemObj || pickCatalogPoem(save.poemIdx || 0);
+  shots = [];
+  enemies = [];
+  markers = [];
+  rescueMission = null;
   focusTarget = null;
   aimedEnemy = null;
-  rescueMission = null;
-  rescueAnims = [];
-  markers = [];
-  enemies = [];
-  shots = [];
-  drops = [];
-  fx = [];
-  grass = [];
-  bushShake = [];
-  blocks = []; // 靶场开阔无障碍，专注瞄准汉字靶子！
+  gateOpen = false;
 
+  const targets = buildScenePoemTargets(poem, 0, blocks);
   poemStage = {
     poem,
     lineIdx: 0,
     charIdx: 0,
-    targets: buildPoemTargets(poem, 0),
+    targets,
     done: false,
-    onNext: onNext || null,
+    inScene: true,
+    isPractice,
+    reward: 500, // 每首诗破封奖 5 元
   };
-
-  p = {
-    x: -26, y: 615, hp: 100, a: 0, body: 0,
-    cd: 0, immune: 99, kick: 0, shield: 0, charge: 0, cheer: 0, wheel: 0,
-  };
-  tankTrail = Array.from({ length: 14 }, (_, i) => ({ x: p.x - i * 6, y: p.y, body: 0 }));
-  stageTransition = { mode: 'enter', age: 0, dur: 0.85, fromX: -26, fromY: 615, toX: 640, toY: 615, heading: 0, onDone: null };
-
-  resetControls();
-  renderRack();
+  for (const tg of targets) {
+    burst(tg, '#ffdf49', 8);
+  }
   hud();
-  notify(`📜 古诗靶场《${poem.title}》· 按顺序打汉字靶子！`);
-  AUDIO.playVoiceSequence(['v-poem-open', poem.voice], { force: true });
+  notify(`📜 诗文封印《${poem.title}》· 按顺序打汉字破封开拱门！`);
+  AUDIO.speakPoem(poem, 'v-seal-open');
+}
+
+function startPoemStage(poemObj = null) {
+  startGatePoemSeal(poemObj, true);
 }
 
 function openExitGate() {
@@ -587,7 +575,8 @@ function bulletStep(b, dt) {
   Object.assign(b, shift(b, b.a, b.v * dt));
   b.life -= dt;
 
-  const wall = terrain(b, 4);
+  // 📜 古诗靶场炮弹可凌空飞越障碍直达汉字靶，绝不被砖墙卡住！
+  const wall = poemStage ? null : terrain(b, 4);
   if (wall && wall.kind !== 'pond') {
     if (--wall.hp === 0) {
       burst(wall, '#ffa949');
@@ -611,11 +600,11 @@ function bulletStep(b, dt) {
     return;
   }
 
-  // 📜 古诗靶场炮弹命中汉字木靶判定
+  // 📜 古诗靶场炮弹命中汉字木靶判定（若已锁定目标靶子，绝不被半路其他木靶挡刀！）
   if (poemStage && !poemStage.done) {
     let tgt = null;
-    if (b.target && !b.target.hit && dist(b, b.target) < 42) {
-      tgt = b.target;
+    if (b.target && !b.target.hit) {
+      if (dist(b, b.target) < 42) tgt = b.target;
     } else {
       tgt = poemStage.targets.find((o) => !o.hit && dist(b, o) < 38);
     }
@@ -636,20 +625,25 @@ function bulletStep(b, dt) {
         if (poemStage.lineIdx === 0) {
           poemStage.lineIdx = 1;
           poemStage.charIdx = 0;
-          poemStage.targets = buildPoemTargets(poemStage.poem, 1);
+          poemStage.targets = buildScenePoemTargets(poemStage.poem, 1, blocks);
+          for (const nt of poemStage.targets) burst(nt, '#ffdf49', 6);
           focusTarget = null;
-          notify(`🎉 上句拼成「${line}」！继续拼下句！`);
+          notify(`🎉 上句「${line}」点亮！继续打下句破封印！`);
           AUDIO.playSfx('sfx-win', 0.75);
-          AUDIO.playVoice(poemStage.poem.voice, { force: true });
+          AUDIO.speakPoem(poemStage.poem);
         } else {
           poemStage.done = true;
-          save.cash += poemStage.poem.reward;
+          const rw = poemStage.reward || 500;
+          save.cash += rw;
+          if (!poemStage.isPractice) {
+            save.poemIdx = ((save.poemIdx || 0) + 1) % POEM_CATALOG.length;
+          }
           store();
-          ['#ff6b6b', '#ffce44', '#60efff', '#7dff8a', '#c56cf0'].forEach((col) => burst(point(640, 320), col, 14));
-          spawnBillBurst(point(640, 320), poemStage.poem.reward);
+          ['#ff6b6b', '#ffce44', '#60efff', '#7dff8a', '#c56cf0'].forEach((col) => burst(point(W - 44, 420), col, 14));
+          spawnBillBurst(point(W - 88, 420), rw);
           AUDIO.playSfx('sfx-win', 0.9);
-          AUDIO.playVoiceSequence(['v-poem-win', poemStage.poem.voice], { force: true });
-          notify(`📜 全诗拼成！奖 ${money(poemStage.poem.reward)}，开进上方石拱门继续冒险！`);
+          AUDIO.speakPoem(poemStage.poem, 'v-poem-win');
+          notify(`📜 封印震碎！《${poemStage.poem.title}》通关奖 ${money(rw)}，开进东边拱门！`);
           openExitGate();
         }
       }
@@ -751,7 +745,7 @@ function tick(dt) {
       toX: W + 45,
       toY: 420,
       heading: 0,
-      onDone: () => (poemStage ? finishPoemStage() : finish()),
+      onDone: () => (poemStage?.isPractice ? finishPoemStage() : finish()),
     };
     AUDIO.playSfx('sfx-select', 0.8);
     return;
@@ -781,6 +775,6 @@ function tick(dt) {
   rescueAnims = rescueAnims.filter((a) => !a.landed);
   missionStep(dt);
   if (!poemStage && !gateOpen) nextGroup(dt);
-  if (clearTime && (clearTime -= dt) <= 0) openExitGate();
+  if (clearTime && (clearTime -= dt) <= 0) startGatePoemSeal();
   hud();
 }

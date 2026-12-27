@@ -4,14 +4,18 @@
 // - 🧺 公平分零食（平均分/乘除启蒙）+ 全程真人语音引导
 
 const BASE_PARK = (() => {
-  const PW = 900, PH = 520;
+  const PW = 1160, PH = 640;
+  const TANK_X = 580, TANK_Y = 552;
   let rafId = 0;
   let parkCanvas = null;
   let pctx = null;
   let backFn = null;
   let sprites = [];
   let dropAnims = [];
-  let bubbles = [];     // 漂浮彩色肥皂泡
+  let bubbles = [];     // 漂浮彩色形状/数字规律泡泡
+  let bubbleRound = null;
+  let bubbleRoundIdx = 0;
+  let sortRoundIdx = 0;
   let parkCoins = [];   // 👑皇冠大明星吐出的可点击真钱
   let evolveAnim = null;// 3合1彩虹旋涡进化演出
   let parkFx = [];
@@ -19,27 +23,44 @@ const BASE_PARK = (() => {
   let coinDropTimer = 4.5;
 
   const clouds = [
-    { x: 140, y: 62, s: 1.0, spd: 14 },
-    { x: 520, y: 118, s: 0.85, spd: 10 },
-    { x: 780, y: 210, s: 0.9, spd: 12 },
+    { x: 160, y: 58, s: 1.05, spd: 14 },
+    { x: 640, y: 98, s: 0.9, spd: 11 },
+    { x: 980, y: 185, s: 1.0, spd: 13 },
   ];
   const butterflies = [
-    { x: 310, y: 210, col: '#ffce44', ph: 0 },
-    { x: 590, y: 230, col: '#ff85c0', ph: 2.1 },
-    { x: 330, y: 370, col: '#60efff', ph: 4.3 },
+    { x: 350, y: 245, col: '#ffce44', ph: 0 },
+    { x: 740, y: 245, col: '#ff85c0', ph: 2.1 },
+    { x: 430, y: 455, col: '#60efff', ph: 4.3 },
+    { x: 860, y: 465, col: '#a3e635', ph: 1.2 },
   ];
   const moodGlyphs = ['🎵', '❤️', '⭐', '🍦', '✨'];
 
   function pickMeadowSpot() {
     const zones = [
-      [308, 195], [592, 195], [308, 350], [592, 350],
-      [450, 200], [260, 265], [640, 265], [345, 405], [555, 405],
+      [340, 210], [450, 240], [340, 390], [460, 445],
+      [690, 175], [775, 255], [720, 425], [840, 345],
+      [300, 300], [580, 230], [670, 475], [470, 165],
     ];
     const [bx, by] = zones[Math.floor(Math.random() * zones.length)];
     return {
-      x: clamp(bx + (Math.random() - 0.5) * 95, 95, PW - 95),
-      y: clamp(by + (Math.random() - 0.5) * 65, 85, PH - 98),
+      x: clamp(bx + (Math.random() - 0.5) * 90, 135, PW - 155),
+      y: clamp(by + (Math.random() - 0.5) * 62, 105, PH - 115),
     };
+  }
+
+  // 绘制不规则双湾手绘海岛轮廓（西侧花田岬角 + 东北天鹅湖湾 + 东南海港半岛 + 南侧沙滩湾）
+  function traceIslandPath(ctx, dy = 0) {
+    ctx.beginPath();
+    ctx.moveTo(118, 128 + dy);
+    ctx.bezierCurveTo(220, 36 + dy, 390, 56 + dy, 540, 42 + dy);
+    ctx.bezierCurveTo(720, 26 + dy, 930, 44 + dy, 1045, 118 + dy);
+    ctx.bezierCurveTo(1122, 172 + dy, 1085, 265 + dy, 1055, 325 + dy);
+    ctx.bezierCurveTo(1098, 405 + dy, 1105, 505 + dy, 990, 558 + dy);
+    ctx.bezierCurveTo(850, 616 + dy, 710, 578 + dy, 580, 594 + dy);
+    ctx.bezierCurveTo(430, 612 + dy, 230, 598 + dy, 145, 535 + dy);
+    ctx.bezierCurveTo(58, 468 + dy, 92, 368 + dy, 78, 295 + dy);
+    ctx.bezierCurveTo(64, 222 + dy, 66, 172 + dy, 118, 128 + dy);
+    ctx.closePath();
   }
 
   function normalizeAllParkAnimals() {
@@ -262,7 +283,7 @@ const BASE_PARK = (() => {
 
   function drawParkedTank(ctx, nowSec) {
     const skin = TANK_SKINS[save.skin || 0] || TANK_SKINS[0];
-    const tx = 450, ty = 446;
+    const tx = TANK_X, ty = TANK_Y;
     const onboard = save.rescued || [];
     const chug = Math.sin(nowSec * 14) * 1.1;
 
@@ -305,37 +326,125 @@ const BASE_PARK = (() => {
     const nowSec = now / 1000;
     const ctx = pctx;
 
-    // 1. 海洋 + 小帆船 + 绿岛 + 小路 + 野花 + 摇曳树冠
+    // 1. 碧海 + 帆船 + 不规则双湾绿岛 + 蜿蜒石子步道 + 天鹅湖拱桥 + 中央音乐喷泉 + 东南小码头
     ctx.fillStyle = '#39aecb';
     ctx.fillRect(0, 0, PW, PH);
-    for (let i = 0; i < 30; i++) {
-      rRect(ctx, ((i * 193) % (PW - 40)) + Math.sin(nowSec * 1.5 + i) * 9, (i * 89) % (PH - 20), 28, 4, 2, '#ffffff48');
+    for (let i = 0; i < 38; i++) {
+      rRect(ctx, ((i * 211) % (PW - 40)) + Math.sin(nowSec * 1.5 + i) * 10, (i * 97) % (PH - 20), 30, 4, 2, '#ffffff48');
     }
-    txt(ctx, '⛵', ((nowSec * 36) % (PW + 80)) - 40, 12 + Math.sin(nowSec * 3) * 2, 18, '#fff', '');
+    txt(ctx, '⛵', ((nowSec * 34) % (PW + 80)) - 40, 20 + Math.sin(nowSec * 3) * 2, 20, '#fff', '');
 
-    rRect(ctx, 26, 28, PW - 52, PH - 48, 54, '#c49052', '#a3eddf', 8);
-    rRect(ctx, 26, 20, PW - 52, PH - 48, 54, '#88d26c', '#ffe4a5', 8);
-
-    ctx.strokeStyle = '#f3d28e';
-    ctx.lineWidth = 22;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(450, 445); ctx.lineTo(450, 118);
-    ctx.moveTo(165, 135); ctx.lineTo(735, 135);
-    ctx.moveTo(165, 315); ctx.lineTo(735, 315);
+    // 岛屿礁石底座 + 浅绿海浪描边
+    traceIslandPath(ctx, 14);
+    ctx.fillStyle = '#c49052';
+    ctx.fill();
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = '#a3eddfaa';
     ctx.stroke();
 
-    for (const [fx, fy, col] of [[250, 195, '#ff85c0'], [650, 195, '#ffce44'], [255, 390, '#fffce8'], [645, 390, '#a78bfa'], [360, 260, '#ffce44'], [540, 260, '#ff85c0']]) {
-      circ(ctx, fx, fy, 4.5, col);
-      circ(ctx, fx, fy, 2, '#f59e0b');
+    // 主绿岛 + 暖金沙滩岸线
+    traceIslandPath(ctx, 0);
+    ctx.fillStyle = '#88d26c';
+    ctx.fill();
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = '#ffe4a5';
+    ctx.stroke();
+
+    // 西南暖金沙滩浅湾
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(260, 548, 125, 34, 0.14, 0, Math.PI * 2);
+    ctx.fillStyle = '#fde6a8cc';
+    ctx.fill();
+    ctx.restore();
+
+    // 蜿蜒曲线石子小路网（环喷泉、绕花田、过天鹅湖拱桥、通东南小码头！）
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const drawWindingPaths = (col, lw) => {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = lw;
+      ctx.beginPath();
+      // 南门 -> 中央涂装广场 -> 游乐场（微弯 S 形）
+      ctx.moveTo(TANK_X, TANK_Y - 12);
+      ctx.bezierCurveTo(540, 465, 625, 420, 575, 345);
+      ctx.bezierCurveTo(525, 265, 595, 205, 560, 132);
+      // 涂装广场 -> 西侧音乐喷泉 -> 车库 & 金币银行
+      ctx.moveTo(575, 345);
+      ctx.quadraticCurveTo(475, 335, 395, 290);
+      ctx.quadraticCurveTo(285, 250, 215, 170);
+      ctx.moveTo(395, 290);
+      ctx.quadraticCurveTo(275, 345, 225, 425);
+      // 游乐场 -> 车库（北侧弧形花园小径）
+      ctx.moveTo(560, 132);
+      ctx.quadraticCurveTo(380, 95, 215, 170);
+      // 涂装广场 -> 跨过天鹅湖拱桥 -> 修理厂 & 冰冻塔 -> 东南小码头
+      ctx.moveTo(575, 345);
+      ctx.quadraticCurveTo(685, 300, 775, 255);
+      ctx.quadraticCurveTo(855, 205, 920, 155);
+      ctx.moveTo(775, 255);
+      ctx.quadraticCurveTo(875, 325, 930, 420);
+      ctx.quadraticCurveTo(995, 465, 1055, 505);
+      ctx.stroke();
+    };
+    drawWindingPaths('#cfa463', 28);
+    drawWindingPaths('#f5dba0', 22);
+    ctx.restore();
+
+    // 中央西侧「音乐喷泉花园广场」(395, 290)
+    circ(ctx, 395, 290, 46, '#f6e4b8', '#cfa463', 3);
+    circ(ctx, 395, 290, 26, '#e2e8f0', '#64748b', 2.5);
+    circ(ctx, 395, 290, 20, '#38bdf8', '#bae6fd', 2);
+    circ(ctx, 395, 290, 8 + ((nowSec * 12) % 10), '#0000', 'rgba(255,255,255,0.65)', 1.8);
+    circ(ctx, 395, 286 - Math.abs(Math.sin(nowSec * 5)) * 5, 5, '#e0f2fe', '#fff', 1.5);
+
+    // 东北「天鹅湖」+ 拱形木桥 + 两只戏水白天鹅 (775, 255)
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(775, 255, 88, 52, -0.18, 0, Math.PI * 2);
+    ctx.fillStyle = '#48b8d6';
+    ctx.fill();
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#b3f3ebcc';
+    ctx.stroke();
+    ctx.restore();
+    for (const [lx, ly] of [[728, 238], [824, 274], [748, 284]]) {
+      circ(ctx, lx, ly, 9, '#2f9e44', '#166534', 1.5);
+      circ(ctx, lx + 2, ly - 2, 2.5, '#f472b6');
+    }
+    txt(ctx, '🦢', 735 + Math.sin(nowSec * 1.4) * 14, 264 + Math.cos(nowSec * 1.2) * 5, 20, '#fff', '');
+    // 跨湖弧形小木桥
+    ctx.save();
+    ctx.translate(775, 255);
+    ctx.rotate(-0.48);
+    rRect(ctx, -46, -18, 92, 36, 7, '#c87d3b', '#4f2a10', 2.5);
+    for (let bi = -36; bi <= 36; bi += 14) rRect(ctx, bi - 5, -15, 10, 30, 2, '#eba760', '#7c4a26', 1.2);
+    rRect(ctx, -48, -21, 96, 6, 3, '#8c5223', '#4f2a10', 1.5);
+    rRect(ctx, -48, 15, 96, 6, 3, '#8c5223', '#4f2a10', 1.5);
+    ctx.restore();
+
+    // 东南海港「木栈道小码头」+ 摇晃小帆船 (1055, 505)
+    ctx.save();
+    ctx.translate(1055, 505);
+    ctx.rotate(0.45);
+    rRect(ctx, -20, -14, 78, 28, 5, '#b8783f', '#4f2a10', 2.5);
+    for (let di = -10; di <= 46; di += 14) rRect(ctx, di, -12, 10, 24, 2, '#dfa167', '#7c4a26', 1.2);
+    ctx.restore();
+    txt(ctx, '⛵', 1112, 540 + Math.sin(nowSec * 3.2) * 4, 24, '#fff', '');
+
+    // 花坛野花与岛屿树林点缀
+    for (const [fx, fy, col] of [[155, 275, '#ff85c0'], [310, 128, '#ffce44'], [465, 215, '#fffce8'], [345, 485, '#a78bfa'], [680, 130, '#ff85c0'], [710, 480, '#ffce44'], [995, 285, '#ff85c0'], [845, 515, '#fffce8']]) {
+      circ(ctx, fx, fy, 5, col);
+      circ(ctx, fx, fy, 2.2, '#f59e0b');
     }
 
-    for (const [tx, ty] of [[68, 74], [832, 74], [68, 420], [832, 420], [310, 58], [590, 58]]) {
+    for (const [tx, ty] of [[126, 158], [1022, 155], [142, 468], [998, 465], [385, 86], [760, 82], [440, 545], [785, 535]]) {
       const sway = Math.sin(nowSec * 2.2 + tx * 0.03) * 3;
-      circ(ctx, tx, ty + 6, 16, '#22453730');
+      circ(ctx, tx, ty + 6, 17, '#22453730');
       rRect(ctx, tx - 4, ty - 6, 8, 18, 3, '#945333');
-      circ(ctx, tx + sway, ty - 10, 18, '#328b55');
-      circ(ctx, tx - 3 + sway * 1.2, ty - 14, 13, '#57af55');
+      circ(ctx, tx + sway, ty - 10, 19, '#328b55');
+      circ(ctx, tx - 3 + sway * 1.2, ty - 14, 14, '#57af55');
     }
 
     // 2. 6 座动态建筑
@@ -387,8 +496,10 @@ const BASE_PARK = (() => {
         spawnGlyph(s.x, s.y - 10, moodGlyphs[Math.floor(Math.random() * moodGlyphs.length)]);
       }
 
-      // 如果草地上有泡泡，小动物主动追着去戳！
-      const nearBubble = bubbles.length ? bubbles.reduce((best, b) => (Math.hypot(b.x - s.x, b.y - s.y) < Math.hypot(best.x - s.x, best.y - s.y) ? b : best), bubbles[0]) : null;
+      // 如果草地上有非挑战普通泡泡，小动物追着戳；挑战期间改为欢呼蹦跳不抢小朋友的题！
+      const nearBubble = (!bubbleRound && bubbles.length)
+        ? bubbles.reduce((best, b) => (Math.hypot(b.x - s.x, b.y - s.y) < Math.hypot(best.x - s.x, best.y - s.y) ? b : best), bubbles[0])
+        : null;
       if (nearBubble && Math.hypot(nearBubble.x - s.x, nearBubble.y - s.y) < 180) {
         s.tx = nearBubble.x;
         s.ty = nearBubble.y;
@@ -445,23 +556,50 @@ const BASE_PARK = (() => {
       }
     }
 
-    // 5. 彩色肥皂泡泡（飘浮摇摆，点一下直接戳破！）
+    // 5. 🫧 彩色形状/数字规律泡泡（园内轻柔回弹不乱飞走，戳对掉 1 角，全部戳对发 5 角大红包！）
     for (const bb of bubbles) {
       bb.age += dt;
-      bb.x += Math.sin(nowSec * 2.5 + bb.ph) * 24 * dt + bb.vx * dt;
+      bb.wob = Math.max(0, (bb.wob || 0) - dt);
+      bb.x += bb.vx * dt + Math.sin(nowSec * 2 + bb.ph) * 14 * dt;
       bb.y += bb.vy * dt;
-      if (bb.age > 9 || bb.y < 30) bb.popped = true;
+      if (bb.x < 120 || bb.x > PW - 120) bb.vx = -bb.vx;
+      if (bb.y < 105 || bb.y > PH - 135) bb.vy = -bb.vy;
+      bb.x = clamp(bb.x, 118, PW - 118);
+      bb.y = clamp(bb.y, 102, PH - 132);
       if (bb.popped) continue;
-      circ(ctx, bb.x, bb.y, bb.r, 'rgba(186, 230, 253, 0.38)', bb.col, 2.2);
-      circ(ctx, bb.x - bb.r * 0.32, bb.y - bb.r * 0.32, bb.r * 0.28, 'rgba(255,255,255,0.85)');
+
+      const shakeX = bb.wob > 0 ? Math.sin(nowSec * 45) * 6 : 0;
+      const bx = bb.x + shakeX, by = bb.y;
+      circ(ctx, bx, by, bb.r, 'rgba(255, 253, 244, 0.78)', bb.col, 3.2);
+      circ(ctx, bx - bb.r * 0.34, by - bb.r * 0.34, bb.r * 0.25, 'rgba(255,255,255,0.9)');
+
+      // 在泡泡正中画清晰大号几何图形或数字
+      if (bb.token === 'tri') {
+        ctx.fillStyle = '#ef4444'; ctx.strokeStyle = '#4f2a10'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(bx, by - 14); ctx.lineTo(bx + 15, by + 11); ctx.lineTo(bx - 15, by + 11); ctx.closePath(); ctx.fill(); ctx.stroke();
+      } else if (bb.token === 'cir') {
+        circ(ctx, bx, by, 13, '#38bdf8', '#4f2a10', 2.2);
+      } else if (bb.token === 'sq') {
+        rRect(ctx, bx - 12, by - 12, 24, 24, 4, '#22c55e', '#4f2a10', 2.2);
+      } else if (bb.token === 'star') {
+        txt(ctx, '⭐', bx, by + 1, 24, '#f59e0b', '');
+      } else if (bb.token !== undefined) {
+        txt(ctx, String(bb.token), bx, by + 1, 24, '#3f220f', '');
+      }
     }
     bubbles = bubbles.filter((b) => !b.popped);
+
+    // 泡泡规律挑战横幅（点一下重听真人语音题目）
+    if (bubbleRound && bubbles.length) {
+      rRect(ctx, PW / 2 - 210, 14, 420, 40, 20, '#fdf6e3f2', '#4f2a10', 3);
+      txt(ctx, `🫧 ${bubbleRound.challenge.label} · 剩 ${bubbleRound.remaining} 个 · 🔊`, PW / 2, 35, 16, '#3f220f', '');
+    }
 
     // 6. 3 合 1 彩虹进化旋涡演出！
     if (evolveAnim) {
       evolveAnim.age += dt;
       const k = clamp(evolveAnim.age / evolveAnim.dur, 0, 1);
-      const cx = 450, cy = 265;
+      const cx = PW / 2, cy = PH / 2 - 15;
       const radius = (1 - k) * 95;
       circ(ctx, cx, cy, 34 + k * 42, 'rgba(255, 223, 73, 0.32)', '#ffce44', 4);
       for (let i = 0; i < 3; i++) {
@@ -555,9 +693,9 @@ const BASE_PARK = (() => {
     store();
     batch.forEach((animal, idx) => {
       const dest = pickMeadowSpot();
-      dropAnims.push({ animal, sx: 450, sy: 446, tx: dest.x, ty: dest.y, age: -idx * 0.14, dur: 0.72, done: false });
+      dropAnims.push({ animal, sx: TANK_X, sy: TANK_Y, tx: dest.x, ty: dest.y, age: -idx * 0.14, dur: 0.72, done: false });
     });
-    spawnConfetti(450, 430, 26);
+    spawnConfetti(TANK_X, TANK_Y - 16, 26);
     AUDIO.playSfx('sfx-coin', 0.85);
     AUDIO.playVoice('v-base-dropoff', { force: true });
     updateBaseHeader();
@@ -565,22 +703,29 @@ const BASE_PARK = (() => {
   }
 
   function blowBubbles() {
-    const cols = ['#ff85c0', '#60efff', '#ffce44', '#7dff8a', '#c56cf0'];
-    for (let i = 0; i < 14; i++) {
+    const round = generateBubbleRound(bubbleRoundIdx++);
+    bubbleRound = { challenge: round.challenge, remaining: round.targetCount, bonus: round.bonus };
+    bubbles = [];
+    const cols = ['#ef4444', '#38bdf8', '#f59e0b', '#22c55e', '#a855f7'];
+    round.tokens.forEach((token, i) => {
+      const colIdx = i % 5;
+      const rowIdx = Math.floor(i / 5);
       bubbles.push({
-        x: 130 + Math.random() * 640,
-        y: 350 + Math.random() * 80,
-        vx: (Math.random() - 0.5) * 18,
-        vy: -26 - Math.random() * 24,
-        r: 13 + Math.random() * 9,
+        x: 210 + colIdx * 185 + (Math.random() - 0.5) * 44,
+        y: 170 + rowIdx * 180 + (Math.random() - 0.5) * 38,
+        vx: (Math.random() - 0.5) * 34,
+        vy: (Math.random() - 0.5) * 28,
+        r: 30,
         col: cols[i % cols.length],
+        token,
         ph: Math.random() * 6,
         age: 0,
+        wob: 0,
         popped: false,
       });
-    }
+    });
     AUDIO.playSfx('sfx-select', 0.75);
-    AUDIO.playVoice('v-park-bubble', { cooldownMs: 4500 });
+    AUDIO.playVoice(round.challenge.voice, { force: true });
   }
 
   function triggerEvolve() {
@@ -769,17 +914,48 @@ const BASE_PARK = (() => {
       return;
     }
 
-    // 2. 点到彩色泡泡 -> 啪一声戳破！
+    // 1.5 点到顶部泡泡挑战横幅 -> 重听语音题目！
+    if (bubbleRound && Math.abs(x - PW / 2) < 215 && y < 60) {
+      AUDIO.playVoice(bubbleRound.challenge.voice, { force: true });
+      return;
+    }
+
+    // 2. 点到彩色泡泡 -> 校验形状/数字规律！戳对掉 1 角，全对发 5 角大红包！
     const bub = bubbles.find((b) => Math.hypot(x - b.x, y - b.y) < b.r + 14);
     if (bub) {
-      bub.popped = true;
-      AUDIO.playSfx('sfx-select', 0.6);
-      spawnConfetti(bub.x, bub.y, 8);
+      if (!bubbleRound || matchesBubbleChallenge(bubbleRound.challenge, bub.token)) {
+        bub.popped = true;
+        save.cash += 10;
+        store();
+        AUDIO.playSfx('sfx-coin', 0.75);
+        spawnConfetti(bub.x, bub.y, 12);
+        spawnGlyph(bub.x, bub.y, '+1角');
+        if (bubbleRound) {
+          bubbleRound.remaining = Math.max(0, bubbleRound.remaining - 1);
+          if (bubbleRound.remaining === 0) {
+            const bonus = bubbleRound.bonus || 50;
+            save.cash += bonus;
+            store();
+            bubbleRound = null;
+            bubbles = [];
+            spawnConfetti(PW / 2, PH / 2 - 40, 36);
+            spawnGlyph(PW / 2, PH / 2 - 60, `🎉 全戳对 +${money(bonus)}`);
+            AUDIO.playSfx('sfx-win', 0.9);
+            AUDIO.playVoice('v-bub-win', { force: true });
+          }
+        }
+        updateBaseHeader();
+        hud();
+      } else {
+        bub.wob = 0.45;
+        AUDIO.playSfx('sfx-bounce', 0.65);
+        spawnGlyph(bub.x, bub.y - 10, '不对哦');
+      }
       return;
     }
 
     // 3. 点门口坦克 -> 放小动物下车！
-    if (Math.hypot(x - 450, y - 446) < 76 && (save.rescued || []).length > 0) {
+    if (Math.hypot(x - TANK_X, y - TANK_Y) < 80 && (save.rescued || []).length > 0) {
       dropOffAnimals();
       return;
     }
@@ -836,6 +1012,153 @@ const BASE_PARK = (() => {
         }
       });
     }
+  }
+
+  // 🎪 魔法多维分类秀：同一组 8 件玩具，连续换不同维度（颜色→能不能吃→形状/大小/翅膀）装进双色魔法小火车！
+  function openSortGame() {
+    stopLoop();
+    const set = MULTI_SORT_SETS[sortRoundIdx++ % MULTI_SORT_SETS.length];
+    let ruleIdx = 0;
+    let remaining = [...set.items].sort(() => Math.random() - 0.5);
+    let selectedId = remaining[0]?.id || null;
+    let carA = [];
+    let carB = [];
+    let roundDone = false;
+    let setDone = false;
+
+    const curRule = () => set.rules[ruleIdx];
+    AUDIO.playVoice(curRule().voice, { force: true });
+
+    const switchDimension = (nextIdx, announceFlip = true) => {
+      ruleIdx = nextIdx % set.rules.length;
+      remaining = [...set.items].sort(() => Math.random() - 0.5);
+      selectedId = remaining[0]?.id || null;
+      carA = [];
+      carB = [];
+      roundDone = false;
+      setDone = false;
+      const r = curRule();
+      if (announceFlip) {
+        AUDIO.playVoiceSequence(['v-sort-magic-flip', r.voice], { force: true });
+      } else {
+        AUDIO.playVoice(r.voice, { force: true });
+      }
+      redraw(false);
+    };
+
+    const redraw = (shakeWrong = false) => {
+      const rule = curRule();
+      show(`🎪 魔法分类秀 · ${set.title}`);
+
+      // 顶部魔法变身维度条（高亮展示同一堆玩具可以按哪些不同方式分！）
+      const dimBar = document.createElement('div');
+      dimBar.className = 'sort-dim-bar';
+      set.rules.forEach((r, idx) => {
+        const pill = document.createElement('button');
+        pill.type = 'button';
+        pill.className = 'sort-dim-pill' + (idx === ruleIdx ? ' active' : '');
+        pill.textContent = `✨ 第${idx + 1}变 · ${r.label}`;
+        pill.onclick = () => switchDimension(idx, false);
+        dimBar.append(pill);
+      });
+      panel.append(dimBar);
+
+      const stageWrap = document.createElement('div');
+      stageWrap.className = 'sort-stage';
+
+      // 活态玩具舞台：8 件玩具全部摊开在舞台上，点选任意一只（默认自动选中下一只）再点下方小火车车厢！
+      if (!roundDone) {
+        const toyWall = document.createElement('div');
+        toyWall.className = 'toy-wall' + (shakeWrong ? ' shake' : '');
+        for (const item of remaining) {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'toy-chip' + (item.id === selectedId ? ' picked' : '');
+          card.innerHTML = `<span class="toy-chip-ico">${item.icon}</span><small>${item.name}</small>`;
+          card.onclick = () => {
+            selectedId = item.id;
+            AUDIO.playSfx('sfx-select', 0.6);
+            redraw(false);
+          };
+          toyWall.append(card);
+        }
+        stageWrap.append(toyWall);
+      } else {
+        const winBanner = document.createElement('div');
+        winBanner.className = 'sort-spotlight';
+        const hasNextRule = ruleIdx + 1 < set.rules.length;
+        winBanner.innerHTML = hasNextRule
+          ? `<span class="sort-big-ico">🪄</span><b class="sort-big-name">「${rule.label}」全装车啦 +${money(100)}！</b><small style="color:#7c4a21;">同一批玩具，马上变身换种新分法！</small>`
+          : `<span class="sort-big-ico">🎉</span><b class="sort-big-name">多维分类大师！奖 ${money(set.reward)}</b>`;
+        stageWrap.append(winBanner);
+      }
+
+      // 两节彩色魔法小火车车厢（左车厢 vs 右车厢）
+      const crates = document.createElement('div');
+      crates.className = 'sort-crates';
+      for (const side of ['a', 'b']) {
+        const meta = rule[side];
+        const list = side === 'a' ? carA : carB;
+        const carBtn = document.createElement('button');
+        carBtn.type = 'button';
+        carBtn.className = 'sort-crate-btn train-car';
+        carBtn.style.background = `linear-gradient(180deg, ${meta.bg}ee 0%, ${meta.bg} 100%)`;
+        carBtn.disabled = roundDone;
+        carBtn.innerHTML = `
+          <span class="sort-crate-title">${meta.icon} ${meta.name}</span>
+          <div class="sort-crate-items">${list.length ? list.map((x) => x.icon).join(' ') : '<span style="font-size:13px;opacity:0.9;">🚂 点我装上车</span>'}</div>
+          <div class="train-wheels"><i></i><i></i><i></i></div>
+        `;
+        carBtn.onclick = () => {
+          const item = remaining.find((x) => x.id === selectedId) || remaining[0];
+          if (!item) return;
+          if (checkMultiSort(item, rule, side)) {
+            if (side === 'a') carA.push(item);
+            else carB.push(item);
+            remaining = remaining.filter((x) => x.id !== item.id);
+            selectedId = remaining[0]?.id || null;
+            AUDIO.playSfx('sfx-coin', 0.78);
+            if (remaining.length === 0) {
+              roundDone = true;
+              const isLast = ruleIdx + 1 >= set.rules.length;
+              const reward = isLast ? set.reward : 100;
+              save.cash += reward;
+              store();
+              hud();
+              AUDIO.playSfx('sfx-win', 0.9);
+              if (isLast) {
+                setDone = true;
+                AUDIO.playVoice('v-sort-win', { force: true });
+              } else {
+                AUDIO.playVoice('v-sort-magic-flip', { force: true });
+              }
+            }
+            redraw(false);
+          } else {
+            AUDIO.playSfx('sfx-bounce', 0.7);
+            AUDIO.playVoice('v-sort-wrong', { cooldownMs: 2500 });
+            redraw(true);
+          }
+        };
+        crates.append(carBtn);
+      }
+      stageWrap.append(crates);
+      panel.append(stageWrap);
+
+      const actions = document.createElement('div');
+      actions.className = 'dialog-actions';
+      if (roundDone && !setDone) {
+        btn(actions, `🪄 魔法变身：${set.rules[ruleIdx + 1].label}！`, () => switchDimension(ruleIdx + 1, false), true);
+      } else if (setDone) {
+        btn(actions, '🎲 换一组新玩具', openSortGame, true);
+      } else {
+        btn(actions, '🔊 听分类规则', () => AUDIO.playVoice(rule.voice, { force: true }));
+      }
+      btn(actions, '⬅️ 回乐园', () => open(backFn, -1));
+      panel.append(actions);
+    };
+
+    redraw(false);
   }
 
   // 📖 动物图鉴（8 种小动物收藏墙，显示累计救回数量、最高星级与吐钱能力）
@@ -908,6 +1231,9 @@ const BASE_PARK = (() => {
     syncSprites();
 
     show('🏠 小动物乐园');
+    panel.classList.add('park-dialog');
+    bubbleRound = null;
+    bubbles = [];
 
     const stat = document.createElement('div');
     stat.id = 'base-stat';
@@ -956,8 +1282,9 @@ const BASE_PARK = (() => {
     evoBtn.id = 'base-evolve-btn';
     evoBtn.className = 'evolve-btn';
     btn(actions, '🧺 分零食', openFeedGame);
-    btn(actions, '📖 图鉴', openCodex);
+    btn(actions, '📦 分类箱', openSortGame);
     btn(actions, '🫧 吹泡泡', blowBubbles);
+    btn(actions, '📖 图鉴', openCodex);
     btn(actions, '🛒 仓库', () => { stopLoop(); shop(); });
     btn(actions, '⬅️ 返回', () => { stopLoop(); backFn(); });
     panel.append(actions);
@@ -979,5 +1306,5 @@ const BASE_PARK = (() => {
     rafId = requestAnimationFrame(renderPark);
   }
 
-  return { open, stopLoop, dropOffAnimals, openFeedGame, openCodex, triggerEvolve, blowBubbles };
+  return { open, stopLoop, dropOffAnimals, openFeedGame, openSortGame, openCodex, triggerEvolve, blowBubbles };
 })();

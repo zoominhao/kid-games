@@ -9,6 +9,7 @@ let save = {
   rescued: [],     // 当前坐在坦克/拖车上的小动物 [{ icon, name }]
   parkAnimals: [], // 已放回基地乐园安家的小动物 [{ icon, name, lv, exp, stars }]
   codexCounts: {}, // 图鉴累计救回统计 { '🐰': 3, ... }
+  poemIdx: 0,      // 小学生必背 75 首古诗进度序号
   skin: 0,         // 坦克涂装皮肤 id
   sound: true,
   homes: [],
@@ -215,12 +216,12 @@ function bindControls() {
     }
   };
 
-  // 点击古诗卷轴重听真人朗读
+  // 点击古诗卷轴重听真人/语音朗读
   const poemScrollEl = $('poem-scroll');
   if (poemScrollEl) {
     poemScrollEl.onclick = () => {
       unlock();
-      if (poemStage?.poem?.voice) AUDIO.playVoice(poemStage.poem.voice, { force: true });
+      if (poemStage?.poem) AUDIO.speakPoem(poemStage.poem);
     };
   }
 
@@ -467,7 +468,7 @@ function renderPoemScroll() {
   }
   el.hidden = false;
   const line = poemStage.poem.lines[poemStage.lineIdx] || '';
-  $('poem-title').textContent = `📜 《${poemStage.poem.title}》· ${poemStage.poem.author}（${poemStage.lineIdx + 1}/2）`;
+  $('poem-title').textContent = `📜 破封印《${poemStage.poem.title}》· ${poemStage.poem.grade}年级（${poemStage.lineIdx + 1}/2）`;
   const slotsEl = $('poem-slots');
   const key = `${poemStage.poem.id}-${poemStage.lineIdx}-${poemStage.charIdx}`;
   if (slotsEl.dataset.key === key) return;
@@ -617,6 +618,7 @@ function offerPerks(previous = []) {
 
 function show(title, desc = '') {
   resetControls();
+  panel.classList.remove('park-dialog');
   panel.replaceChildren();
   const h = document.createElement('h2');
   h.textContent = title;
@@ -906,8 +908,33 @@ function base(back) {
   BASE_PARK.open(back);
 }
 
+function openPoemCatalogModal() {
+  show(`📜 小学生必背古诗 75 首（当前第 ${(save.poemIdx || 0) + 1}/75 首）`, '选一个年级，直接在当前地图升起汉字靶练习！');
+  const gradeRow = document.createElement('div');
+  gradeRow.className = 'dialog-actions';
+  for (let g = 1; g <= 6; g++) {
+    const list = POEM_CATALOG.filter((pm) => pm.grade === g);
+    btn(gradeRow, `${g}年级 (${list.length}首)`, () => {
+      const picked = rand(list);
+      resume();
+      ready = true;
+      startGatePoemSeal(picked, true);
+    });
+  }
+  panel.append(gradeRow);
+  const actions = document.createElement('div');
+  actions.className = 'dialog-actions';
+  btn(actions, '🎲 随机一首马上打靶', () => {
+    resume();
+    ready = true;
+    startGatePoemSeal(rand(POEM_CATALOG), true);
+  }, true);
+  btn(actions, '⬅️ 返回', pauseGame);
+  panel.append(actions);
+}
+
 function pauseGame() {
-  show(poemStage ? `📜 古诗靶场 · 《${poemStage.poem.title}》` : `🪖 第 ${save.n} 关 · ${info.name}`);
+  show(poemStage ? `📜 破封印 · 《${poemStage.poem.title}》` : `🪖 第 ${save.n} 关 · ${info.name}`);
   AUDIO.playVoice('v-pause-open', { cooldownMs: 3000 });
   panel.append(makeWalletStrip());
   const actions = document.createElement('div');
@@ -920,15 +947,7 @@ function pauseGame() {
     pauseGame();
   });
   if (!poemStage) {
-    btn(actions, '📜 古诗靶场', () => {
-      resume();
-      ready = true;
-      startPoemStage(POEM_STAGES[(save.n - 1) % POEM_STAGES.length], () => {
-        resume();
-        begin(true);
-        ready = true;
-      });
-    });
+    btn(actions, '📜 古诗75首靶场', openPoemCatalogModal);
   } else {
     btn(actions, '🪖 返回关卡', () => {
       resume();
@@ -974,42 +993,37 @@ function advanceToNextStage() {
 
 function finishPoemStage() {
   const ps = poemStage;
-  const poem = ps?.poem || POEM_STAGES[0];
-  const onNext = ps?.onNext;
+  const poem = ps?.poem || POEM_CATALOG[0];
   poemStage = null;
   gateOpen = false;
-  show(`📜 《${poem.title}》通关啦！`, `${poem.lines[0]}，${poem.lines[1]}。`);
+  show(`📜 《${poem.title}》破封成功！`, `${poem.lines[0]}，${poem.lines[1]}。`);
   panel.append(makeWalletStrip());
   const actions = document.createElement('div');
   actions.className = 'dialog-actions';
-  btn(actions, '🔊 再听一遍', () => AUDIO.playVoice(poem.voice, { force: true }));
-  btn(actions, '➡️ 继续冒险', () => {
-    if (onNext) onNext();
-    else advanceToNextStage();
+  btn(actions, '🔊 再听一遍', () => AUDIO.speakPoem(poem));
+  btn(actions, '🎲 再打一首古诗', () => {
+    resume();
+    ready = true;
+    startGatePoemSeal(rand(POEM_CATALOG), true);
+  });
+  btn(actions, '➡️ 回到战场', () => {
+    resume();
+    begin(true);
+    ready = true;
   }, true);
   panel.append(actions);
 }
 
 function victory() {
-  const hasPoemBonus = shouldRunPoemStage(save.n);
   show(save.n === 12 ? '🏆 全通关！' : `🎉 第 ${save.n} 关胜利！`);
   panel.append(makeWalletStrip());
   const actions = document.createElement('div');
   actions.className = 'dialog-actions';
-  if (hasPoemBonus) {
-    const pm = poemForStage(save.n);
-    btn(actions, `📜 古诗靶场《${pm.title}》`, () => {
-      completed = false;
-      resume();
-      ready = true;
-      startPoemStage(pm, advanceToNextStage);
-    }, true);
-  }
   if (save.rescued.length > 0) {
-    btn(actions, `🏠 回乐园放 ${save.rescued.length} 只下车`, () => BASE_PARK.open(victory), !hasPoemBonus);
+    btn(actions, `🏠 回乐园放 ${save.rescued.length} 只下车`, () => BASE_PARK.open(victory), true);
   }
-  btn(actions, '🛒 买炮弹', () => shop(), !hasPoemBonus && save.rescued.length === 0);
-  btn(actions, save.n === 12 ? '🔄 再玩一次' : `➡️ 开进第 ${save.n + 1} 关`, advanceToNextStage);
+  btn(actions, '🛒 买炮弹', () => shop(), save.rescued.length === 0);
+  btn(actions, save.n === 12 ? '🔄 再玩一次' : `➡️ 开进第 ${save.n + 1} 关`, advanceToNextStage, save.rescued.length === 0);
   if (save.rescued.length === 0) {
     btn(actions, '🏠 乐园基地', () => BASE_PARK.open(victory));
   }

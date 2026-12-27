@@ -357,7 +357,6 @@ function getTerrainCache(sc, layout) {
 
 // 4 大高辨识度地图核心地标（大风车 / 小红房子 / 许愿喷泉 / 大灯塔）+ 地面罗盘
 function drawCentralLandmark() {
-  if (poemStage) return;
   const sc = info.scene;
   const lm = info.landmark || LANDMARKS.windmill;
   const compass = usesCompass(save.n);
@@ -475,6 +474,14 @@ function drawArchGates() {
       const bob = Math.sin(t * 8) * 5;
       rect(-86 + bob, -16, 74, 32, 10, '#ffdf49', '#4f2a10', 2.5);
       text('下一关 ▶', -49 + bob, 1, 13.5, '#3f220f', '');
+    } else if (poemStage && !poemStage.done) {
+      // 📜 诗文封印状态：木栅栏闪耀金红封印符文，打对诗句震碎即开！
+      rect(-14, -44, 32, 88, 4, '#8c5223', '#4f2a10', 2.5);
+      for (let gy = -32; gy <= 32; gy += 16) line(-14, gy, 18, gy, '#4f2a10', 3);
+      const pulse = 0.65 + 0.35 * Math.sin(t * 6);
+      circle(2, 0, 22 + pulse * 4, `rgba(255, 223, 73, ${0.32 * pulse})`, '#ffdf49', 2.5);
+      rect(-76, -15, 64, 30, 10, '#fff7d6', '#b45309', 2.2);
+      text('📜 封印', -44, 1, 13, '#9a241b', '');
     } else {
       // 战斗未结束时，木制铁栅栏紧闭
       rect(-14, -44, 32, 88, 4, '#8c5223', '#4f2a10', 2.5);
@@ -601,18 +608,6 @@ function landscape() {
   const sc = info.scene;
   // 全屏无缝绿地/雪原/沙漠铺满底色，彻底告别大块海水留白！
   rect(-2500, -1600, 6400, 4200, 0, sc.ground);
-
-  if (poemStage) {
-    // 📜 古诗靶场专属开阔木艺草坪靶场
-    for (let x = 60; x < W - 40; x += 96) {
-      for (let y = 70; y < H - 40; y += 96) {
-        if ((x + y) % 192 === 0) rect(x - 44, y - 44, 96, 96, 0, '#ffffff0e');
-      }
-    }
-    rect(120, 195, W - 240, 325, 32, 'rgba(253, 246, 227, 0.28)', 'rgba(140, 82, 35, 0.35)', 4);
-    drawArchGates();
-    return;
-  }
 
   const lay = info.layout || MAP_LAYOUTS.twinRivers;
   const cached = getTerrainCache(sc, lay);

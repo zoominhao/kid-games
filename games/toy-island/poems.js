@@ -1,0 +1,148 @@
+// 部编版小学生必背古诗 75 首全量配置（1～6 年级循序渐进）
+// 每首包含：id、grade（年级）、title、author、lines（经典名句对偶）、distractors（干扰字）、voice（已有录音棚真人音轨键名）
+// 可随时在此配置文件增删、调序或定制指定年级诗单！
+
+const POEM_CATALOG = [
+  // ===== 一年级（启蒙短诗，节奏明快）=====
+  { id: 0,  grade: 1, title: '咏鹅',       author: '骆宾王', lines: ['白毛浮绿水', '红掌拨清波'],       distractors: ['青', '山', '风'], voice: 'v-poem-0' },
+  { id: 1,  grade: 1, title: '江南',       author: '汉乐府', lines: ['江南可采莲', '莲叶何田田'],       distractors: ['山', '水', '花'] },
+  { id: 2,  grade: 1, title: '画',         author: '王维',   lines: ['远看山有色', '近听水无声'],       distractors: ['鸟', '树', '石'], voice: 'v-poem-5' },
+  { id: 3,  grade: 1, title: '悯农（其二）', author: '李绅',   lines: ['锄禾日当午', '汗滴禾下土'],       distractors: ['米', '草', '天'], voice: 'v-poem-3' },
+  { id: 4,  grade: 1, title: '古朗月行',   author: '李白',   lines: ['小时不识月', '呼作白玉盘'],       distractors: ['星', '云', '风'] },
+  { id: 5,  grade: 1, title: '风',         author: '李峤',   lines: ['解落三秋叶', '能开二月花'],       distractors: ['雨', '雪', '云'] },
+  { id: 6,  grade: 1, title: '春晓',       author: '孟浩然', lines: ['春眠不觉晓', '处处闻啼鸟'],       distractors: ['雨', '叶', '虫'], voice: 'v-poem-2' },
+  { id: 7,  grade: 1, title: '赠汪伦',     author: '李白',   lines: ['桃花潭水深千尺', '不及汪伦送我情'], distractors: ['山', '风', '月'] },
+  { id: 8,  grade: 1, title: '静夜思',     author: '李白',   lines: ['床前明月光', '疑是地上霜'],       distractors: ['星', '花', '云'], voice: 'v-poem-1' },
+  { id: 9,  grade: 1, title: '寻隐者不遇', author: '贾岛',   lines: ['松下问童子', '言师采药去'],       distractors: ['竹', '石', '风'] },
+  { id: 10, grade: 1, title: '池上',       author: '白居易', lines: ['小娃撑小艇', '偷采白莲回'],       distractors: ['鱼', '水', '花'] },
+  { id: 11, grade: 1, title: '小池',       author: '杨万里', lines: ['小荷才露尖尖角', '早有蜻蜓立上头'], distractors: ['风', '雨', '鱼'] },
+
+  // ===== 二年级 =====
+  { id: 12, grade: 2, title: '梅花',       author: '王安石', lines: ['墙角数枝梅', '凌寒独自开'],       distractors: ['雪', '风', '竹'] },
+  { id: 13, grade: 2, title: '小儿垂钓',   author: '胡令能', lines: ['路人借问遥招手', '怕得鱼惊不应人'], distractors: ['水', '船', '风'] },
+  { id: 14, grade: 2, title: '登鹳雀楼',   author: '王之涣', lines: ['白日依山尽', '黄河入海流'],       distractors: ['江', '林', '月'], voice: 'v-poem-4' },
+  { id: 15, grade: 2, title: '望庐山瀑布', author: '李白',   lines: ['飞流直下三千尺', '疑是银河落九天'], distractors: ['云', '风', '石'] },
+  { id: 16, grade: 2, title: '江雪',       author: '柳宗元', lines: ['千山鸟飞绝', '万径人踪灭'],       distractors: ['水', '风', '云'] },
+  { id: 17, grade: 2, title: '夜宿山寺',   author: '李白',   lines: ['危楼高百尺', '手可摘星辰'],       distractors: ['月', '云', '风'] },
+  { id: 18, grade: 2, title: '敕勒歌',     author: '北朝民歌', lines: ['天苍苍野茫茫', '风吹草低见牛羊'], distractors: ['马', '山', '水'] },
+  { id: 19, grade: 2, title: '村居',       author: '高鼎',   lines: ['草长莺飞二月天', '拂堤杨柳醉春烟'], distractors: ['花', '云', '雨'] },
+  { id: 20, grade: 2, title: '咏柳',       author: '贺知章', lines: ['碧玉妆成一树高', '万条垂下绿丝绦'], distractors: ['花', '风', '春'] },
+  { id: 21, grade: 2, title: '赋得古原草送别', author: '白居易', lines: ['离离原上草', '一岁一枯荣'],     distractors: ['风', '花', '山'] },
+  { id: 22, grade: 2, title: '晓出净慈寺送林子方', author: '杨万里', lines: ['接天莲叶无穷碧', '映日荷花别样红'], distractors: ['水', '风', '云'] },
+  { id: 23, grade: 2, title: '绝句（两个黄鹂）', author: '杜甫', lines: ['两个黄鹂鸣翠柳', '一行白鹭上青天'], distractors: ['山', '水', '风'] },
+  { id: 24, grade: 2, title: '悯农（其一）', author: '李绅',   lines: ['春种一粒粟', '秋收万颗子'],       distractors: ['禾', '米', '田'] },
+
+  // ===== 三年级 =====
+  { id: 25, grade: 3, title: '所见',       author: '袁枚',   lines: ['牧童骑黄牛', '歌声振林樾'],       distractors: ['羊', '树', '风'] },
+  { id: 26, grade: 3, title: '山行',       author: '杜牧',   lines: ['停车坐爱枫林晚', '霜叶红于二月花'], distractors: ['云', '石', '风'] },
+  { id: 27, grade: 3, title: '赠刘景文',   author: '苏轼',   lines: ['一年好景君须记', '最是橙黄橘绿时'], distractors: ['春', '花', '风'] },
+  { id: 28, grade: 3, title: '夜书所见',   author: '叶绍翁', lines: ['萧萧梧叶送寒声', '江上秋风动客情'], distractors: ['雨', '月', '云'] },
+  { id: 29, grade: 3, title: '望天门山',   author: '李白',   lines: ['天门中断楚江开', '碧水东流至此回'], distractors: ['云', '风', '船'] },
+  { id: 30, grade: 3, title: '饮湖上初晴后雨', author: '苏轼', lines: ['欲把西湖比西子', '淡妆浓抹总相宜'], distractors: ['山', '风', '花'] },
+  { id: 31, grade: 3, title: '望洞庭',     author: '刘禹锡', lines: ['湖光秋月两相和', '潭面无风镜未磨'], distractors: ['山', '云', '水'] },
+  { id: 32, grade: 3, title: '早发白帝城', author: '李白',   lines: ['两岸猿声啼不住', '轻舟已过万重山'], distractors: ['水', '风', '云'] },
+  { id: 33, grade: 3, title: '采莲曲',     author: '王昌龄', lines: ['荷叶罗裙一色裁', '芙蓉向脸两边开'], distractors: ['水', '风', '花'] },
+  { id: 34, grade: 3, title: '绝句（迟日江山丽）', author: '杜甫', lines: ['迟日江山丽', '春风花草香'],     distractors: ['鸟', '水', '云'] },
+  { id: 35, grade: 3, title: '惠崇春江晚景', author: '苏轼',   lines: ['竹外桃花三两枝', '春江水暖鸭先知'], distractors: ['风', '云', '鱼'] },
+  { id: 36, grade: 3, title: '三衢道中',   author: '曾几',   lines: ['梅子黄时日日晴', '小溪泛尽却山行'], distractors: ['风', '云', '花'] },
+  { id: 37, grade: 3, title: '忆江南',     author: '白居易', lines: ['日出江花红胜火', '春来江水绿如蓝'], distractors: ['风', '山', '云'] },
+  { id: 38, grade: 3, title: '元日',       author: '王安石', lines: ['爆竹声中一岁除', '春风送暖入屠苏'], distractors: ['花', '灯', '雪'] },
+  { id: 39, grade: 3, title: '清明',       author: '杜牧',   lines: ['清明时节雨纷纷', '路上行人欲断魂'], distractors: ['风', '云', '花'] },
+  { id: 40, grade: 3, title: '九月九日忆山东兄弟', author: '王维', lines: ['独在异乡为异客', '每逢佳节倍思亲'], distractors: ['风', '月', '山'] },
+  { id: 41, grade: 3, title: '滁州西涧',   author: '韦应物', lines: ['独怜幽草涧边生', '上有黄鹂深树鸣'], distractors: ['风', '水', '花'] },
+  { id: 42, grade: 3, title: '大林寺桃花', author: '白居易', lines: ['人间四月芳菲尽', '山寺桃花始盛开'], distractors: ['风', '云', '雨'] },
+
+  // ===== 四年级 =====
+  { id: 43, grade: 4, title: '鹿柴',       author: '王维',   lines: ['空山不见人', '但闻人语响'],       distractors: ['风', '林', '水'] },
+  { id: 44, grade: 4, title: '暮江吟',     author: '白居易', lines: ['一道残阳铺水中', '半江瑟瑟半江红'], distractors: ['风', '月', '云'] },
+  { id: 45, grade: 4, title: '题西林壁',   author: '苏轼',   lines: ['横看成岭侧成峰', '远近高低各不同'], distractors: ['云', '水', '风'] },
+  { id: 46, grade: 4, title: '雪梅',       author: '卢钺',   lines: ['梅须逊雪三分白', '雪却输梅一段香'], distractors: ['风', '霜', '花'] },
+  { id: 47, grade: 4, title: '嫦娥',       author: '李商隐', lines: ['云母屏风烛影深', '长河渐落晓星沉'], distractors: ['月', '雨', '花'] },
+  { id: 48, grade: 4, title: '出塞',       author: '王昌龄', lines: ['秦时明月汉时关', '万里长征人未还'], distractors: ['风', '山', '马'] },
+  { id: 49, grade: 4, title: '凉州词（王翰）', author: '王翰', lines: ['葡萄美酒夜光杯', '欲饮琵琶马上催'], distractors: ['风', '月', '沙'] },
+  { id: 50, grade: 4, title: '夏日绝句',   author: '李清照', lines: ['生当作人杰', '死亦为鬼雄'],       distractors: ['山', '江', '风'] },
+  { id: 51, grade: 4, title: '别董大',     author: '高适',   lines: ['莫愁前路无知己', '天下谁人不识君'], distractors: ['风', '雪', '云'] },
+  { id: 52, grade: 4, title: '四时田园杂兴（其二十五）', author: '范成大', lines: ['梅子金黄杏子肥', '麦花雪白菜花稀'], distractors: ['风', '雨', '鸟'] },
+  { id: 53, grade: 4, title: '宿新市徐公店', author: '杨万里', lines: ['儿童急走追黄蝶', '飞入菜花无处寻'], distractors: ['风', '云', '鸟'] },
+  { id: 54, grade: 4, title: '清平乐·村居', author: '辛弃疾', lines: ['最喜小儿亡赖', '溪头卧剥莲蓬'],     distractors: ['水', '花', '风'] },
+  { id: 55, grade: 4, title: '江畔独步寻花', author: '杜甫',   lines: ['桃花一簇开无主', '可爱深红爱浅红'], distractors: ['风', '雨', '云'] },
+  { id: 56, grade: 4, title: '蜂',         author: '罗隐',   lines: ['采得百花成蜜后', '为谁辛苦为谁甜'], distractors: ['风', '蝶', '春'] },
+  { id: 57, grade: 4, title: '独坐敬亭山', author: '李白',   lines: ['相看两不厌', '只有敬亭山'],       distractors: ['云', '鸟', '风'] },
+  { id: 58, grade: 4, title: '芙蓉楼送辛渐', author: '王昌龄', lines: ['洛阳亲友如相问', '一片冰心在玉壶'], distractors: ['风', '雨', '山'] },
+  { id: 59, grade: 4, title: '塞下曲',     author: '卢纶',   lines: ['月黑雁飞高', '单于夜遁逃'],       distractors: ['雪', '风', '马'] },
+  { id: 60, grade: 4, title: '墨梅',       author: '王冕',   lines: ['不要人夸好颜色', '只留清气满乾坤'], distractors: ['风', '花', '雪'] },
+
+  // ===== 五、六年级 =====
+  { id: 61, grade: 5, title: '蝉',         author: '虞世南', lines: ['居高声自远', '非是藉秋风'],       distractors: ['树', '露', '云'] },
+  { id: 62, grade: 5, title: '乞巧',       author: '林杰',   lines: ['七夕今宵看碧霄', '牵牛织女渡河桥'], distractors: ['月', '星', '云'] },
+  { id: 63, grade: 5, title: '示儿',       author: '陆游',   lines: ['王师北定中原日', '家祭无忘告乃翁'], distractors: ['山', '江', '风'] },
+  { id: 64, grade: 5, title: '题临安邸',   author: '林升',   lines: ['山外青山楼外楼', '西湖歌舞几时休'], distractors: ['风', '水', '云'] },
+  { id: 65, grade: 5, title: '己亥杂诗',   author: '龚自珍', lines: ['我劝天公重抖擞', '不拘一格降人材'], distractors: ['风', '雷', '云'] },
+  { id: 66, grade: 5, title: '山居秋暝',   author: '王维',   lines: ['明月松间照', '清泉石上流'],       distractors: ['风', '竹', '云'] },
+  { id: 67, grade: 5, title: '枫桥夜泊',   author: '张继',   lines: ['月落乌啼霜满天', '江枫渔火对愁眠'], distractors: ['风', '钟', '船'] },
+  { id: 68, grade: 5, title: '渔歌子',     author: '张志和', lines: ['西塞山前白鹭飞', '桃花流水鳜鱼肥'], distractors: ['风', '雨', '云'] },
+  { id: 69, grade: 5, title: '从军行',     author: '王昌龄', lines: ['黄沙百战穿金甲', '不破楼兰终不还'], distractors: ['风', '雪', '马'] },
+  { id: 70, grade: 5, title: '秋夜将晓出篱门迎凉有感', author: '陆游', lines: ['三万里河东入海', '五千仞岳上摩天'], distractors: ['风', '云', '山'] },
+  { id: 71, grade: 5, title: '闻官军收河南河北', author: '杜甫', lines: ['白日放歌须纵酒', '青春作伴好还乡'], distractors: ['风', '花', '云'] },
+  { id: 72, grade: 6, title: '宿建德江',   author: '孟浩然', lines: ['野旷天低树', '江清月近人'],       distractors: ['风', '舟', '云'] },
+  { id: 73, grade: 6, title: '六月二十七日望湖楼醉书', author: '苏轼', lines: ['黑云翻墨未遮山', '白雨跳珠乱入船'], distractors: ['风', '水', '雷'] },
+  { id: 74, grade: 6, title: '江南春',     author: '杜牧',   lines: ['千里莺啼绿映红', '水村山郭酒旗风'], distractors: ['云', '雨', '花'] },
+];
+
+// 按闯关序号循环取出小学生必背古诗（从一年级开始循序渐进，支持任意长度配置）
+function pickCatalogPoem(index = 0) {
+  const n = POEM_CATALOG.length;
+  return POEM_CATALOG[((index % n) + n) % n];
+}
+
+// 在当前战场实景开阔地安全生成「过关诗文木靶」（自动避开当前地形障碍、河道与中央地标，自然融入每一关场景！）
+function buildScenePoemTargets(poem, lineIdx = 0, obstacleBlocks = []) {
+  const line = (poem.lines && poem.lines[lineIdx]) || poem.lines[0];
+  const chars = [...line];
+  const items = chars.map((ch, idx) => ({ char: ch, needed: true, orderIdx: idx }));
+  const distCount = chars.length <= 5 ? 2 : 1; // 5言放7靶、7言放8靶，保持场景清爽不拥挤
+  let addedDist = 0;
+  for (const d of poem.distractors || []) {
+    if (addedDist >= distCount) break;
+    if (!chars.includes(d)) {
+      items.push({ char: d, needed: false, orderIdx: -1 });
+      addedDist++;
+    }
+  }
+
+  // 分布在当前地图东半区与四周开阔草地的 24 个候选立靶点（优先靠近东侧石拱封印门，确保全部 6 套地形均 >= 12 个零障碍点）
+  const candidates = [
+    [950, 200], [950, 610], [890, 320], [890, 495],
+    [740, 195], [740, 625], [640, 200], [640, 625],
+    [520, 195], [520, 625], [355, 200], [355, 610],
+    [340, 405], [945, 405], [700, 315], [700, 495],
+    [130, 260], [130, 560], [1150, 260], [1150, 560],
+    [335, 140], [945, 140], [335, 685], [945, 685],
+  ];
+
+  const isFree = (x, y) => !(obstacleBlocks || []).some(
+    (b) => b.hp > 0 && Math.abs(x - b.x) < b.r + 36 && Math.abs(y - b.y) < b.r + 36
+  );
+
+  const openSlots = candidates.filter(([x, y]) => isFree(x, y));
+  // 兜底保证即使极端地形也有足够靶位
+  const pool = openSlots.length >= items.length ? openSlots : candidates;
+  const chosen = pool.slice(0, items.length);
+  for (let i = chosen.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [chosen[i], chosen[j]] = [chosen[j], chosen[i]];
+  }
+
+  return items.map((it, i) => ({
+    ...it,
+    x: chosen[i][0],
+    y: chosen[i][1],
+    hit: false,
+    wobble: 0,
+    hp: 1,
+  }));
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { POEM_CATALOG, pickCatalogPoem, buildScenePoemTargets };
+}

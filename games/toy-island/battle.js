@@ -13,6 +13,7 @@ let timeLeft = 120;
 let lowTimeWarned = false;
 let failed = false;
 let bushShake = [];
+let grass = [];
 let rescueMission = null; // { animal, dir, reward, isPartner, partnerId, startedAt }
 let rescueAnims = [];     // [{ animal, sx, sy, age, dur }]
 let tankTrail = [];       // [{ x, y, body }] for smooth articulated toy trailer
@@ -51,16 +52,20 @@ function selectShell(power, silent = false) {
 }
 
 let lastSceneId = null;
+let lastLayoutId = null;
 
 function begin() {
   const randomScene = pickRandomScene(lastSceneId);
+  const randomLayout = pickRandomLayout(lastLayoutId);
   lastSceneId = randomScene.id;
-  info = stage(save.n, randomScene);
+  lastLayoutId = randomLayout.id;
+  info = stage(save.n, randomScene, randomLayout);
   t = wave = shake = clearTime = 0;
   oneCd = 0;
   timeLeft = info.timeLimit;
   lowTimeWarned = false;
   failed = false;
+  grass = info.layout.grass || [];
   bushShake = grass.map(() => 0);
   countdown = -1;
   focusTarget = null;
@@ -69,7 +74,7 @@ function begin() {
   rescueAnims = [];
   enemies = [];
   shots = [];
-  blocks = [];
+  blocks = buildLayoutBlocks(info.layout);
   drops = [];
   fx = [];
   buffs = {};
@@ -85,26 +90,6 @@ function begin() {
   tankTrail = Array.from({ length: 14 }, (_, i) => ({ x: p.x, y: p.y + i * 6, body: p.body }));
   if (save.homes.includes(0)) p.shield = 6;
   if (save.homes.includes(4)) p.charge = 50;
-
-  // 中央风车 / 圣诞树实体碰撞（坦克和炮弹不能直接碾穿！）
-  blocks.push({ x: 640, y: 390, r: 28, hp: Infinity, kind: 'landmark' });
-
-  // 场景主题实体岩石/装饰障碍物（不可碾压）
-  blocks.push({ x: 485, y: 255, r: 22, hp: Infinity, kind: 'rock', variant: 0 });
-  blocks.push({ x: 795, y: 555, r: 22, hp: Infinity, kind: 'rock', variant: 1 });
-
-  const flip = save.n % 2 ? 1 : -1;
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 3; i++) {
-      blocks.push({ x: 640 + side * (160 + i * 46), y: 408 + flip * side * (62 + info.zone * 28), r: 23, hp: 3, kind: 'brick' });
-    }
-    for (const y of [255, 585]) {
-      blocks.push({ x: 640 + side * 320, y, r: 26, hp: 1, kind: 'box' });
-    }
-    for (const y of [270, 322, 374, 478, 530, 582]) {
-      blocks.push({ x: 640 + side * 430, y, r: 26, hp: Infinity, kind: 'pond' });
-    }
-  }
 
   setupMission();
   spawnWave();
@@ -152,15 +137,18 @@ function spawnWave() {
     return;
   }
 
-  const spots = [
-    [520, 300], [760, 300], [410, 190], [870, 190],
-    [410, 620], [870, 620], [640, 180], [640, 660],
-  ];
+  const spots = (info.layout && info.layout.spawns && info.layout.spawns.length)
+    ? info.layout.spawns
+    : [
+      [520, 300], [760, 300], [410, 190], [870, 190],
+      [410, 620], [870, 620], [640, 180], [640, 660],
+    ];
   const total = wave === 1 && save.n === 1 ? 2 : Math.min(4, 2 + (wave >= 2 ? 1 : 0) + (save.n >= 5 ? 1 : 0));
   for (let i = 0; i < total; i++) {
     const [sx, sy] = spots[(i + 2 * (wave - 1)) % spots.length];
     const spawn = point(sx, sy);
-    while (terrain(spawn, 20)) spawn.y -= 46;
+    let tries = 0;
+    while (terrain(spawn, 22) && tries++ < 6) spawn.y = spawn.y > 400 ? spawn.y - 46 : spawn.y + 46;
     if (dist(spawn, p) < 150) spawn.y = p.y > 400 ? 155 : 675;
     robot(spawn.x, spawn.y, Math.floor(Math.random() * Math.min(6, save.n + 1)));
   }

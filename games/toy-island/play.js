@@ -1,5 +1,4 @@
 const storageKey = 'toy_island_v2_save';
-const grass = [[343, 300], [940, 550], [516, 680], [800, 154], [370, 580], [904, 250]];
 const hiddenInGrass = () => grass.some(([x, y]) => Math.abs(p.x - x - 32) < 48 && Math.abs(p.y - y) < 23);
 
 let save = {

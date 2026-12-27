@@ -265,6 +265,256 @@ const SCENES = {
   spring: { id: 'spring', label: '新春灯会', weather: 'petals', night: false, sea: '#1e4a73', ground: '#f6d38b', dark: '#b94a3e', tree1: '#c0392b', tree2: '#f472b6', river: '#359ec4', rim: '#ff4d4f', earth: '#8c2323', festive: true },
 };
 
+// 6 套结构差异化战场地图布局（每关自动随机，与 7 大主题自由组合 = 42 种战场组合）
+// 所有布局保留中央地标 (640, 390) 与左右木桥 (x=210 / 1070) 参照关系，确保 12 个方位营救点零阻挡
+const MAP_LAYOUTS = {
+  twinRivers: {
+    id: 'twinRivers',
+    label: '双河草原',
+    roadStyle: 'twin',
+    rivers: [
+      { x: 210,  top: 235, bottom: 613, bridges: [427], ref: 'lbridge', label: '左木桥' },
+      { x: 1070, top: 235, bottom: 613, bridges: [427], ref: 'rbridge', label: '右木桥' },
+    ],
+    ponds: [],
+    bricks: [
+      [480, 340], [434, 340], [388, 340],
+      [800, 476], [846, 476], [892, 476],
+    ],
+    boxes: [
+      [320, 260], [320, 585], [960, 260], [960, 585],
+    ],
+    rocks: [
+      [485, 255], [795, 555],
+    ],
+    grass: [
+      [343, 300], [940, 550], [516, 680], [800, 154], [370, 580], [904, 250],
+    ],
+    spawns: [
+      [560, 265], [760, 265], [410, 190], [870, 190],
+      [410, 620], [870, 620], [640, 180], [640, 660],
+    ],
+  },
+
+  crossFortress: {
+    id: 'crossFortress',
+    label: '十字要塞',
+    roadStyle: 'cross',
+    rivers: [
+      { x: 210,  top: 265, bottom: 565, bridges: [415], ref: 'lbridge', label: '左木桥' },
+      { x: 1070, top: 265, bottom: 565, bridges: [415], ref: 'rbridge', label: '右木桥' },
+    ],
+    ponds: [],
+    // 中央「回」字四面开口砖墙堡垒 + 外围掩体
+    bricks: [
+      [485, 275], [531, 275], [485, 321],
+      [795, 275], [749, 275], [795, 321],
+      [485, 505], [531, 505], [485, 459],
+      [795, 505], [749, 505], [795, 459],
+    ],
+    boxes: [
+      [515, 145], [765, 145], [515, 675], [765, 675],
+    ],
+    rocks: [
+      [300, 275], [980, 275], [300, 525], [980, 525],
+    ],
+    grass: [
+      [365, 315], [845, 315], [365, 495], [845, 495],
+    ],
+    spawns: [
+      [340, 165], [940, 165], [340, 650], [940, 650],
+      [640, 155], [640, 685], [340, 415], [940, 415],
+    ],
+  },
+
+  staggeredCanal: {
+    id: 'staggeredCanal',
+    label: '错落水乡',
+    roadStyle: 'diagonal',
+    // 左桥偏北、右桥偏南，形成完全不同的斜向穿插路线 + 岛内双荷塘
+    rivers: [
+      { x: 210,  top: 225, bottom: 585, bridges: [325], ref: 'lbridge', label: '左木桥' },
+      { x: 1070, top: 255, bottom: 615, bridges: [515], ref: 'rbridge', label: '右木桥' },
+    ],
+    ponds: [
+      { x: 495, y: 530, r: 30 },
+      { x: 785, y: 260, r: 30 },
+    ],
+    bricks: [
+      [455, 290], [501, 290],
+      [779, 490], [825, 490],
+      [325, 505], [955, 295],
+    ],
+    boxes: [
+      [540, 660], [740, 145], [330, 270], [950, 535],
+    ],
+    rocks: [
+      [460, 415], [820, 385],
+    ],
+    grass: [
+      [290, 430], [890, 365], [535, 190], [670, 635], [405, 565], [825, 175],
+    ],
+    spawns: [
+      [350, 340], [930, 435], [540, 200], [740, 610],
+      [410, 640], [870, 170], [640, 175], [640, 670],
+    ],
+  },
+
+  stoneCanyon: {
+    id: 'stoneCanyon',
+    label: '石林峡谷',
+    roadStyle: 'scurve',
+    rivers: [
+      { x: 210,  top: 275, bottom: 565, bridges: [420], ref: 'lbridge', label: '左木桥' },
+      { x: 1070, top: 275, bottom: 565, bridges: [420], ref: 'rbridge', label: '右木桥' },
+    ],
+    ponds: [],
+    bricks: [
+      [555, 275], [725, 505], [310, 515], [970, 285],
+    ],
+    boxes: [
+      [550, 665], [730, 145], [330, 290], [950, 510],
+    ],
+    // 8 组峡谷石林柱，主打 S 形绕掩体游击
+    rocks: [
+      [465, 310], [465, 480], [815, 310], [815, 480],
+      [525, 155], [755, 655], [310, 655], [970, 155],
+    ],
+    grass: [
+      [385, 270], [385, 485], [835, 270], [835, 485], [575, 225], [625, 665],
+    ],
+    spawns: [
+      [350, 200], [930, 600], [560, 210], [720, 600],
+      [350, 600], [930, 200], [640, 170], [640, 680],
+    ],
+  },
+
+  fourBridgeTown: {
+    id: 'fourBridgeTown',
+    label: '四桥水镇',
+    roadStyle: 'twinAvenue',
+    // 左右长运河各架南北两座木桥（共 4 桥通达）+ 中央石砖广场
+    rivers: [
+      { x: 210,  top: 220, bottom: 620, bridges: [315, 525], ref: 'lbridge', label: '左木桥' },
+      { x: 1070, top: 220, bottom: 620, bridges: [315, 525], ref: 'rbridge', label: '右木桥' },
+    ],
+    ponds: [],
+    bricks: [
+      [540, 255], [740, 255],
+      [540, 515], [740, 515],
+      [420, 390], [860, 390],
+    ],
+    boxes: [
+      [455, 245], [825, 245], [455, 560], [825, 560],
+    ],
+    rocks: [
+      [485, 390], [795, 390],
+    ],
+    grass: [
+      [300, 215], [895, 215], [300, 610], [895, 610], [600, 145], [600, 675],
+    ],
+    spawns: [
+      [340, 315], [940, 315], [340, 525], [940, 525],
+      [640, 160], [640, 680], [490, 180], [790, 640],
+    ],
+  },
+
+  ringArena: {
+    id: 'ringArena',
+    label: '环形竞技场',
+    roadStyle: 'ring',
+    rivers: [
+      { x: 210,  top: 275, bottom: 565, bridges: [420], ref: 'lbridge', label: '左木桥' },
+      { x: 1070, top: 275, bottom: 565, bridges: [420], ref: 'rbridge', label: '右木桥' },
+    ],
+    ponds: [],
+    // 四象限弧形碉堡掩体，环绕中央大圆环跑道
+    bricks: [
+      [465, 258], [512, 232],
+      [815, 258], [768, 232],
+      [465, 528], [512, 554],
+      [815, 528], [768, 554],
+    ],
+    boxes: [
+      [425, 395], [855, 395], [640, 268], [640, 685],
+    ],
+    rocks: [
+      [300, 265], [980, 265], [300, 555], [980, 555],
+    ],
+    grass: [
+      [430, 155], [775, 155], [430, 645], [775, 645],
+    ],
+    spawns: [
+      [390, 315], [890, 315], [390, 480], [890, 480],
+      [640, 170], [340, 420], [940, 420], [640, 625],
+    ],
+  },
+};
+
+const LAYOUT_KEYS = Object.keys(MAP_LAYOUTS);
+
+function pickRandomLayout(prevId = null) {
+  const pool = LAYOUT_KEYS.filter((k) => k !== prevId);
+  const key = pool[Math.floor(Math.random() * pool.length)] || 'twinRivers';
+  return MAP_LAYOUTS[key];
+}
+
+function layoutForStage(n) {
+  return MAP_LAYOUTS[LAYOUT_KEYS[(Math.max(1, n) - 1) % LAYOUT_KEYS.length]] || MAP_LAYOUTS.twinRivers;
+}
+
+// 计算单条河流的实体水体碰撞点（自动避开每一座木桥，确保坦克过桥绝不卡边）
+function riverPondCenters(river) {
+  const bridges = [...river.bridges].sort((a, b) => a - b);
+  const segments = [];
+  let cursor = river.top + 26;
+  for (const by of bridges) {
+    const segEnd = by - 64;
+    if (segEnd >= cursor) segments.push([cursor, segEnd]);
+    cursor = by + 64;
+  }
+  const finalEnd = river.bottom - 26;
+  if (finalEnd >= cursor) segments.push([cursor, finalEnd]);
+
+  const ys = [];
+  for (const [a, b] of segments) {
+    const span = b - a;
+    if (span <= 8) {
+      ys.push(Math.round((a + b) / 2));
+    } else {
+      const steps = Math.max(1, Math.ceil(span / 46));
+      for (let i = 0; i <= steps; i++) {
+        ys.push(Math.round(a + (span * i) / steps));
+      }
+    }
+  }
+  return ys;
+}
+
+// 根据地形配置生成全套碰撞障碍物（中央地标 + 岩石 + 砖墙 + 木箱 + 河道/池塘水体）
+function buildLayoutBlocks(layout) {
+  const lay = layout || MAP_LAYOUTS.twinRivers;
+  const list = [{ x: 640, y: 390, r: 28, hp: Infinity, kind: 'landmark' }];
+  (lay.rocks || []).forEach(([x, y], idx) => {
+    list.push({ x, y, r: 22, hp: Infinity, kind: 'rock', variant: idx % 2 });
+  });
+  for (const [x, y] of lay.bricks || []) {
+    list.push({ x, y, r: 23, hp: 3, kind: 'brick' });
+  }
+  for (const [x, y] of lay.boxes || []) {
+    list.push({ x, y, r: 25, hp: 1, kind: 'box' });
+  }
+  for (const rv of lay.rivers || []) {
+    for (const y of riverPondCenters(rv)) {
+      list.push({ x: rv.x, y, r: 26, hp: Infinity, kind: 'pond' });
+    }
+  }
+  for (const pond of lay.ponds || []) {
+    list.push({ x: pond.x, y: pond.y, r: pond.r || 28, hp: Infinity, kind: 'pond', inland: true });
+  }
+  return list;
+}
+
 const SCENE_KEYS = Object.keys(SCENES);
 
 function pickRandomScene(prevId = null) {
@@ -403,15 +653,17 @@ function pay(cash, price, given) {
   return cash - price;
 }
 
-function stage(n, chosenScene = null) {
+function stage(n, chosenScene = null, chosenLayout = null) {
   const sc = chosenScene || sceneForStage(n);
+  const lay = chosenLayout || layoutForStage(n);
   return {
     zone: Math.floor((n - 1) / 4),
     boss: n % 4 === 0,
     scene: sc,
+    layout: lay,
     timeLimit: stageTimeLimit(n),
     deck: shellDeck(n),
-    name: sc.label,
+    name: `${sc.label} · ${lay.label}`,
   };
 }
 
@@ -426,8 +678,13 @@ if (typeof module !== 'undefined') {
     shellCooldown,
     rescueRewardAfterMisses,
     SCENES,
+    MAP_LAYOUTS,
     pickRandomScene,
+    pickRandomLayout,
     sceneForStage,
+    layoutForStage,
+    riverPondCenters,
+    buildLayoutBlocks,
     waveTimeLimit,
     stageTimeLimit,
     BASE_BUILDINGS,

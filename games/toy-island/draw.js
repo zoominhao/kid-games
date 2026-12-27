@@ -109,13 +109,20 @@ function local(o, a, fn) {
   c.restore();
 }
 
-// 离屏静态地形缓存（按 6 大场景主题分别缓存，保证 iPad/iPhone 稳跑 60fps）
+// 离屏静态地形缓存（按「主题 × 地形布局」分别缓存，上限 8 张防 iPad 内存膨胀，稳跑 60fps）
 const terrainCaches = {};
+const terrainCacheOrder = [];
 const CACHE_PAD = 80;
 const CACHE_SCALE = 1.5;
 
-function getTerrainCache(sc) {
-  if (terrainCaches[sc.id]) return terrainCaches[sc.id];
+function getTerrainCache(sc, layout) {
+  const lay = layout || MAP_LAYOUTS.twinRivers;
+  const key = `${sc.id}__${lay.id}`;
+  if (terrainCaches[key]) return terrainCaches[key];
+  if (terrainCacheOrder.length >= 8) {
+    const oldest = terrainCacheOrder.shift();
+    delete terrainCaches[oldest];
+  }
   const off = document.createElement('canvas');
   off.width = Math.round((W + CACHE_PAD * 2) * CACHE_SCALE);
   off.height = Math.round((H + CACHE_PAD * 2) * CACHE_SCALE);
@@ -157,10 +164,82 @@ function getTerrainCache(sc) {
     }
   }
 
-  // 场景专属静态地面小景（雨天水洼/蘑菇、沙漠仙人掌、圣诞糖果拐杖）
+  // 6 套地形专属道路 / 广场 / 圆环跑道（一眼区分不同地图！）
+  const roadFill = sc.night
+    ? 'rgba(148, 163, 184, 0.22)'
+    : (sc.id === 'snow' || sc.id === 'xmas')
+      ? 'rgba(148, 186, 214, 0.35)'
+      : sc.id === 'desert'
+        ? 'rgba(186, 126, 58, 0.34)'
+        : 'rgba(246, 224, 168, 0.54)';
+  const roadEdge = sc.night ? 'rgba(203, 213, 225, 0.28)' : 'rgba(130, 92, 46, 0.35)';
+
+  if (lay.roadStyle === 'cross') {
+    // 十字要塞：纵横石板大道 + 中央要塞石砖庭院
+    gRect(110, 382, W - 220, 68, 22, roadFill, roadEdge, 3);
+    gRect(602, 110, 76, H - 220, 22, roadFill, roadEdge, 3);
+    gRect(488, 276, 304, 236, 26, roadFill, roadEdge, 4);
+    for (let tx = 510; tx <= 750; tx += 48) {
+      gLine(tx, 282, tx, 506, roadEdge, 1.5);
+    }
+    for (let ty = 304; ty <= 490; ty += 46) {
+      gLine(494, ty, 786, ty, roadEdge, 1.5);
+    }
+  } else if (lay.roadStyle === 'diagonal') {
+    // 错落水乡：连接左上桥与右下桥的斜向石子步道
+    g.save();
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    g.strokeStyle = roadEdge; g.lineWidth = 74;
+    g.beginPath(); g.moveTo(118, 325); g.lineTo(350, 325); g.lineTo(640, 395); g.lineTo(930, 515); g.lineTo(1162, 515); g.stroke();
+    g.strokeStyle = roadFill; g.lineWidth = 64;
+    g.beginPath(); g.moveTo(118, 325); g.lineTo(350, 325); g.lineTo(640, 395); g.lineTo(930, 515); g.lineTo(1162, 515); g.stroke();
+    g.restore();
+  } else if (lay.roadStyle === 'scurve') {
+    // 石林峡谷：S 形蛇行峡谷砂石道
+    g.save();
+    g.lineCap = 'round';
+    g.strokeStyle = roadEdge; g.lineWidth = 76;
+    g.beginPath();
+    g.moveTo(118, 420);
+    g.bezierCurveTo(360, 420, 340, 210, 640, 390);
+    g.bezierCurveTo(940, 570, 920, 420, 1162, 420);
+    g.stroke();
+    g.strokeStyle = roadFill; g.lineWidth = 66;
+    g.stroke();
+    g.restore();
+  } else if (lay.roadStyle === 'twinAvenue') {
+    // 四桥水镇：南北双通衢大道 + 中央水镇大广场
+    gRect(112, 285, W - 224, 60, 18, roadFill, roadEdge, 3);
+    gRect(112, 495, W - 224, 60, 18, roadFill, roadEdge, 3);
+    gRect(508, 265, 264, 290, 24, roadFill, roadEdge, 4);
+    for (let px = 532; px <= 752; px += 44) {
+      for (let py = 285; py <= 535; py += 44) {
+        if ((px + py) % 88 === 0) gRect(px - 14, py - 14, 28, 28, 5, 'rgba(255,255,255,0.14)');
+      }
+    }
+  } else if (lay.roadStyle === 'ring') {
+    // 环形竞技场：中央巨型石板圆环跑道 + 四向辐射通道
+    gRect(118, 390, W - 236, 56, 18, roadFill, roadEdge, 2.5);
+    gRect(612, 118, 56, H - 236, 18, roadFill, roadEdge, 2.5);
+    g.save();
+    g.strokeStyle = roadEdge; g.lineWidth = 76;
+    g.beginPath(); g.arc(640, 395, 202, 0, TAU); g.stroke();
+    g.strokeStyle = roadFill; g.lineWidth = 66;
+    g.beginPath(); g.arc(640, 395, 202, 0, TAU); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,0.28)'; g.lineWidth = 3; g.setLineDash([14, 14]);
+    g.beginPath(); g.arc(640, 395, 202, 0, TAU); g.stroke();
+    g.setLineDash([]);
+    g.restore();
+  } else {
+    // 双河草原：柔和的乡间土路连接左右桥与中央风车
+    gRect(118, 398, W - 236, 54, 22, roadFill, roadEdge, 2.5);
+    gRect(616, 150, 48, 510, 20, roadFill, roadEdge, 2);
+  }
+
+  // 场景专属静态地面小景（雨天水洼/蘑菇、沙漠仙人掌、圣诞糖果拐杖、新春福字砖）
   if (sc.id === 'rain') {
     for (const [px, py] of [[440, 320], [835, 315], [470, 520], [820, 490]]) {
-      gCirc(px, py, 24, '#2f8fb355', '#a0edf166', 2);
+      gCirc(px, py, 22, '#2f8fb345', '#a0edf155', 2);
     }
     for (const [mx, my] of [[290, 200], [985, 205], [295, 640], [980, 645]]) {
       gRect(mx - 4, my, 8, 10, 3, '#fff7e6', ink, 1.5);
@@ -183,7 +262,6 @@ function getTerrainCache(sc) {
       g.setLineDash([]);
     }
   } else if (sc.id === 'spring') {
-    // 🧧 新春灯会：四角红金福字中国结地砖 + 盛开桃花
     for (const [fx, fy] of [[295, 205], [985, 205], [295, 640], [985, 640]]) {
       g.save(); g.translate(fx, fy); g.rotate(Math.PI / 4);
       gRect(-14, -14, 28, 28, 4, '#dc2626', '#ffce44', 2.5);
@@ -192,27 +270,43 @@ function getTerrainCache(sc) {
     }
   }
 
-  // 左右小河 + 真正对称跨过小河两岸的宽木桥（宽 114px 稳稳跨过 68px 宽小河！）
-  for (const x of [210, 1070]) {
-    gRect(x - 35, 235, 70, 378, 32, sc.dark);
-    gRect(x - 31, 243, 62, 362, 29, sc.river, '#b3f3ebaa', 4);
+  // 动态按当前地形绘制所有河道 + 跨河宽木桥（支持错位桥、双桥）
+  for (const rv of lay.rivers || []) {
+    const rx = rv.x;
+    const rh = rv.bottom - rv.top;
+    gRect(rx - 35, rv.top, 70, rh, 32, sc.dark);
+    gRect(rx - 31, rv.top + 8, 62, rh - 16, 29, sc.river, '#b3f3ebaa', 4);
     if (sc.id === 'rain') {
-      for (const ly of [285, 345, 505, 560]) {
-        gCirc(x + (ly % 2 ? 10 : -10), ly, 11, '#2f9e44', '#166534', 1.8);
-        gCirc(x + (ly % 2 ? 12 : -8), ly - 2, 3, '#f472b6');
+      for (let ly = rv.top + 48; ly < rv.bottom - 40; ly += 68) {
+        if (rv.bridges.some((by) => Math.abs(ly - by) < 42)) continue;
+        gCirc(rx + (ly % 2 ? 10 : -10), ly, 11, '#2f9e44', '#166534', 1.8);
+        gCirc(rx + (ly % 2 ? 12 : -8), ly - 2, 3, '#f472b6');
       }
     }
-    // 桥墩压在河岸两侧草地上
-    gRect(x - 62, 395, 16, 64, 5, '#7c4a26', ink, 2);
-    gRect(x + 46, 395, 16, 64, 5, '#7c4a26', ink, 2);
-    // 桥面木板对称居中跨过整条小河（x - 57 .. x + 57）
-    gRect(x - 57, 399, 114, 56, 6, '#c87d3b', '#6b3a19', 2.5);
-    for (let i = 0; i < 6; i++) {
-      gRect(x - 54 + i * 18.2, 401, 16, 52, 3, i % 2 ? '#eda65f' : '#e0954b', '#874c24', 1.5);
+    for (const by of rv.bridges || []) {
+      const topY = by - 28;
+      // 桥墩压在河岸两侧草地上
+      gRect(rx - 62, topY - 4, 16, 64, 5, '#7c4a26', ink, 2);
+      gRect(rx + 46, topY - 4, 16, 64, 5, '#7c4a26', ink, 2);
+      // 桥面木板对称居中跨过整条小河（rx - 57 .. rx + 57）
+      gRect(rx - 57, topY, 114, 56, 6, '#c87d3b', '#6b3a19', 2.5);
+      for (let i = 0; i < 6; i++) {
+        gRect(rx - 54 + i * 18.2, topY + 2, 16, 52, 3, i % 2 ? '#eda65f' : '#e0954b', '#874c24', 1.5);
+      }
+      // 上下木护栏
+      gRect(rx - 58, topY - 4, 116, 7, 3, '#9a5828', ink, 1.8);
+      gRect(rx - 58, topY + 53, 116, 7, 3, '#9a5828', ink, 1.8);
     }
-    // 上下木护栏
-    gRect(x - 58, 395, 116, 7, 3, '#9a5828', ink, 1.8);
-    gRect(x - 58, 452, 116, 7, 3, '#9a5828', ink, 1.8);
+  }
+
+  // 岛内特色荷塘 / 绿洲水池（错落水乡等地图专属实体水域）
+  for (const pond of lay.ponds || []) {
+    const pr = pond.r || 30;
+    gCirc(pond.x, pond.y, pr + 6, sc.dark);
+    gCirc(pond.x, pond.y, pr, sc.river, '#b3f3ebcc', 3.5);
+    gCirc(pond.x - pr * 0.3, pond.y - pr * 0.2, 10, '#2f9e44', '#166534', 1.6);
+    gCirc(pond.x + pr * 0.3, pond.y + pr * 0.25, 8, '#38a169', '#166534', 1.5);
+    gCirc(pond.x - pr * 0.25, pond.y - pr * 0.22, 3.5, '#f472b6');
   }
 
   // 岛屿四周主题树木（圣诞/雪原画松树，沙漠画棕榈，其余画圆树冠）
@@ -253,7 +347,8 @@ function getTerrainCache(sc) {
     drawBorderTree(W - 27, y);
   }
 
-  terrainCaches[sc.id] = off;
+  terrainCaches[key] = off;
+  terrainCacheOrder.push(key);
   return off;
 }
 
@@ -385,7 +480,8 @@ function landscape() {
     rect((i * 317) % 1680 - 200 + Math.sin(t + i) * 8, (i * 151) % 1080 - 100, 30, 5, 3, '#ffffff38');
   }
 
-  const cached = getTerrainCache(sc);
+  const lay = info.layout || MAP_LAYOUTS.twinRivers;
+  const cached = getTerrainCache(sc, lay);
   c.drawImage(cached, -CACHE_PAD, -CACHE_PAD, W + CACHE_PAD * 2, H + CACHE_PAD * 2);
 
   // 圣诞彩灯串 / 新春大红灯笼串（动态闪烁）
@@ -405,13 +501,21 @@ function landscape() {
     }
   }
 
-  for (const x of [210, 1070]) {
-    for (let y = 265; y < 590; y += 52) rect(x - 15 + 8 * Math.cos(y + t), y, 22, 4, 2, '#a0edf199');
-    const activeBridge = rescueMission && ((x === 210 && rescueMission.dir.ref === 'lbridge') || (x === 1070 && rescueMission.dir.ref === 'rbridge'));
-    if (usesBridgeLandmark(save.n) || activeBridge) {
-      rect(x - 36, 464, 72, 24, 9, activeBridge ? '#ffce44' : '#18354bdd', '#fffce8', 2);
-      text(x === 210 ? '左木桥' : '右木桥', x, 477, 13, activeBridge ? '#18354b' : '#fffce8', '');
+  for (const rv of lay.rivers || []) {
+    for (let y = rv.top + 30; y < rv.bottom - 24; y += 50) {
+      if (rv.bridges.some((by) => Math.abs(y - by) < 34)) continue;
+      rect(rv.x - 15 + 8 * Math.cos(y + t), y, 22, 4, 2, '#a0edf199');
     }
+    const activeBridge = rescueMission && rescueMission.dir.ref === rv.ref;
+    if (usesBridgeLandmark(save.n) || activeBridge) {
+      const tagY = (rv.bridges[0] || 427) + 36;
+      rect(rv.x - 36, tagY, 72, 24, 9, activeBridge ? '#ffce44' : '#18354bdd', '#fffce8', 2);
+      text(rv.label, rv.x, tagY + 13, 13, activeBridge ? '#18354b' : '#fffce8', '');
+    }
+  }
+  for (const pond of lay.ponds || []) {
+    const rPulse = 10 + Math.sin(t * 2.5 + pond.x) * 4;
+    circle(pond.x, pond.y, rPulse, '#0000', '#b3f3eb88', 2);
   }
 
   drawCentralLandmark();

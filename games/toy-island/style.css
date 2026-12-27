@@ -1,12 +1,17 @@
+/* 方案 A · 任天堂木艺绘本风（Tactile Wood & Paper Storybook） */
 :root {
-  --ink: #122b42;
-  --ice: #fffdf0;
+  --wood-hi: #c98649;
+  --wood-mid: #965726;
+  --wood-deep: #6b3b16;
+  --wood-dark: #4f2a10;
+  --paper: #fdf6e3;
+  --paper-2: #f2e3bf;
+  --brass: #d6a449;
+  --ink: #3f220f;
   --gold: #ffcf40;
-  --blue: #228be6;
-  --edge: #0d2236;
   --safe: max(10px, env(safe-area-inset-bottom));
   font: 800 clamp(14px, 1.95vmin, 18px) 'PingFang SC', 'Hiragino Sans GB', 'Rounded Mplus 1c', system-ui, sans-serif;
-  color: var(--ice);
+  color: var(--ink);
 }
 
 * {
@@ -29,29 +34,30 @@ html, body, main, #field {
   background: #39aecb;
 }
 
-/* 统一 3D 玩具绘本按钮质感：粗描边 + 顶部柔光 + 底部立体厚度 */
+/* 统一木艺绘本按钮质感：温润木边框 + 奶油底面 + 立体按压行程 */
 button {
   cursor: pointer;
   min-height: 44px;
   min-width: 44px;
-  border: 2.5px solid var(--edge);
-  border-radius: 18px;
+  border: 3px solid var(--wood-dark);
+  border-radius: 15px;
   padding: 8px 15px;
   font: inherit;
-  color: var(--ice);
-  background: linear-gradient(180deg, #3da4f5 0%, #1b74c7 100%);
-  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.42), inset 0 -3px 0 rgba(0, 0, 0, 0.16), 0 4px 0 var(--edge);
+  color: #fffdf5;
+  background: linear-gradient(180deg, var(--wood-hi) 0%, var(--wood-mid) 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 245, 224, 0.45), inset 0 -3px 0 rgba(79, 42, 16, 0.25), 0 4px 0 var(--wood-dark);
   transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.1s ease;
 }
 
 button:active, .held {
   transform: translateY(3px);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.3), 0 1px 0 var(--edge);
-  filter: brightness(1.06);
+  box-shadow: inset 0 2px 0 rgba(255, 245, 224, 0.35), 0 1px 0 var(--wood-dark);
+  filter: brightness(1.05);
 }
 
 button:focus-visible {
-  outline: 3px solid #fff;
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
 }
 
 button:disabled {
@@ -60,12 +66,12 @@ button:disabled {
 }
 
 .gold {
-  background: linear-gradient(180deg, #ffe26a 0%, #f5b418 100%);
+  background: linear-gradient(180deg, #ffe27a 0%, #f3aa32 100%);
   color: var(--ink);
-  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.65), inset 0 -3px 0 rgba(161, 98, 7, 0.25), 0 4px 0 var(--edge);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.7), inset 0 -3px 0 rgba(146, 64, 14, 0.24), 0 4px 0 var(--wood-dark);
 }
 
-/* 顶部状态栏：左/右分列，把正中留给醒目倒计时表盘 */
+/* 顶部木艺状态栏 */
 header {
   position: absolute;
   display: flex;
@@ -93,8 +99,8 @@ header {
   justify-content: center;
   gap: 6px;
   height: 44px;
-  border: 2.5px solid var(--edge);
-  border-radius: 999px;
+  border: 3px solid var(--wood-dark);
+  border-radius: 14px;
   padding: 0 14px;
   white-space: nowrap;
 }
@@ -106,22 +112,23 @@ header {
   display: block;
 }
 
+/* 木槽生命值条 */
 #life {
   position: relative;
   overflow: hidden;
-  width: clamp(92px, 13vw, 146px);
+  width: clamp(98px, 13.5vw, 152px);
   padding: 0 12px;
-  background: linear-gradient(180deg, #1b3b5a 0%, #10263b 100%);
-  box-shadow: inset 0 3px 5px rgba(0, 0, 0, 0.35), 0 4px 0 var(--edge);
+  background: linear-gradient(180deg, #7c471e 0%, #5c3111 100%);
+  box-shadow: inset 0 3px 5px rgba(35, 16, 4, 0.45), 0 4px 0 var(--wood-dark), 0 6px 12px rgba(45, 22, 8, 0.25);
   pointer-events: none;
 }
 
 #bar {
   position: absolute;
-  inset: 2px auto 2px 2px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, #74f09d 0%, #24b870 55%, #168f56 100%);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.48);
+  inset: 3px auto 3px 3px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #83e88c 0%, #3aa357 62%, #288542 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5);
   transition: width 0.2s ease;
 }
 
@@ -131,35 +138,34 @@ header {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  text-shadow: 0 2px 2px rgba(10, 35, 25, 0.7);
+  color: #fffdf5;
+  text-shadow: 0 1.5px 0 #244a1e;
 }
 
+/* 奶油宣纸关卡徽章 */
 .hud-pill {
-  background: linear-gradient(180deg, #21496e 0%, #132d46 100%);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.2), 0 4px 0 var(--edge);
-  color: var(--ice);
+  background: linear-gradient(180deg, var(--paper) 0%, var(--paper-2) 100%);
+  box-shadow: inset 0 2px 0 #fff, inset 0 -3px 0 #dec99a, 0 4px 0 var(--wood-dark), 0 6px 12px rgba(45, 22, 8, 0.24);
+  color: var(--ink);
   font-weight: 900;
   pointer-events: none;
 }
 
 .btn-park {
-  background: linear-gradient(180deg, #ffb454 0%, #ea7820 100%);
-  color: #fffdf0;
-  text-shadow: 0 1.5px 0 rgba(124, 45, 18, 0.65);
+  background: linear-gradient(180deg, #ffd17a 0%, #f3a43b 100%);
+  color: var(--ink);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.65), inset 0 -3px 0 rgba(146, 64, 14, 0.22), 0 4px 0 var(--wood-dark);
 }
 
 .btn-gold {
-  background: linear-gradient(180deg, #ffe46b 0%, #f4b218 100%);
-  color: var(--ink);
-  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.68), inset 0 -3px 0 rgba(161, 98, 7, 0.22), 0 4px 0 var(--edge);
+  background: linear-gradient(180deg, #fff5c4 0%, #f8d465 100%);
+  color: #5c2e0a;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.78), inset 0 -3px 0 rgba(161, 98, 7, 0.22), 0 4px 0 var(--wood-dark);
 }
 
-.btn-green {
-  background: linear-gradient(180deg, #4de09c 0%, #169a67 100%);
-}
-
-.btn-blue {
-  background: linear-gradient(180deg, #49b2ff 0%, #1974c9 100%);
+.btn-wood {
+  background: linear-gradient(180deg, var(--wood-hi) 0%, var(--wood-mid) 100%);
+  color: #fffaf0;
 }
 
 .btn-icon {
@@ -169,7 +175,7 @@ header {
 
 #snd .ico-off { display: none; }
 #snd.muted {
-  background: linear-gradient(180deg, #94a3b8 0%, #64748b 100%);
+  background: linear-gradient(180deg, #a89580 0%, #786756 100%);
 }
 #snd.muted .ico-on { display: none; }
 #snd.muted .ico-off { display: block; }
@@ -180,7 +186,7 @@ header {
 
 @keyframes crewPop {
   0% { transform: scale(1); }
-  40% { transform: scale(1.22); box-shadow: 0 0 0 6px #ffce44aa, 0 4px var(--edge); }
+  40% { transform: scale(1.2); box-shadow: 0 0 0 6px #ffce44aa, 0 4px var(--wood-dark); }
   100% { transform: scale(1); }
 }
 
@@ -188,22 +194,22 @@ header {
   animation: evolveGlow 1.1s ease-in-out infinite;
 }
 
-/* 顶部正中醒目倒计时表盘 */
+/* 顶部正中复古黄铜怀表倒计时 */
 #timer {
   position: absolute;
-  top: max(10px, env(safe-area-inset-top));
+  top: max(9px, env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
   z-index: 7;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  height: 46px;
-  padding: 0 18px 0 12px;
+  gap: 8px;
+  height: 48px;
+  padding: 0 20px 0 13px;
   border-radius: 999px;
-  border: 3px solid var(--edge);
-  background: linear-gradient(180deg, #27557f 0%, #14304b 100%);
-  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.28), 0 5px 0 var(--edge), 0 8px 18px rgba(9, 38, 59, 0.32);
+  border: 3.5px solid var(--wood-dark);
+  background: linear-gradient(180deg, #fffaf0 0%, #f2e1b8 100%);
+  box-shadow: inset 0 0 0 3px var(--brass), 0 5px 0 var(--wood-dark), 0 9px 18px rgba(45, 22, 8, 0.32);
   pointer-events: none;
 }
 
@@ -217,33 +223,37 @@ header {
   font-size: clamp(18px, 2.6vmin, 23px);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.04em;
-  color: #fff8d6;
-  text-shadow: 0 2px 0 rgba(9, 38, 59, 0.8);
+  color: var(--ink);
 }
 
 #timer.urgent {
-  background: linear-gradient(180deg, #ff6b6b 0%, #d62828 100%);
-  border-color: #ffe066;
+  background: linear-gradient(180deg, #ff7e6b 0%, #d93829 100%);
+  box-shadow: inset 0 0 0 3px #ffe066, 0 5px 0 var(--wood-dark);
   animation: timerPulse 0.65s ease-in-out infinite;
+}
+
+#timer.urgent #timer-txt {
+  color: #fffdf5;
+  text-shadow: 0 1.5px 0 #7f1d1d;
 }
 
 @keyframes timerPulse {
   0%, 100% { transform: translateX(-50%) scale(1); }
-  50% { transform: translateX(-50%) scale(1.08); }
+  50% { transform: translateX(-50%) scale(1.07); }
 }
 
-/* Boss 专属装甲血条 */
+/* Boss 专属木框装甲血条 */
 #bossbar {
   position: absolute;
-  top: calc(max(10px, env(safe-area-inset-top)) + 54px);
+  top: calc(max(10px, env(safe-area-inset-top)) + 56px);
   left: 50%;
   transform: translateX(-50%);
   width: min(360px, 86vw);
-  background: linear-gradient(180deg, #32184a 0%, #1b0f2a 100%);
-  border: 2.5px solid #ffce44;
-  border-radius: 18px;
+  background: linear-gradient(180deg, #69321b 0%, #441e0e 100%);
+  border: 3px solid var(--brass);
+  border-radius: 16px;
   padding: 5px 12px 7px;
-  box-shadow: 0 5px 0 var(--edge);
+  box-shadow: 0 5px 0 var(--wood-dark);
   text-align: center;
   pointer-events: none;
   z-index: 5;
@@ -254,7 +264,7 @@ header {
 #boss-name {
   display: block;
   font-size: 13px;
-  color: #ffdf49;
+  color: #ffdf6b;
   margin-bottom: 3px;
 }
 
@@ -263,15 +273,15 @@ header {
   height: 20px;
   border-radius: 999px;
   overflow: hidden;
-  background: #421f45;
-  border: 1.5px solid #fff6;
+  background: #2f1409;
+  border: 1.5px solid #f2e1b8aa;
 }
 
 #boss-fill {
   position: absolute;
   inset: 0 auto 0 0;
   width: 0%;
-  background: linear-gradient(90deg, #ff6b6b, #ffce44);
+  background: linear-gradient(90deg, #e6512c, #ffce44);
   transition: width 0.18s ease;
 }
 
@@ -279,10 +289,11 @@ header {
   position: relative;
   font-size: 13px;
   line-height: 20px;
+  color: #fffdf5;
   text-shadow: 0 1px 2px #000;
 }
 
-/* 顶部提示条（仅在开场/方位呼救/选帮手出现，战斗中空内容自动隐藏不闪烁） */
+/* 顶部木艺绘本提示条（仅开场/方位呼救/选帮手出现） */
 #toast, #hint, #offer {
   position: absolute;
   left: 50%;
@@ -294,30 +305,30 @@ header {
 }
 
 #hint {
-  top: calc(max(10px, env(safe-area-inset-top)) + 62px);
+  top: calc(max(10px, env(safe-area-inset-top)) + 64px);
   padding: 7px 18px;
   border-radius: 999px;
-  border: 2.5px solid var(--edge);
-  background: linear-gradient(180deg, #21496ef2 0%, #132d46f5 100%);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25), 0 4px 0 var(--edge);
-  color: var(--ice);
+  border: 3px solid var(--wood-dark);
+  background: linear-gradient(180deg, #fffaf0f7 0%, #f2e1b8f7 100%);
+  box-shadow: inset 0 2px 0 #fff, 0 4px 0 var(--wood-dark);
+  color: var(--ink);
   z-index: 5;
 }
 
 #hint b {
-  color: var(--gold);
+  color: #b45309;
   margin-right: 8px;
 }
 
 #toast {
   top: 25%;
-  padding: 10px 20px;
+  padding: 10px 22px;
   border-radius: 999px;
-  border: 2.5px solid var(--edge);
-  background: linear-gradient(180deg, #ffe46b 0%, #f5b418 100%);
+  border: 3px solid var(--wood-dark);
+  background: linear-gradient(180deg, #ffe784 0%, #f3aa32 100%);
   color: var(--ink);
   font-size: clamp(16px, 2.4vmin, 22px);
-  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.65), 0 5px 0 var(--edge);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.7), 0 5px 0 var(--wood-dark);
   z-index: 8;
 }
 
@@ -325,37 +336,37 @@ header {
   display: none;
 }
 
-/* 底部摇杆 & 街机 3D 开炮键 */
+/* 底部软木摇杆 & 焦糖橙红大圆菇键 */
 #pad, #fire, #special {
   position: absolute;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  bottom: calc(var(--safe) + 2.2vmin);
+  bottom: calc(var(--safe) + 2vmin);
 }
 
 #pad {
   left: max(3.2vw, env(safe-area-inset-left));
-  width: clamp(104px, 19.5vmin, 158px);
+  width: clamp(104px, 19.5vmin, 156px);
   aspect-ratio: 1;
-  background: radial-gradient(circle, rgba(19, 45, 70, 0.56) 46%, rgba(19, 45, 70, 0.28) 47%);
-  border: 3.5px solid rgba(255, 253, 240, 0.85);
-  box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.25), 0 6px 14px rgba(13, 34, 54, 0.35);
+  background: radial-gradient(circle, rgba(217, 165, 107, 0.56) 0%, rgba(140, 82, 35, 0.68) 100%);
+  border: 4.5px solid var(--paper);
+  box-shadow: inset 0 4px 10px rgba(60, 28, 8, 0.45), 0 0 0 3px var(--wood-dark), 0 6px 0 var(--wood-dark);
 }
 
 #pad i {
-  width: 52%;
+  width: 50%;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: radial-gradient(circle at 38% 30%, #d5fbff 0%, #56c2ff 45%, #1c7cd6 100%);
-  border: 3.5px solid #fffdf0;
-  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.65), 0 6px 0 #104678;
+  background: radial-gradient(circle at 35% 28%, #fff9e6 0%, #e7b56b 55%, #b36d2d 100%);
+  border: 3.5px solid var(--wood-dark);
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.65), 0 5px 0 var(--wood-dark);
   pointer-events: none;
 }
 
 #fire {
   right: max(3.2vw, env(safe-area-inset-right));
-  width: clamp(94px, 17vmin, 138px);
+  width: clamp(94px, 17vmin, 136px);
   aspect-ratio: 1;
   display: flex;
   flex-direction: column;
@@ -363,20 +374,21 @@ header {
   justify-content: center;
   gap: 3px;
   padding: 0;
-  background: radial-gradient(circle at 50% 24%, #ffb85c 0%, #ff5a36 52%, #cf261e 100%);
-  border: 4px solid #fffdf0;
-  box-shadow: inset 0 5px 0 rgba(255, 255, 255, 0.45), inset 0 -5px 0 rgba(120, 15, 10, 0.35), 0 7px 0 var(--edge), 0 10px 20px rgba(13, 34, 54, 0.4);
-  font-size: clamp(19px, 3.3vmin, 28px);
-  text-shadow: 0 3px 0 #7f1d1d;
+  background: radial-gradient(circle at 46% 24%, #ff9966 0%, #e6512c 56%, #b32d12 100%);
+  border: 4.5px solid var(--paper);
+  box-shadow: inset 0 5px 0 rgba(255, 255, 255, 0.45), inset 0 -5px 0 rgba(100, 20, 8, 0.3), 0 0 0 3.5px var(--wood-dark), 0 8px 0 var(--wood-dark), 0 12px 22px rgba(45, 22, 8, 0.42);
+  color: #fffdf5;
+  font-size: clamp(19px, 3.3vmin, 27px);
+  text-shadow: 0 2.5px 0 #6e1808;
 }
 
 #fire:active, #fire.held {
   transform: translateY(4px);
-  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.35), 0 3px 0 var(--edge);
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.35), 0 0 0 3.5px var(--wood-dark), 0 4px 0 var(--wood-dark);
 }
 
 #fire.cooling {
-  filter: grayscale(0.55) brightness(0.85);
+  filter: grayscale(0.55) brightness(0.86);
 }
 
 #fire.blocked {
@@ -392,28 +404,30 @@ header {
 
 #fire em {
   font-style: normal;
-  font-size: clamp(13px, 2.1vmin, 17px);
-  background: #122b42e6;
-  color: var(--gold);
+  font-size: clamp(13px, 2.1vmin, 16px);
+  background: var(--paper);
+  color: #8c2a12;
   border-radius: 999px;
-  padding: 2px 11px;
+  padding: 1px 11px;
   text-shadow: none;
-  border: 2px solid rgba(255, 253, 240, 0.78);
+  border: 2px solid var(--wood-dark);
 }
 
 #special {
   width: auto;
   aspect-ratio: auto;
-  bottom: calc(var(--safe) + clamp(94px, 17vmin, 138px) + 4.8vmin);
+  bottom: calc(var(--safe) + clamp(94px, 17vmin, 136px) + 5vmin);
   right: max(3.2vw, env(safe-area-inset-right));
   border-radius: 999px;
   padding: 8px 16px;
-  background: linear-gradient(180deg, #6ae4ff 0%, #1786cc 100%);
+  background: linear-gradient(180deg, #a5f3fc 0%, #38bdf8 100%);
+  color: var(--ink);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.7), 0 4px 0 var(--wood-dark);
 }
 
 #special[hidden] { display: none; }
 
-/* 底部炮弹选择舱（3D 玩具弹丸槽） */
+/* 底部木质手提弹药盒（方案 A 招牌设计） */
 #rack {
   position: absolute;
   left: 50%;
@@ -422,47 +436,48 @@ header {
   display: flex;
   align-items: flex-end;
   gap: 8px;
-  padding: 7px 9px;
-  border-radius: 26px;
-  background: linear-gradient(180deg, rgba(24, 58, 90, 0.9) 0%, rgba(13, 34, 54, 0.94) 100%);
-  border: 2.5px solid rgba(255, 253, 240, 0.55);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.2), 0 8px 20px rgba(9, 38, 59, 0.5);
+  padding: 9px 12px 10px;
+  border-radius: 22px;
+  border: 3.5px solid var(--wood-dark);
+  background: linear-gradient(180deg, #b8783f 0%, #8b5122 100%);
+  box-shadow: inset 0 3px 0 #dfa167, inset 0 -4px 0 #663714, 0 6px 0 var(--wood-dark), 0 12px 24px rgba(40, 18, 4, 0.44);
 }
 
 .shell-btn {
   position: relative;
   overflow: hidden;
-  min-width: clamp(62px, 11vmin, 88px);
-  min-height: clamp(66px, 11.5vmin, 90px);
+  min-width: clamp(62px, 11vmin, 86px);
+  min-height: clamp(66px, 11.5vmin, 88px);
   padding: 6px 6px 5px;
-  border-radius: 18px;
-  border: 2.5px solid var(--edge);
-  background: linear-gradient(180deg, #285680 0%, #193a59 100%);
-  color: var(--ice);
+  border-radius: 16px;
+  border: 2.5px solid var(--wood-dark);
+  background: linear-gradient(180deg, var(--paper) 0%, #ecdcb4 100%);
+  color: var(--ink);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 3px;
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.28), 0 4px 0 var(--edge);
+  box-shadow: inset 0 2px 0 #fff, 0 4px 0 var(--wood-dark);
 }
 
 .shell-btn .shell-orb {
-  width: clamp(34px, 5.4vmin, 44px);
-  height: clamp(34px, 5.4vmin, 44px);
+  width: clamp(34px, 5.4vmin, 43px);
+  height: clamp(34px, 5.4vmin, 43px);
   border-radius: 50%;
   display: grid;
   place-items: center;
-  color: #122b42;
+  color: var(--ink);
   font-weight: 900;
-  font-size: clamp(16px, 2.8vmin, 22px);
-  border: 2.5px solid #fffdf0;
-  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.55), inset 0 -3px 0 rgba(0, 0, 0, 0.18), 0 3px 0 rgba(9, 38, 59, 0.45);
+  font-size: clamp(16px, 2.8vmin, 21px);
+  border: 2.5px solid var(--wood-dark);
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.65), inset 0 -3px 0 rgba(0, 0, 0, 0.12), 0 2px 0 rgba(79, 42, 16, 0.35);
 }
 
 .shell-btn .shell-stock {
-  font-size: clamp(11px, 1.65vmin, 13.5px);
-  color: #fffdf0;
+  font-size: clamp(11px, 1.65vmin, 13px);
+  color: #6b3e19;
+  font-weight: 900;
 }
 
 .shell-btn .shell-key {
@@ -470,23 +485,24 @@ header {
   top: 3px;
   left: 6px;
   font-size: 10px;
-  opacity: 0.55;
+  color: #8c5a2b;
+  opacity: 0.7;
 }
 
 .shell-btn.active {
-  transform: translateY(-7px);
-  border-color: var(--gold);
-  background: linear-gradient(180deg, #3477b3 0%, #1e4d7a 100%);
-  box-shadow: 0 0 0 3px rgba(255, 207, 64, 0.65), inset 0 3px 0 rgba(255, 255, 255, 0.4), 0 8px 0 var(--edge);
+  transform: translateY(-8px);
+  border-color: #d97706;
+  background: linear-gradient(180deg, #fffdf4 0%, #ffe699 100%);
+  box-shadow: 0 0 0 3px #fbbf24, inset 0 2px 0 #fff, 0 8px 0 var(--wood-dark);
 }
 
 .shell-btn.empty {
-  background: linear-gradient(180deg, #43566a 0%, #2d3c4c 100%);
-  opacity: 0.88;
+  background: linear-gradient(180deg, #e5d8bc 0%, #ccb893 100%);
+  opacity: 0.9;
 }
 
 .shell-btn.empty .shell-stock {
-  color: #ffd166;
+  color: #b91c1c;
   font-weight: 900;
 }
 
@@ -496,7 +512,7 @@ header {
   right: 0;
   bottom: 0;
   height: 0%;
-  background: rgba(9, 38, 59, 0.75);
+  background: rgba(79, 42, 16, 0.58);
   pointer-events: none;
   z-index: 2;
 }
@@ -504,36 +520,39 @@ header {
 .shell-btn.cooling .shell-stock {
   position: relative;
   z-index: 3;
-  color: #ffdf49;
+  color: #fffdf5;
+  text-shadow: 0 1px 2px #4f2a10;
   font-weight: 900;
 }
 
 #offer {
-  bottom: calc(var(--safe) + 120px);
+  bottom: calc(var(--safe) + 122px);
   display: flex;
   gap: 8px;
   justify-content: center;
   flex-wrap: wrap;
-  max-width: 70vw;
+  max-width: 72vw;
 }
 
 #offer button {
   pointer-events: auto;
-  padding: 8px 15px;
+  padding: 8px 16px;
   border-radius: 999px;
+  background: linear-gradient(180deg, #fffaf0 0%, #f2e1b8 100%);
+  color: var(--ink);
 }
 
-/* 弹窗 & 图文炮弹仓库 & 真实人民币收银台 & 小动物乐园 */
+/* 弹窗 & 手工木艺绘本框（炮弹仓库 / 真实人民币收银台 / 小动物乐园 / 图鉴 / 分零食） */
 dialog {
-  border: 4px solid var(--edge);
-  box-shadow: 0 12px 32px rgba(8, 40, 60, 0.6), 0 8px 0 var(--edge);
-  border-radius: 28px;
-  width: min(680px, 95vw);
+  border: 4.5px solid var(--wood-dark);
+  box-shadow: inset 0 0 0 5px var(--brass), 0 14px 36px rgba(45, 22, 8, 0.55), 0 8px 0 var(--wood-dark);
+  border-radius: 26px;
+  width: min(700px, 95vw);
   max-height: 92dvh;
   overflow: auto;
-  background: linear-gradient(180deg, #fffef5 0%, #fcf6dc 100%);
+  background: linear-gradient(180deg, #fffdf6 0%, #f6e9c8 100%);
   color: var(--ink);
-  padding: 16px 18px 18px;
+  padding: 18px 20px 20px;
   text-align: center;
 }
 
@@ -542,7 +561,7 @@ dialog, dialog * {
 }
 
 dialog::backdrop {
-  background: rgba(8, 36, 56, 0.64);
+  background: rgba(38, 22, 10, 0.62);
   backdrop-filter: blur(3px);
 }
 
@@ -553,6 +572,7 @@ dialog button {
 h1, h2 {
   margin: 2px 0 8px;
   font-size: clamp(19px, 3vmin, 25px);
+  color: var(--ink);
 }
 
 p {
@@ -565,7 +585,7 @@ p {
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
-  margin-top: 8px;
+  margin-top: 10px;
 }
 
 .wallet-strip {
@@ -574,8 +594,8 @@ p {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  background: #f5edd0;
-  border: 2px solid #d9c58e;
+  background: #f5e6c0;
+  border: 2.5px dashed #b5743a;
   border-radius: 16px;
   padding: 7px 10px;
   margin: 6px 0 10px;
@@ -584,7 +604,7 @@ p {
 
 .wallet-more {
   font-size: 13px;
-  color: #5b6d82;
+  color: #7c4a21;
 }
 
 .rmb-thumb {
@@ -598,7 +618,7 @@ p {
   height: 28px;
   width: auto;
   border-radius: 4px;
-  border: 1.5px solid #15304a66;
+  border: 1.5px solid #4f2a1066;
   box-shadow: 0 2px 4px #0003;
   display: block;
 }
@@ -635,18 +655,19 @@ p {
   justify-content: space-between;
   gap: 4px;
   padding: 10px 8px 8px;
-  border-radius: 20px;
-  border: 3px solid var(--edge);
-  background: linear-gradient(180deg, #ffffff 0%, #f5f9ff 100%);
+  border-radius: 18px;
+  border: 3px dashed #b5743a;
+  background: linear-gradient(180deg, #fffef9 0%, #faf1da 100%);
   color: var(--ink);
-  box-shadow: 0 5px #15304a33;
+  box-shadow: 0 5px #d4b882;
   margin: 0;
   min-height: 126px;
 }
 
 .shop-card.highlight {
-  border-color: #e63946;
-  box-shadow: 0 0 0 3px #e6394655, 0 5px #15304a33;
+  border-style: solid;
+  border-color: #d9483b;
+  box-shadow: 0 0 0 3px #d9483b44, 0 5px #c98649;
 }
 
 .stock-pill {
@@ -657,9 +678,9 @@ p {
   font-weight: 900;
   padding: 2px 8px;
   border-radius: 999px;
-  background: #e0f2fe;
-  color: #0369a1;
-  border: 1.5px solid #7dd3fc;
+  background: #fef3c7;
+  color: #92400e;
+  border: 1.5px solid #d6a449;
 }
 
 .stock-pill.zero {
@@ -694,9 +715,9 @@ p {
   justify-content: center;
   gap: 3px;
   width: 100%;
-  background: #fff3c4;
-  border: 2px solid #e0a82e;
-  border-radius: 14px;
+  background: #ffefc2;
+  border: 2px solid #d6a449;
+  border-radius: 13px;
   padding: 4px 6px;
   color: #9a241b;
   font-size: 15px;
@@ -718,8 +739,8 @@ p {
 .card-price-row .rmb-thumb.coin img { height: 18px; width: 18px; }
 
 .checkout-summary {
-  background: #f5edd0;
-  border: 2.5px solid #d9c58e;
+  background: #f5e6c0;
+  border: 2.5px dashed #b5743a;
   border-radius: 18px;
   padding: 8px 10px;
   margin: 4px 0 10px;
@@ -737,8 +758,8 @@ p {
   display: flex;
   align-items: center;
   gap: 6px;
-  background: #fff;
-  border: 2px solid var(--edge);
+  background: #fffdf6;
+  border: 2.5px solid var(--wood-dark);
   border-radius: 14px;
   padding: 4px 10px;
   font-size: 17px;
@@ -761,7 +782,7 @@ p {
   align-items: center;
   flex-wrap: wrap;
   gap: 4px;
-  color: #0e7c58;
+  color: #166534;
   font-weight: 900;
   font-size: 15px;
 }
@@ -782,13 +803,13 @@ p {
   margin-top: 8px;
   padding: 6px;
   border-radius: 12px;
-  background: #fffdf4;
-  border: 2px dashed #cfb77a;
+  background: #fffdf6;
+  border: 2px dashed #c98649;
 }
 
 .tray-bills .rmb-thumb.bill img { height: 34px; }
 .tray-bills .rmb-thumb.coin img { height: 34px; width: 34px; }
-.tray-hint { font-size: 14px; color: #8a7340; }
+.tray-hint { font-size: 14px; color: #8a5a26; }
 
 .rmb-grid {
   display: flex;
@@ -808,10 +829,10 @@ p {
   gap: 3px;
   padding: 5px;
   margin: 0;
-  background: #ffffff;
-  border: 2.5px solid var(--edge);
+  background: #fffdf6;
+  border: 2.5px solid var(--wood-dark);
   border-radius: 14px;
-  box-shadow: 0 4px #15304a44;
+  box-shadow: 0 4px #4f2a1044;
   color: var(--ink);
   min-width: 0;
   min-height: 0;
@@ -824,13 +845,13 @@ p {
 .rmb-photo-btn .rmb-tag { font-size: 13px; font-weight: 900; color: var(--ink); line-height: 1.1; }
 .rmb-photo-btn:disabled { opacity: 0.34; filter: grayscale(0.75); }
 
-/* 小动物乐园基地 & 3合1进化 & 公平分零食 */
+/* 小动物乐园基地 & 3合1进化 & 《📖 动物图鉴》 & 公平分零食 */
 .base-stat {
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 900;
   color: var(--ink);
-  background: #f5edd0;
-  border: 2px solid #d9c58e;
+  background: #f5e6c0;
+  border: 2.5px solid #b5743a;
   border-radius: 999px;
   padding: 5px 14px;
   display: inline-block;
@@ -841,8 +862,8 @@ p {
   width: 100%;
   border-radius: 18px;
   overflow: hidden;
-  border: 3px solid var(--edge);
-  box-shadow: 0 5px #15304a44;
+  border: 3.5px solid var(--wood-dark);
+  box-shadow: 0 5px #4f2a1044;
   background: #39aecb;
 }
 
@@ -878,17 +899,81 @@ p {
 }
 
 .evolve-btn {
-  background: linear-gradient(90deg, #ff6b81, #ff9f43, #ffce44);
-  color: #15304a;
+  background: linear-gradient(90deg, #ff7a6b, #f59e0b, #ffce44);
+  color: var(--ink);
   animation: evolveGlow 1.1s ease-in-out infinite;
 }
 
 @keyframes evolveGlow {
-  0%, 100% { box-shadow: inset 0 3px #ffffff55, 0 4px var(--edge); }
-  50% { box-shadow: 0 0 0 5px #ffce4488, inset 0 3px #ffffff88, 0 4px var(--edge); }
+  0%, 100% { box-shadow: inset 0 2px #ffffff66, 0 4px var(--wood-dark); }
+  50% { box-shadow: 0 0 0 5px #ffce4499, inset 0 2px #ffffff99, 0 4px var(--wood-dark); }
 }
 
 .evolve-btn[hidden] { display: none; }
+
+/* 📖 木艺绘本《小动物图鉴》卡片网格 */
+.codex-tip {
+  font-size: 13.5px;
+  color: #7c4a21;
+  background: #f5e6c0;
+  border: 2px dashed #c98649;
+  border-radius: 14px;
+  padding: 6px 12px;
+  margin: 0 0 10px;
+}
+
+.codex-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 6px 0 12px;
+}
+
+@media (max-width: 560px) {
+  .codex-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.codex-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 10px 6px;
+  border-radius: 16px;
+  border: 2.5px dashed #b5743a;
+  background: linear-gradient(180deg, #fffef9 0%, #f8edd2 100%);
+  box-shadow: 0 4px 0 #d4b882;
+}
+
+.codex-card.crown {
+  border-style: solid;
+  border-color: #d97706;
+  background: linear-gradient(180deg, #fffdf0 0%, #fde68a 100%);
+  box-shadow: 0 4px 0 #b45309;
+}
+
+.codex-card.locked {
+  opacity: 0.62;
+  background: #efe5ce;
+  border-color: #bfa580;
+}
+
+.codex-ico { font-size: 34px; line-height: 1.1; }
+.codex-card.locked .codex-ico { filter: grayscale(1) opacity(0.55); }
+.codex-name { font-size: 14.5px; color: var(--ink); }
+.codex-badge {
+  font-size: 11.5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #fff8db;
+  border: 1.5px solid #d6a449;
+  color: #7c2d12;
+  white-space: nowrap;
+}
+.codex-count { font-size: 12px; color: #6b3e19; }
+.codex-coin { font-size: 11.5px; color: #166534; font-weight: 900; }
 
 .feed-basket {
   display: flex;
@@ -897,15 +982,15 @@ p {
   justify-content: center;
   gap: 6px;
   min-height: 54px;
-  background: #f5edd0;
-  border: 2.5px dashed #d9a441;
+  background: #f5e6c0;
+  border: 2.5px dashed #b5743a;
   border-radius: 18px;
   padding: 10px 12px;
   margin: 6px 0 12px;
 }
 
 .snack-item { font-size: 28px; line-height: 1; }
-.feed-win-eq { font-size: 18px; color: #0e7c58; }
+.feed-win-eq { font-size: 18px; color: #166534; }
 
 .feed-row {
   display: grid;
@@ -921,19 +1006,19 @@ p {
   align-items: center;
   gap: 6px;
   padding: 10px 8px;
-  border-radius: 20px;
-  background: #fff;
-  border: 3px solid var(--edge);
-  box-shadow: 0 4px #15304a2e;
+  border-radius: 18px;
+  background: #fffdf6;
+  border: 3px solid var(--wood-dark);
+  box-shadow: 0 4px #4f2a102e;
 }
 
 .feed-bowl-card.short {
-  border-color: #ef4444;
+  border-color: #dc2626;
   background: #fff1f2;
 }
 
 .feed-bowl-card.happy {
-  border-color: #22c55e;
+  border-color: #16a34a;
   background: #f0fdf4;
 }
 
@@ -943,7 +1028,7 @@ p {
   width: 100%;
   min-height: 62px;
   padding: 6px;
-  border-radius: 16px;
+  border-radius: 15px;
   background: linear-gradient(180deg, #fff8d6 0%, #ffe699 100%);
   color: var(--ink);
   display: flex;
@@ -956,16 +1041,16 @@ p {
 
 .bowl-snacks { font-size: 22px; line-height: 1.1; word-break: break-all; }
 .bowl-empty { font-size: 14px; color: #8a5a18; }
-.bowl-num { font-size: 15px; color: #15304a; }
+.bowl-num { font-size: 15px; color: var(--ink); }
 
 .bowl-minus {
   min-height: 30px;
   padding: 3px 10px;
   font-size: 12px;
   border-radius: 999px;
-  background: #e2e8f0;
-  color: #334155;
-  box-shadow: 0 2px #94a3b8;
+  background: #e5d8bc;
+  color: var(--ink);
+  box-shadow: 0 2px #8c5a2b;
   margin: 0;
 }
 
@@ -977,7 +1062,7 @@ p {
     top: calc(max(10px, env(safe-area-inset-top)) + 52px);
   }
   #hint, #bossbar {
-    top: calc(max(10px, env(safe-area-inset-top)) + 106px);
+    top: calc(max(10px, env(safe-area-inset-top)) + 108px);
   }
   #pad {
     width: 116px;
@@ -993,7 +1078,7 @@ p {
   #rack {
     bottom: calc(var(--safe) + 18px);
     gap: 6px;
-    padding: 6px 8px;
+    padding: 7px 9px 8px;
   }
   .shell-btn { min-width: 68px; min-height: 70px; }
   #special {
@@ -1002,7 +1087,7 @@ p {
   }
 }
 
-/* iPhone 竖屏适配：顶部清爽两行满宽分列，正中倒计时独立悬停在下方零重叠 */
+/* iPhone 竖屏适配：顶部两行满宽分列，怀表倒计时居中零重叠 */
 @media (max-width: 620px) {
   header {
     flex-direction: column;
@@ -1021,6 +1106,7 @@ p {
     min-height: 36px;
     padding: 0 11px;
     font-size: 12.5px;
+    border-radius: 12px;
   }
   .btn-icon { width: 36px; min-width: 36px; padding: 0; }
   .ui-ico { width: 17px; height: 17px; }
@@ -1029,7 +1115,7 @@ p {
   #timer {
     top: calc(max(10px, env(safe-area-inset-top)) + 86px);
     height: 38px;
-    padding: 0 14px 0 10px;
+    padding: 0 15px 0 10px;
   }
   .timer-ico { width: 20px; height: 20px; }
   #timer-txt { font-size: 16px; }
@@ -1040,7 +1126,7 @@ p {
   }
   #pad { width: 96px; bottom: calc(var(--safe) + 8px); }
   #fire { width: 88px; bottom: calc(var(--safe) + 10px); font-size: 17px; }
-  #rack { bottom: calc(var(--safe) + 108px); gap: 6px; padding: 5px 6px; }
+  #rack { bottom: calc(var(--safe) + 108px); gap: 6px; padding: 6px 8px; }
   .shell-btn { min-width: 64px; min-height: 60px; }
   #special { bottom: calc(var(--safe) + 180px); }
   #offer { bottom: calc(var(--safe) + 182px); max-width: 96vw; }
@@ -1058,14 +1144,15 @@ p {
     min-height: 34px;
     padding: 0 9px;
     font-size: 12px;
+    border-radius: 11px;
   }
   .btn-icon { width: 34px; min-width: 34px; padding: 0; }
   .ui-ico { width: 16px; height: 16px; }
-  #life { width: 76px; }
+  #life { width: 78px; }
   #timer {
     top: max(6px, env(safe-area-inset-top));
     height: 36px;
-    padding: 0 12px 0 8px;
+    padding: 0 13px 0 9px;
   }
   .timer-ico { width: 19px; height: 19px; }
   #timer-txt { font-size: 15px; }
@@ -1076,8 +1163,8 @@ p {
   }
   #pad { width: 92px; left: max(14px, env(safe-area-inset-left)); bottom: calc(var(--safe) + 6px); }
   #fire { width: 86px; right: max(14px, env(safe-area-inset-right)); bottom: calc(var(--safe) + 8px); font-size: 16px; }
-  #rack { bottom: calc(var(--safe) + 6px); gap: 5px; padding: 4px 6px; }
+  #rack { bottom: calc(var(--safe) + 6px); gap: 5px; padding: 5px 7px; }
   .shell-btn { min-width: 54px; min-height: 54px; padding: 3px; }
   #special { bottom: calc(var(--safe) + 100px); right: max(14px, env(safe-area-inset-right)); font-size: 12px; padding: 4px 10px; }
-  dialog { padding: 10px 12px; }
+  dialog { padding: 12px 14px; }
 }

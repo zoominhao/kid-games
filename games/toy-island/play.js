@@ -7,7 +7,8 @@ let save = {
   pal: -1,
   friends: [],
   rescued: [],     // 当前坐在坦克/拖车上的小动物 [{ icon, name }]
-  parkAnimals: [], // 已放回基地乐园安家的小动物 [{ icon, name }]
+  parkAnimals: [], // 已放回基地乐园安家的小动物 [{ icon, name, lv, exp, stars }]
+  codexCounts: {}, // 图鉴累计救回统计 { '🐰': 3, ... }
   skin: 0,         // 坦克涂装皮肤 id
   sound: true,
   homes: [],

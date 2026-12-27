@@ -118,9 +118,9 @@ const TANK_SKINS = [
 ];
 
 // 乐园动物成长与上限保护：
-// - lv 1: 宝宝, lv 2: 星星队长 ⭐, lv 3: 皇冠大明星 👑（会定时吐真钱）
-// - 3 只同种同级可合体进化，同时草地最多展示 16 只（优先高阶），超出自动住进小屋轮班
-const PARK_MAX_VISIBLE = 16;
+// - lv 1: 宝宝, lv 2: 星星队长 ⭐, lv 3: 皇冠大明星 👑（满级后同种自动汇聚升星 ★2/★3… 不再无限堆数量）
+// - 3 只同种同级可合体进化，同时草地最多展示 12 只（高阶明星优先），超出自动住进小屋轮班
+const PARK_MAX_VISIBLE = 12;
 const FEED_SNACKS = ['🍎', '🍓', '🥕', '🍪', '🍌', '🍑'];
 
 function normalizeParkAnimal(a) {
@@ -129,11 +129,54 @@ function normalizeParkAnimal(a) {
     name: a.name || '小动物',
     lv: clampLv(a.lv || 1),
     exp: Math.max(0, Number(a.exp) || 0),
+    stars: Math.max(1, Math.floor(Number(a.stars) || 1)),
   };
 }
 
 function clampLv(v) {
   return Math.max(1, Math.min(3, Math.floor(v || 1)));
+}
+
+// 👑 皇冠大明星按人气星级吐真钱：★1 吐 1角，★2 吐 5角，★3 及以上吐 1元
+function crownCoinValue(stars = 1) {
+  const s = Math.max(1, Math.floor(Number(stars) || 1));
+  if (s >= 3) return 100;
+  if (s === 2) return 50;
+  return 10;
+}
+
+// 合并同种重复的满级皇冠大明星（防止旧存档或多次升级堆积）
+function consolidateParkAnimals(list) {
+  const out = [];
+  const crownByIcon = new Map();
+  for (const raw of list || []) {
+    const a = normalizeParkAnimal(raw);
+    if (a.lv >= 3) {
+      const existing = crownByIcon.get(a.icon);
+      if (existing) {
+        existing.stars += a.stars;
+      } else {
+        crownByIcon.set(a.icon, a);
+        out.push(a);
+      }
+    } else {
+      out.push(a);
+    }
+  }
+  return out;
+}
+
+// 新动物入园：若同种已有 👑Lv.3 大明星，则不再占草地名额，直接汇聚提升人气星级！
+function addAnimalToPark(list, rawAnimal) {
+  const next = consolidateParkAnimals(list);
+  const incoming = normalizeParkAnimal(rawAnimal);
+  const existingCrown = next.find((a) => a.icon === incoming.icon && a.lv >= 3);
+  if (existingCrown) {
+    existingCrown.stars += incoming.lv >= 3 ? incoming.stars : 1;
+    return { list: next, mergedIntoCrown: true, target: existingCrown };
+  }
+  next.push(incoming);
+  return { list: next, mergedIntoCrown: false, target: incoming };
 }
 
 // 查找可进行 3 合 1 进化的同种同级动物（lv < 3）
@@ -153,25 +196,25 @@ function findEvolvableGroup(list) {
   return null;
 }
 
-// 执行 3 合 1 进化：移除 3 只 (icon, lv)，新增 1 只 (icon, lv + 1)
+// 执行 3 合 1 进化：移除 3 只 (icon, lv)，新增或汇聚升星 (icon, lv + 1)
 function evolveGroup(list, icon, lv) {
   if (lv >= 3) return null;
-  const arr = (list || []).map(normalizeParkAnimal);
+  const arr = consolidateParkAnimals(list);
   let removed = 0;
   let name = '小动物';
-  const next = [];
+  const rest = [];
   for (const a of arr) {
     if (removed < 3 && a.icon === icon && a.lv === lv) {
       removed++;
       name = a.name;
     } else {
-      next.push(a);
+      rest.push(a);
     }
   }
   if (removed < 3) return null;
-  const evolved = { icon, name, lv: lv + 1, exp: 0 };
-  next.push(evolved);
-  return { list: next, evolved };
+  const evolved = { icon, name, lv: lv + 1, exp: 0, stars: 1 };
+  const merged = addAnimalToPark(rest, evolved);
+  return { list: merged.list, evolved: merged.target, mergedIntoCrown: merged.mergedIntoCrown };
 }
 
 // 喂食成长：每喂饱一次 exp + 1，lv1 满 3 次升 lv2，lv2 满 5 次升 lv3
@@ -188,12 +231,34 @@ function growAnimal(a, gain = 1) {
   return { animal: cur, leveledUp: false };
 }
 
-// 选取活跃展示在乐园草地上的动物（上限 16 只，高阶优先）
+// 选取活跃展示在乐园草地上的动物（上限 12 只，高阶高星优先）
 function visibleParkAnimals(list, cap = PARK_MAX_VISIBLE) {
-  const sorted = (list || [])
-    .map((raw, idx) => ({ ...normalizeParkAnimal(raw), _idx: idx }))
-    .sort((a, b) => b.lv - a.lv || a._idx - b._idx);
+  const sorted = consolidateParkAnimals(list)
+    .map((a, idx) => ({ ...a, _idx: idx }))
+    .sort((a, b) => b.lv - a.lv || b.stars - a.stars || a._idx - b._idx);
   return sorted.slice(0, cap);
+}
+
+// 构建 8 种小动物《绘本图鉴》收藏统计
+function buildAnimalCodex(parkList, savedCounts = {}) {
+  const park = consolidateParkAnimals(parkList);
+  return waveAnimals.map((sp) => {
+    const mine = park.filter((a) => a.icon === sp.icon);
+    const maxLv = mine.reduce((m, a) => Math.max(m, a.lv), 0);
+    const crown = mine.find((a) => a.lv >= 3);
+    const maxStars = crown ? crown.stars : 0;
+    const derived = mine.reduce((s, a) => s + (a.lv >= 3 ? Math.max(1, a.stars) : 1), 0);
+    const totalRescued = Math.max(Number(savedCounts?.[sp.icon]) || 0, derived);
+    return {
+      icon: sp.icon,
+      name: sp.name,
+      countInPark: mine.length,
+      maxLv,
+      maxStars,
+      totalRescued,
+      coinVal: crown ? crownCoinValue(crown.stars) : 0,
+    };
+  });
 }
 
 // 公平分零食（平均分 / 乘除启蒙）：2~4 只动物平分 6~12 个零食
@@ -691,6 +756,10 @@ if (typeof module !== 'undefined') {
     TANK_SKINS,
     PARK_MAX_VISIBLE,
     normalizeParkAnimal,
+    crownCoinValue,
+    consolidateParkAnimals,
+    addAnimalToPark,
+    buildAnimalCodex,
     findEvolvableGroup,
     evolveGroup,
     growAnimal,

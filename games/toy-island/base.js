@@ -44,10 +44,16 @@ const BASE_PARK = (() => {
 
   function normalizeAllParkAnimals() {
     if (!Array.isArray(save.parkAnimals)) save.parkAnimals = [];
-    save.parkAnimals = save.parkAnimals.map(normalizeParkAnimal);
+    if (!save.codexCounts || typeof save.codexCounts !== 'object') save.codexCounts = {};
+    save.parkAnimals = consolidateParkAnimals(save.parkAnimals);
   }
 
-  // 同屏最多展示 PARK_MAX_VISIBLE (16) 只（高阶明星优先），超出自动在小屋轮班防卡顿
+  function recordRescuedCodex(icon) {
+    if (!save.codexCounts || typeof save.codexCounts !== 'object') save.codexCounts = {};
+    save.codexCounts[icon] = (save.codexCounts[icon] || 0) + 1;
+  }
+
+  // 同屏最多展示 PARK_MAX_VISIBLE (12) 只（高阶高星优先），超出自动在小屋轮班防拥挤
   function syncSprites() {
     normalizeAllParkAnimals();
     const shown = visibleParkAnimals(save.parkAnimals, PARK_MAX_VISIBLE);
@@ -57,6 +63,7 @@ const BASE_PARK = (() => {
       const existing = sprites[i];
       if (existing && existing.icon === a.icon && existing.lv === a.lv) {
         existing.exp = a.exp;
+        existing.stars = a.stars;
         next.push(existing);
       } else {
         const spot = pickMeadowSpot();
@@ -66,6 +73,7 @@ const BASE_PARK = (() => {
           name: a.name,
           lv: a.lv,
           exp: a.exp,
+          stars: a.stars,
           x: existing ? existing.x : spot.x,
           y: existing ? existing.y : spot.y,
           tx: target.x,
@@ -335,14 +343,14 @@ const BASE_PARK = (() => {
       drawBuilding(ctx, b, save.homes.includes(b.id), nowSec);
     }
 
-    // 3. 👑 皇冠大明星定时吐出真实人民币硬币/纸币！
+    // 3. 👑 皇冠大明星按人气星级定时吐出真实人民币（★1→1角, ★2→5角, ★3+→1元）
     const crowns = sprites.filter((s) => s.lv >= 3);
     if (crowns.length && parkCoins.length < 4) {
       coinDropTimer -= dt;
       if (coinDropTimer <= 0) {
         coinDropTimer = 6.5;
         const giver = crowns[Math.floor(Math.random() * crowns.length)];
-        const val = Math.random() < 0.5 ? 50 : 100; // 5角 或 1元
+        const val = crownCoinValue(giver.stars);
         parkCoins.push({ x: clamp(giver.x + (Math.random() - 0.5) * 40, 95, PW - 95), y: clamp(giver.y + 18, 95, PH - 105), value: val, age: 0 });
         spawnGlyph(giver.x, giver.y - 12, '💰');
       }
@@ -426,8 +434,15 @@ const BASE_PARK = (() => {
         circ(ctx, s.x, yDraw, 18, '#60efff28', '#ffce44aa', 1.8);
       }
       txt(ctx, s.icon, s.x, yDraw, s.hop > 0 ? size + 5 : size, '#fff', '');
-      if (s.lv >= 3) txt(ctx, '👑', s.x, yDraw - 22, 16, '#ffdf49', '');
-      else if (s.lv === 2) txt(ctx, '⭐', s.x + 14, yDraw - 14, 13, '#ffdf49', '');
+      if (s.lv >= 3) {
+        txt(ctx, '👑', s.x, yDraw - 23, 16, '#ffdf49', '');
+        if ((s.stars || 1) >= 2) {
+          rRect(ctx, s.x + 8, yDraw - 24, 30, 16, 8, '#7c2d12', '#ffdf49', 1.5);
+          txt(ctx, `★${s.stars}`, s.x + 23, yDraw - 15.5, 10.5, '#ffdf49', '');
+        }
+      } else if (s.lv === 2) {
+        txt(ctx, '⭐', s.x + 14, yDraw - 14, 13, '#ffdf49', '');
+      }
     }
 
     // 5. 彩色肥皂泡泡（飘浮摇摆，点一下直接戳破！）
@@ -484,11 +499,13 @@ const BASE_PARK = (() => {
       txt(ctx, a.animal.icon, x, y, 28, '#fff', '');
       if (k >= 1 && !a.done) {
         a.done = true;
-        save.parkAnimals.push(normalizeParkAnimal(a.animal));
+        recordRescuedCodex(a.animal.icon);
+        const added = addAnimalToPark(save.parkAnimals, a.animal);
+        save.parkAnimals = added.list;
         store();
         syncSprites();
-        spawnConfetti(a.tx, a.ty, 10);
-        spawnGlyph(a.tx, a.ty, '❤️');
+        spawnConfetti(a.tx, a.ty, added.mergedIntoCrown ? 22 : 10);
+        spawnGlyph(a.tx, a.ty, added.mergedIntoCrown ? `👑★${added.target.stars} 升星!` : '❤️');
         updateBaseHeader();
       }
     }
@@ -688,6 +705,7 @@ const BASE_PARK = (() => {
             save.parkAnimals[i] = g.animal;
             if (g.leveledUp) anyLeveled = true;
           }
+          save.parkAnimals = consolidateParkAnimals(save.parkAnimals);
           store();
           AUDIO.playSfx('sfx-win', 0.85);
           AUDIO.playVoice('v-feed-fair', { force: true });
@@ -820,6 +838,50 @@ const BASE_PARK = (() => {
     }
   }
 
+  // 📖 动物图鉴（8 种小动物收藏墙，显示累计救回数量、最高星级与吐钱能力）
+  function openCodex() {
+    stopLoop();
+    normalizeAllParkAnimals();
+    const list = buildAnimalCodex(save.parkAnimals, save.codexCounts);
+    const unlocked = list.filter((x) => x.totalRescued > 0).length;
+    show(`📖 小动物图鉴 · 已收集 ${unlocked}/8 种`);
+
+    const tip = document.createElement('p');
+    tip.className = 'codex-tip';
+    tip.textContent = '3只同种可合体升级；满级👑大明星再救同种自动升星，吐出更大面额真钱！';
+    panel.append(tip);
+
+    const grid = document.createElement('div');
+    grid.className = 'codex-grid';
+    for (const item of list) {
+      const card = document.createElement('div');
+      card.className = 'codex-card' + (item.totalRescued === 0 ? ' locked' : item.maxLv >= 3 ? ' crown' : '');
+      const stageBadge = item.maxLv >= 3
+        ? `👑 ★${item.maxStars} 大明星`
+        : item.maxLv === 2
+          ? '⭐ 星星队长'
+          : item.maxLv === 1
+            ? '🐾 小宝宝'
+            : '❓ 待营救';
+      const coinNote = item.coinVal > 0 ? `💰 吐 ${money(item.coinVal)}/次` : (item.totalRescued > 0 ? '满级可吐真钱' : '救回后解锁');
+      card.innerHTML = `
+        <div class="codex-ico">${item.icon}</div>
+        <b class="codex-name">${item.name}</b>
+        <span class="codex-badge">${stageBadge}</span>
+        <small class="codex-count">累计救回 ${item.totalRescued} 只</small>
+        <small class="codex-coin">${coinNote}</small>
+      `;
+      grid.append(card);
+    }
+    panel.append(grid);
+
+    const actions = document.createElement('div');
+    actions.className = 'dialog-actions';
+    btn(actions, '⬅️ 回乐园', () => open(backFn, -1), true);
+    panel.append(actions);
+    AUDIO.playSfx('sfx-select', 0.65);
+  }
+
   function stopLoop() {
     if (rafId) {
       cancelAnimationFrame(rafId);
@@ -829,7 +891,8 @@ const BASE_PARK = (() => {
       for (const a of dropAnims) {
         if (!a.done) {
           a.done = true;
-          save.parkAnimals.push(normalizeParkAnimal(a.animal));
+          recordRescuedCodex(a.animal.icon);
+          save.parkAnimals = addAnimalToPark(save.parkAnimals, a.animal).list;
         }
       }
       dropAnims = [];
@@ -893,6 +956,7 @@ const BASE_PARK = (() => {
     evoBtn.id = 'base-evolve-btn';
     evoBtn.className = 'evolve-btn';
     btn(actions, '🧺 分零食', openFeedGame);
+    btn(actions, '📖 图鉴', openCodex);
     btn(actions, '🫧 吹泡泡', blowBubbles);
     btn(actions, '🛒 仓库', () => { stopLoop(); shop(); });
     btn(actions, '⬅️ 返回', () => { stopLoop(); backFn(); });
@@ -915,5 +979,5 @@ const BASE_PARK = (() => {
     rafId = requestAnimationFrame(renderPark);
   }
 
-  return { open, stopLoop, dropOffAnimals, openFeedGame, triggerEvolve, blowBubbles };
+  return { open, stopLoop, dropOffAnimals, openFeedGame, openCodex, triggerEvolve, blowBubbles };
 })();

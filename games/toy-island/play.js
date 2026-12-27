@@ -791,7 +791,8 @@ function shop(highlightPower = null) {
   }
 
   panel.append(grid);
-  btn(panel, completed ? '⬅️ 返回' : '⬅️ 回战场', completed ? victory : resume, true);
+  const shopReturn = () => (completed ? victory() : failed ? failModal(lastFailReason) : resume());
+  btn(panel, completed || failed ? '⬅️ 返回' : '⬅️ 回战场', shopReturn, true);
 }
 
 // 真实人民币收银台：8张真实第五套人民币照片直接点击付款 + 图形化找零 + 全程真人语音引导
@@ -912,6 +913,7 @@ function checkout(title, artHtml, price, apply, afterReturn = null) {
       notify(diff > 0 ? `✅ ${title} · 找回 ${money(diff)}` : `✅ ${title}`);
       if (afterReturn) afterReturn();
       else if (completed) victory();
+      else if (failed) failModal(lastFailReason);
       else resume();
       hud();
     }, true);
@@ -979,23 +981,40 @@ function pauseGame() {
   if (!canSave) panel.append('当前浏览器无法保存进度');
 }
 
-// 本小局倒计时归零 -> 直接重打当前这一小局（保留已打完的波次、真钱、炮弹与乐园成果！）
-function timeOutFail() {
+let lastFailReason = 'timeout';
+
+// 血量归零或倒计时归零 -> 统一重试面板（保留前面进度、真钱、炮弹与乐园成果，支持重打本小局或重开本关！）
+function failModal(reason = 'timeout') {
+  lastFailReason = reason;
+  const isHp = reason === 'hp';
   AUDIO.playSfx('sfx-bounce', 0.85);
-  AUDIO.playVoice('v-time-up', { force: true });
-  show(`⏰ 第 ${wave} 小局时间到啦！`, '保留前面进度，用大炮弹凑数字更快哦！');
+  AUDIO.playVoice(isHp ? 'v-repair' : 'v-time-up', { force: true });
+  show(
+    isHp ? `💥 第 ${wave} 小局坦克没血啦！` : `⏰ 第 ${wave} 小局时间到啦！`,
+    isHp ? '别灰心！保留前面进度，满血重新挑战本小局！' : '保留前面进度，用大炮弹凑数字更快哦！',
+  );
   panel.append(makeWalletStrip());
   const actions = document.createElement('div');
   actions.className = 'dialog-actions';
-  btn(actions, '🔄 重打本小局', () => {
+  btn(actions, '🔄 满血重打本小局', () => {
     resume();
     retryCurrentWave();
     ready = true;
-    notify(`🪖 第 ${wave} 小局再战！`);
+    notify(`🪖 第 ${wave} 小局满血再战！`);
   }, true);
+  btn(actions, '🔁 重开本关', () => {
+    resume();
+    begin(false);
+    ready = true;
+    notify(`🪖 第 ${save.n} 关重新出发！`);
+  });
   btn(actions, '🛒 买强力炮弹', () => shop());
-  btn(actions, '🏠 乐园基地', () => BASE_PARK.open(timeOutFail));
+  btn(actions, '🏠 乐园基地', () => BASE_PARK.open(() => failModal(lastFailReason)));
   panel.append(actions);
+}
+
+function timeOutFail() {
+  failModal('timeout');
 }
 
 function advanceToNextStage() {

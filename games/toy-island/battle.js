@@ -293,7 +293,7 @@ function startDirectionalRescue(timeBonus = null) {
   shots = [];
   const bonusTxt = timeBonus && timeBonus.cash > 0 ? `${timeBonus.label} +${money(timeBonus.cash)} · ` : '';
   notify(`${bonusTxt}📣 ${animal.icon} ${chosen.label}（奖 ${money(reward)}）`);
-  if (timeBonus && timeBonus.cash >= 300) {
+  if (timeBonus && timeBonus.cash >= 150) {
     AUDIO.playVoiceSequence(['v-time-bonus', chosen.voice], { force: true });
   } else {
     AUDIO.playVoice(chosen.voice, { force: true });
@@ -325,20 +325,39 @@ function label(o, text, color = '#fff9be') {
   fx.push({ x: o.x, y: o.y - 34, text, color, a: -Math.PI / 2, v: 42, life: 1.25 });
 }
 
+function inFlightPaidCount(power) {
+  return shots.filter((b) => !b.hostile && b.power === power).length;
+}
+
+function consumePaidShell(power) {
+  const spec = SHELL_TYPES[power];
+  if (!spec || spec.free) return;
+  save.ammo[power] = Math.max(0, (save.ammo[power] || 0) - 1);
+  store();
+  if (getStock(power) === 0 && selectedShell === power) {
+    selectedShell = 1;
+    notify(`🛒 +${power} 炮弹空了`);
+    AUDIO.playVoice('v-no-ammo', { cooldownMs: 4000 });
+  }
+  renderRack();
+  hud();
+}
+
 function hurt(d) {
-  if (p.immune > 0 || p.shield > 0 || clearTime) return;
+  if (p.immune > 0 || p.shield > 0 || clearTime || poemStage || gateOpen) return;
   const dmg = Math.max(2, d - 2 * has(2));
   p.hp = Math.max(0, p.hp - dmg);
   p.immune = 1.25;
   shake = 5;
   label(p, `-${dmg}`, '#ffb0a1');
   AUDIO.playSfx('sfx-hit', 0.5);
-  if (!p.hp) {
-    p.hp = 100;
-    p.immune = 5;
-    burst(p, '#66edff', 24);
-    notify('维修车来帮忙啦！满血重新出发');
-    AUDIO.playVoice('v-repair', { force: true });
+  if (p.hp <= 0) {
+    p.hp = 0;
+    failed = true;
+    burst(p, '#ff6b6b', 26);
+    AUDIO.playSfx('sfx-boom', 0.85);
+    hud();
+    failModal('hp');
   }
 }
 
@@ -348,6 +367,7 @@ function damage(e, power) {
   const res = applyShellHit(e.progress, e.max, power);
 
   if (res.outcome === 'partial') {
+    consumePaidShell(power);
     e.hits.push(power);
     e.progress = res.progress;
     e.hp = e.max - e.progress;
@@ -360,7 +380,7 @@ function damage(e, power) {
   }
 
   if (res.outcome === 'overshoot') {
-    // 空中误撞其他残血敌车：不清空原进度，只弹开提醒
+    // 空中误撞其他残血敌车：不清空原进度，也不扣付费炮弹，只弹开提醒
     e.bounceFlash = 0.55;
     burst(e, '#ff9f43', 8);
     AUDIO.playSfx('sfx-bounce', 0.65);
@@ -368,7 +388,8 @@ function damage(e, power) {
     return;
   }
 
-  // outcome === 'exact': 正好凑满生命值！
+  // outcome === 'exact': 正好凑满生命值！此时才扣除 1 发付费炮弹
+  consumePaidShell(power);
   e.hits.push(power);
   if (e.plates > 0) {
     e.plates--;
@@ -519,8 +540,8 @@ function pressFire() {
 
   const spec = SHELL_TYPES[power];
   if (!spec.free) {
-    save.ammo[power] = Math.max(0, (save.ammo[power] || 0) - 1);
-    store();
+    // 付费炮弹：开炮瞬间不扣库存，真正打中敌车才扣！同时防在飞数量超过剩余库存
+    if (getStock(power) <= inFlightPaidCount(power)) return;
   } else {
     oneCd = shellCooldown(1);
   }
@@ -528,12 +549,6 @@ function pressFire() {
   p.cd = shellCooldown(power === 1 ? 2 : power);
   shoot(p, p.a, 540, power, false, aimedEnemy);
   AUDIO.playSfx('sfx-shoot', 0.72);
-
-  if (!spec.free && getStock(power) === 0) {
-    selectedShell = 1;
-    notify(`🛒 +${power} 炮弹空了`);
-    AUDIO.playVoice('v-no-ammo', { cooldownMs: 4000 });
-  }
   renderRack();
   hud();
 }

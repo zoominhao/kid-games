@@ -204,13 +204,13 @@ const BASE_BUILDINGS = [
   { id: 8, icon: '🎼', name: '彩虹音乐厅', price: 8000, x: 930,  y: 545, perk: '▶ 弹木琴',   game: 'music' },
 ];
 
-// 每小波清完按表盘剩余倒计时发额外「⚡ 速通真钱奖」（鼓励买大炮弹打得更快、赚得更多！）
+// 每小波清完按表盘剩余倒计时发额外「⚡ 速通真钱奖」（配合不中不耗弹，经济节奏平衡耐玩）
 function waveTimeBonus(remainingSec) {
   const s = Math.max(0, Math.floor(Number(remainingSec) || 0));
-  if (s >= 90) return { cash: 500, label: '⚡ 闪电速通奖' };
-  if (s >= 60) return { cash: 300, label: '🚀 神速通关奖' };
-  if (s >= 30) return { cash: 200, label: '⏱️ 时间奖励' };
-  if (s >= 10) return { cash: 100, label: '⏱️ 时间奖励' };
+  if (s >= 90) return { cash: 200, label: '⚡ 闪电速通奖' };
+  if (s >= 60) return { cash: 150, label: '🚀 神速通关奖' };
+  if (s >= 30) return { cash: 100, label: '⏱️ 时间奖励' };
+  if (s >= 10) return { cash: 50,  label: '⏱️ 时间奖励' };
   return { cash: 0, label: '' };
 }
 
@@ -1006,17 +1006,17 @@ function splitToBills(fen) {
   return out;
 }
 
-// 打爆敌方坦克掉落的真钱奖励（让小朋友慷慨买大炮弹、建乐园，不舍不得花钱！）
+// 打爆敌方坦克掉落的真钱奖励（配合付费炮弹未命中不消耗，保持健康耐玩的攒钱节奏）
 function enemyKillReward(stageNum, isBoss = false) {
   if (isBoss) {
-    if (stageNum <= 4) return 1000; // 10元
-    if (stageNum <= 8) return 2000; // 20元
-    return 5000;                    // 50元
+    if (stageNum <= 4) return 500;  // 5元
+    if (stageNum <= 8) return 1000; // 10元
+    return 2000;                    // 20元
   }
-  if (stageNum <= 2) return 100;    // 1元
-  if (stageNum <= 4) return 200;    // 2元
-  if (stageNum <= 8) return 500;    // 5元
-  return 1000;                      // 10元
+  if (stageNum <= 2) return 50;     // 5角
+  if (stageNum <= 4) return 100;    // 1元
+  if (stageNum <= 8) return 200;    // 2元
+  return 500;                       // 5元
 }
 
 function rescueReward(stageNum, waveNum, isBoss) {

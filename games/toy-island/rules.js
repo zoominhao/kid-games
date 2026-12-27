@@ -339,6 +339,28 @@ function wouldOvershoot(progress, target, power) {
   return progress + power > target;
 }
 
+// 宽容点选敌车（点车身或点上方数字血条牌都能精准选中，取距离最近者）
+function pickEnemyAtPoint(list, pos) {
+  let best = null;
+  let bestDist = Infinity;
+  for (const e of list || []) {
+    if (e.hp <= 0) continue;
+    const bodyR = e.boss ? 92 : 76;
+    const dBody = Math.hypot(e.x - pos.x, e.y - pos.y);
+    const badgeY = e.y - (e.boss ? 76 : 48);
+    const inBadge = Math.abs(e.x - pos.x) <= (e.boss ? 78 : 66) && Math.abs(badgeY - pos.y) <= 38;
+    const dBadge = Math.hypot(e.x - pos.x, badgeY - pos.y);
+    if (dBody <= bodyR || inBadge) {
+      const score = Math.min(dBody, dBadge);
+      if (score < bestDist) {
+        bestDist = score;
+        best = e;
+      }
+    }
+  }
+  return best;
+}
+
 function heal(hp, d) {
   return Math.min(100, hp + d);
 }
@@ -425,6 +447,7 @@ if (typeof module !== 'undefined') {
     pickEnemyTarget,
     applyShellHit,
     wouldOvershoot,
+    pickEnemyAtPoint,
     heal,
     money,
     splitToBills,

@@ -200,10 +200,18 @@ function bindControls() {
     e.preventDefault();
     unlock();
     const pos = point(e.clientX / cam.s + cam.x, e.clientY / cam.s + cam.y);
-    const picked = enemies.find((o) => dist(o, pos) < 62);
-    if (picked) {
+    const picked = pickEnemyAtPoint(enemies, pos);
+    if (!picked) return;
+    if (picked === focusTarget) {
+      // 再点一下已锁定的敌车，直接朝它开炮！
+      pressFire();
+    } else {
       focusTarget = picked;
-      AUDIO.playSfx('sfx-select', 0.45);
+      aim();
+      AUDIO.playSfx('sfx-select', 0.65);
+      fx.push({ x: picked.x, y: picked.y, ring: true, color: '#ffdf49', life: 0.36, maxLife: 0.36, a: 0, v: 0 });
+      label(picked, '锁定!', '#ffdf49');
+      hud();
     }
   };
 
@@ -424,11 +432,7 @@ function missionStep(dt) {
 
 function missionHint() {
   if (rescueMission) {
-    return `🔊 ${rescueMission.animal.icon} ${rescueMission.dir.label}（奖 ${money(rescueMission.reward)}）`;
-  }
-  if (aimedEnemy) {
-    const e = aimedEnemy;
-    return e.progress > 0 ? `🎯 ${e.progress} / ${e.max}` : `🎯 目标 ${e.max}`;
+    return `${rescueMission.animal.icon} ${rescueMission.dir.label}（奖 ${money(rescueMission.reward)}）· 点我重听`;
   }
   return '';
 }
@@ -437,17 +441,18 @@ function formatTimer(sec) {
   const s = Math.max(0, Math.ceil(sec));
   const m = Math.floor(s / 60);
   const r = s % 60;
-  return `⏱️ ${m}:${String(r).padStart(2, '0')}`;
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
 }
 
 function hud() {
-  $('hp').textContent = `♥ ${p.hp}`;
+  $('hp').textContent = String(p.hp);
   $('bar').style.width = p.hp + '%';
-  $('level').textContent = `第${save.n}关·${wave}/3`;
+  $('level').textContent = `第${save.n}关 · ${wave}/3`;
 
   const timerEl = $('timer');
-  if (timerEl) {
-    timerEl.textContent = formatTimer(timeLeft);
+  const timerTxt = $('timer-txt');
+  if (timerEl && timerTxt) {
+    timerTxt.textContent = formatTimer(timeLeft);
     timerEl.classList.toggle('urgent', timeLeft <= 20);
   }
 
@@ -456,46 +461,45 @@ function hud() {
   if (bossBar) {
     bossBar.hidden = !boss;
     if (boss) {
-      $('boss-name').textContent = `👾 ${chiefs[info.zone]} ${'◆'.repeat(boss.plates + 1)}`;
+      $('boss-name').textContent = `${chiefs[info.zone]} ${'◆'.repeat(boss.plates + 1)}`;
       $('boss-fill').style.width = `${clamp((boss.progress / boss.max) * 100, 0, 100)}%`;
       $('boss-num').textContent = boss.progress > 0 ? `${boss.progress} / ${boss.max}` : `目标 ${boss.max}`;
     }
   }
 
-  const crewBtn = $('crew');
-  if (crewBtn) {
+  const crewTxt = $('crew-txt');
+  if (crewTxt) {
     const onboard = save.rescued.length;
     const total = onboard + save.parkAnimals.length;
-    const latest = onboard ? save.rescued[onboard - 1].icon : (save.parkAnimals.length ? save.parkAnimals[save.parkAnimals.length - 1].icon : '🏠');
-    crewBtn.textContent = onboard > 0 ? `${latest} 车${onboard}·园${save.parkAnimals.length}` : `${latest} 乐园${total}`;
+    crewTxt.textContent = onboard > 0 ? `车${onboard}·园${save.parkAnimals.length}` : `乐园 ${total}`;
   }
 
   const wBtn = $('wallet');
-  wBtn.textContent = `💰 ${money(save.cash)} · 🛒`;
+  const wTxt = $('wallet-txt');
+  if (wTxt) wTxt.textContent = money(save.cash);
   const lowPaidAmmo = info.deck.some((v) => !SHELL_TYPES[v].free && getStock(v) === 0);
   wBtn.classList.toggle('pulse', lowPaidAmmo && save.cash >= 100);
 
   const sndBtn = $('snd');
   if (sndBtn) {
-    sndBtn.textContent = save.sound ? '🔊' : '🔇';
     sndBtn.classList.toggle('muted', !save.sound);
   }
 
   $('special').hidden = save.n < 2;
   $('special').disabled = p.charge < 100;
-  $('special').textContent = p.charge >= 100 ? '❄️ 冰冻波' : `❄️ ${p.charge}%`;
+  $('special').textContent = p.charge >= 100 ? '冰冻波' : `冰冻 ${p.charge}%`;
 
   updateCooldownUi();
 
+  // 战斗中不再显示重复的「目标 X」顶部胶囊，避免切目标闪烁；仅在开局/营救/选帮手时出现
   if (!ready) {
-    $('hint').innerHTML = '<b data-ga-copy="title">🪖 坦克小队</b><span data-ga-copy="subtitle">选炮弹凑数字 · 救动物赚真钱</span>';
+    $('hint').innerHTML = '<b data-ga-copy="title">坦克小队</b><span data-ga-copy="subtitle">点敌车锁定，选炮弹正好凑满数字</span>';
     return;
   }
-  $('hint').textContent = perkTime
-    ? `✨ 选帮手 · ${Math.ceil(perkTime - t)}s`
-    : hiddenInGrass()
-      ? '🌿 隐身'
-      : missionHint();
+  const msg = perkTime
+    ? `选一个战地帮手 · ${Math.ceil(perkTime - t)}s`
+    : missionHint();
+  $('hint').textContent = msg;
 }
 
 // 坦克乘客舱图鉴（纯视觉展示所有已救出坐进坦克/小拖车的小动物，激励收集）

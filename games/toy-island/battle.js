@@ -324,14 +324,15 @@ function damage(e, power) {
   if (has(7)) repair(6);
 }
 
-function shoot(o, a, v, power, hostile = false) {
+function shoot(o, a, v, power, hostile = false, target = null) {
   shots.push({
     ...shift(o, a, 22),
     a,
     v,
     power,
     hostile,
-    life: hostile ? 3.8 : 2.3,
+    target: hostile ? null : target,
+    life: hostile ? 3.8 : 2.6,
     color: hostile ? '#ff443b' : (SHELL_TYPES[power]?.color || '#ffdc27'),
   });
   o.kick = 1;
@@ -373,11 +374,20 @@ function playerStep(dt) {
   aim();
 }
 
+// 稳态锁定：一旦锁定了某辆敌车，就一直锁死直到打爆或小朋友手动点另一辆车，绝不因为别的敌车走近而偷偷换目标！
 function aim() {
   const targets = enemies.filter((e) => e.hp > 0).sort((a, b) => dist(p, a) - dist(p, b));
-  aimedEnemy = targets.includes(focusTarget) ? focusTarget : targets[0] || null;
-  if (aimedEnemy) p.a = angle(p, aimedEnemy);
-  else p.a = p.body;
+  if (!targets.length) {
+    focusTarget = null;
+    aimedEnemy = null;
+    p.a = p.body;
+    return;
+  }
+  if (!targets.includes(focusTarget)) {
+    focusTarget = targets[0];
+  }
+  aimedEnemy = focusTarget;
+  p.a = angle(p, aimedEnemy);
 }
 
 function pressFire() {
@@ -425,7 +435,7 @@ function pressFire() {
   }
 
   p.cd = shellCooldown(power === 1 ? 2 : power);
-  shoot(p, p.a, 540, power, false);
+  shoot(p, p.a, 540, power, false, aimedEnemy);
   AUDIO.playSfx('sfx-shoot', 0.72);
 
   if (!spec.free && getStock(power) === 0) {
@@ -489,6 +499,10 @@ function enemyStep(e, dt) {
 }
 
 function bulletStep(b, dt) {
+  // 玩家炮弹轻度追踪自己锁定的那辆敌车，确保小朋友凑好的数字准确命中目标！
+  if (!b.hostile && b.target && b.target.hp > 0) {
+    b.a = angle(b, b.target);
+  }
   Object.assign(b, shift(b, b.a, b.v * dt));
   b.life -= dt;
 
@@ -516,7 +530,13 @@ function bulletStep(b, dt) {
     return;
   }
 
-  const e = enemies.find((o) => o.hp > 0 && dist(b, o) < (o.boss ? 45 : 27));
+  // 若锁定目标仍存活，只判定命中锁定目标，绝不被路过的其他敌车半路挡刀打错！
+  let e = null;
+  if (b.target && b.target.hp > 0) {
+    if (dist(b, b.target) < (b.target.boss ? 48 : 30)) e = b.target;
+  } else {
+    e = enemies.find((o) => o.hp > 0 && dist(b, o) < (o.boss ? 45 : 27));
+  }
   if (!e) return;
   damage(e, b.power);
   b.life = 0;

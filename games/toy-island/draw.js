@@ -554,7 +554,24 @@ function tank(o) {
       if (o.shield > 0 || o.immune > 0) circle(0, 0, 37, '#aaffff44', '#9affff', 3);
     }
     if (isAimed) {
-      c.save(); c.setLineDash([7, 5]); circle(0, 0, 36, '#ffdf4918', '#ffdf49', 3); c.restore();
+      // 显眼的金色锁定脉动光环 + 四角准星括号，让小朋友一眼确认正在瞄准哪辆车！
+      const pulse = 36 + Math.sin(t * 7) * 3;
+      c.save();
+      c.setLineDash([8, 6]);
+      circle(0, 0, pulse, '#ffdf491c', '#ffdf49', 3.5);
+      c.setLineDash([]);
+      const r = pulse + 5;
+      const len = 10;
+      c.strokeStyle = '#fff59d';
+      c.lineWidth = 3.5;
+      for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        c.beginPath();
+        c.moveTo(sx * r, sy * (r - len));
+        c.lineTo(sx * r, sy * r);
+        c.lineTo(sx * (r - len), sy * r);
+        c.stroke();
+      }
+      c.restore();
     }
     if (o.bounceFlash > 0) circle(0, 0, 34 + o.bounceFlash * 16, '#ff525233', '#ff5252', 4);
     if (o.wind > 0) {
@@ -835,6 +852,14 @@ function draw() {
 
   landscape();
   supplies();
+  // 从玩家炮塔到当前锁定敌车画一条清爽的金色激光瞄准虚线
+  if (aimedEnemy && aimedEnemy.hp > 0) {
+    c.save();
+    c.setLineDash([10, 8]);
+    c.lineDashOffset = -t * 48;
+    line(p.x, p.y, aimedEnemy.x, aimedEnemy.y, '#ffdf4999', 3);
+    c.restore();
+  }
   for (const e of enemies) tank(e);
   drawTankTrailer();
   tank(p);

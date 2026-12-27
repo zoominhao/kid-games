@@ -104,6 +104,7 @@ function begin(withEnterAnim = false) {
   };
   tankTrail = Array.from({ length: 14 }, (_, i) => ({ x: p.x - (withEnterAnim ? i * 6 : 0), y: p.y + (withEnterAnim ? 0 : i * 6), body: p.body }));
   if (save.homes.includes(0)) p.shield = 6;
+  if (save.tankTopper === 'flag') p.shield = (p.shield || 0) + 3;
   if (save.homes.includes(4)) p.charge = 50;
 
   stageTransition = withEnterAnim
@@ -349,7 +350,7 @@ function consumePaidShell(power) {
 
 function hurt(d) {
   if (p.immune > 0 || p.shield > 0 || clearTime || poemStage || gateOpen) return;
-  const dmg = Math.max(4, d - 2 * has(2));
+  const dmg = Math.max(4, d - 2 * has(2) - (save.tankTopper === 'bumper' ? 2 : 0));
   p.hp = Math.max(0, p.hp - dmg);
   p.immune = 0.95;
   p.hurtFlash = 0.28;
@@ -429,7 +430,7 @@ function damage(e, power) {
   AUDIO.playSfx('sfx-boom', 0.85);
   AUDIO.playVoice(rand(['v-exact-1', 'v-exact-2', 'v-exact-3']), { cooldownMs: 2200 });
   label(e, `正好 ${e.max}！击破！`, '#ffdf49');
-  const coinBonus = enemyKillReward(save.n, e.boss) * (1 + has(6));
+  const coinBonus = enemyKillReward(save.n, e.boss) * (1 + has(6)) + (save.tankTopper === 'crown' ? 10 : 0);
   drops.push({ ...point(e.x, e.y), cash: coinBonus, age: 0 });
   if (typeof spawnBillBurst === 'function') spawnBillBurst(e, coinBonus);
   // 💎 击破敌车（35%）或 Boss（100%）随机掉落一颗科普宝石收藏！
@@ -459,7 +460,7 @@ function playerStep(dt) {
   let moved = 0;
   if (x || y) {
     p.body = Math.atan2(y, x);
-    const spd = 212 + 26 * has(0) + (save.pal === 0 ? 22 : 0);
+    const spd = (212 + 26 * has(0) + (save.pal === 0 ? 22 : 0)) * (save.tankTopper === 'propeller' ? 1.12 : 1);
     const ox = p.x, oy = p.y;
     move(p, p.body, dt * spd * Math.min(1, Math.hypot(x, y)));
     moved = Math.hypot(p.x - ox, p.y - oy);
@@ -481,7 +482,7 @@ function playerStep(dt) {
       });
     }
     if (Math.floor(t * 16) !== Math.floor((t - dt) * 16)) {
-      fx.push({ ...shift(p, p.body, -19), a: p.body, v: 0, life: 0.5, track: true });
+      fx.push({ ...shift(p, p.body, -19), a: p.body, v: 0, life: 0.55, track: true, trail: save.tankTrail || 'none', hue: Math.floor(t * 240) % 360 });
     }
   }
   if (moved > 0.6 && !tankGoSpoken && !stageTransition) {
@@ -570,6 +571,8 @@ function pressFire() {
 
   p.cd = shellCooldown(power === 1 ? 2 : power);
   shoot(p, p.a, 540, power, false, aimedEnemy);
+  if (save.tankTopper === 'bow') burst(shift(p, p.a, 24), '#f472b6', 6);
+  if (save.tankTrail === 'star') burst(shift(p, p.a, 26), '#fde047', 8);
   AUDIO.playSfx('sfx-shoot', 0.72);
   renderRack();
   hud();

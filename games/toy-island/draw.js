@@ -946,6 +946,22 @@ function tank(o) {
         rect(-21, -16, 42, 32, 7, paint[0], ink, 3);
         rect(-17, -13, 31, 26, 5, paint[1]);
         for (const y of [-10, 10]) circle(16, y, 3, '#fff598');
+        if (me) {
+          const topId = save.tankTopper || 'none';
+          if (topId === 'bumper') {
+            rect(20, -17, 6, 34, 3, '#fbbf24', ink, 2);
+            circle(23, 0, 3.5, '#fffbeb', ink, 1.4);
+          } else if (topId === 'unicorn') {
+            c.fillStyle = '#f472b6'; c.strokeStyle = ink; c.lineWidth = 2;
+            c.beginPath(); c.moveTo(21, -5); c.lineTo(38, 0); c.lineTo(21, 5); c.closePath(); c.fill(); c.stroke();
+            circle(35, 0, 2.5, '#fef08a');
+          } else if (topId === 'flag') {
+            const waveY = Math.sin(t * 10) * 3;
+            line(-18, -11, -30, -15, '#fef08a', 2.4);
+            c.fillStyle = '#ef4444'; c.strokeStyle = ink; c.lineWidth = 1.6;
+            c.beginPath(); c.moveTo(-29, -15); c.lineTo(-42, -19 + waveY); c.lineTo(-30, -8 + waveY * 0.5); c.closePath(); c.fill(); c.stroke();
+          }
+        }
       }
     });
 
@@ -983,6 +999,15 @@ function tank(o) {
     circle(-2, -3, 11, paint[1]);
     if (me) {
       text(String(selectedShell), 0, 0, 17, '#15304a', '#fffce8');
+      const topId = save.tankTopper || 'none';
+      if (topId === 'crown') text('👑', 0, -22, 16, '#ffd700', '#4f2a10');
+      else if (topId === 'bow') text('🎀', 0, -21, 15, '#f472b6', '#4f2a10');
+      else if (topId === 'propeller') {
+        local(point(0, -18), t * 18, () => {
+          rect(-14, -2.2, 28, 4.4, 2.2, '#fde047', ink, 1.5);
+          circle(0, 0, 3.2, '#ef4444', ink, 1.4);
+        });
+      }
     } else if (o.type === 5 && !boss) {
       circle(0, 0, 6, '#1e3a8a', '#93c5fd', 2);
       circle(0, 0, 2.5, '#ef4444');
@@ -1225,7 +1250,13 @@ function draw() {
       text(f.text, f.x, f.y, 19, f.color);
     } else if (f.track) {
       local(f, f.a, () => {
-        for (const y of [-17, 17]) rect(0, y, 5, 10, 1, '#17453340');
+        const col = f.trail === 'rainbow' ? `hsla(${f.hue || 0}, 92%, 58%, 0.72)`
+          : f.trail === 'snow' ? 'rgba(186, 230, 253, 0.8)'
+          : f.trail === 'fire' ? 'rgba(249, 115, 22, 0.75)'
+          : '#17453340';
+        for (const y of [-17, 17]) rect(0, y, f.trail === 'fire' ? 8 : 5, 10, 2, col);
+        if (f.trail === 'snow') circle(2, 0, 3, '#ffffffcc');
+        if (f.trail === 'fire') circle(-4, 0, 5 * f.life, '#fde047');
       });
     } else {
       circle(f.x, f.y, Math.max(0.5, 9 * f.life), f.color);

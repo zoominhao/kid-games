@@ -65,7 +65,7 @@ const PARK_SCENES_ARCADE = (() => {
   function openClawMachine(api) {
     api.stopPark();
     stopScene();
-    const roundIdx = api.nextIdx('claw');
+    const roundIdx = api.pickIdx('claw', CLAW_QUESTIONS.length);
     const round = generateClawRound(roundIdx);
     const W = 560, H = 376;
     const WIN_L = 42, WIN_R = 518, WIN_T = 68, WIN_B = 264;
@@ -825,9 +825,8 @@ const PARK_SCENES_ARCADE = (() => {
     if (!api.chargeEntry('sort', '🚂 货运火车站门票')) return;
     api.stopPark();
     stopScene();
-    const sortIdx = api.nextIdx('sort');
-    const set = MULTI_SORT_SETS[sortIdx % MULTI_SORT_SETS.length];
-    const setNo = (sortIdx % MULTI_SORT_SETS.length) + 1;
+    const sortIdx = api.pickIdx('sort', MULTI_SORT_SETS.length);
+    const set = MULTI_SORT_SETS[sortIdx];
     let ruleIdx = 0;
     let remaining = [...set.items].sort(() => Math.random() - 0.5);
     let selectedId = remaining[0]?.id || null;
@@ -847,7 +846,7 @@ const PARK_SCENES_ARCADE = (() => {
     const curRule = () => set.rules[ruleIdx];
     AUDIO.playVoice(curRule().voice, { force: true });
 
-    show(`🚂 货运火车站 · ${set.title}（${setNo}/${MULTI_SORT_SETS.length}）`);
+    show(`🚂 货运火车站 · ${set.title}`);
     const hostEl = api.makePetHostBar(`列车长就位！点站台玩具，再点下方车厢【${curRule().label}】装上车！`, false);
     panel.append(hostEl);
 

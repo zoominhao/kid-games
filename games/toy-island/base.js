@@ -36,6 +36,8 @@ const BASE_PARK = (() => {
   let parkCoins = [];
   let evolveAnim = null;
   let parkFx = [];
+  let decorFx = {};            // 🎡 12 处海岛场景设施的互动动画状态（烟花/蹦床/滑梯/鸭子船/热气球/篝火等）
+  let wishTreeCd = 0;          // 许愿树掉落幸运星冷却，防原地无限刷钱
   let ledSprite = null;        // 🐾 当前被小朋友牵着逛乐园的小动物
   let activeCompanion = null;  // 🐾 当前陪伴一起玩建筑小游戏的小动物主角
   let lastNow = 0;
@@ -384,41 +386,50 @@ const BASE_PARK = (() => {
     ctx.restore();
   }
 
-  // 🌸 绘制所有已购买的永久大岛动态场景装饰（6 套鲜活景观！）
+  // 🌸 绘制全部 12 处可互动游玩的大岛场景设施（点击每一处都有专属动画、音效与小动物互动！）
   function drawParkDecors(ctx, nowSec) {
     const owned = Array.isArray(save.decors) ? save.decors : [];
     if (!owned.length) return;
+    const byId = (id) => PARK_DECORS.find((x) => x.id === id);
+
     if (owned.includes('sunflowers')) {
-      const d = PARK_DECORS[0];
+      const d = byId('sunflowers');
+      const boost = decorFx.sunflowers || 0;
       rRect(ctx, d.x - 62, d.y - 26, 124, 52, 14, '#a1620755', '#92400e', 2.5);
       for (let i = -2; i <= 2; i++) {
-        const sw = Math.sin(nowSec * 3 + i) * 3;
+        const sw = Math.sin(nowSec * (boost > 0 ? 11 : 3) + i) * (boost > 0 ? 7 : 3);
         txt(ctx, '🌻', d.x + i * 24 + sw, d.y - 4 + (i % 2) * 10, 24, '#fff', '');
       }
+      if (boost > 0) txt(ctx, '🦋', d.x + Math.sin(nowSec * 8) * 44, d.y - 28, 20, '#fff', '');
     }
     if (owned.includes('sakura')) {
-      const d = PARK_DECORS[1];
+      const d = byId('sakura');
+      const boost = decorFx.sakura || 0;
       for (const [sx, sy] of [[d.x - 45, d.y], [d.x + 45, d.y]]) {
         rRect(ctx, sx - 6, sy - 6, 12, 28, 3, '#7c4a26');
         circ(ctx, sx, sy - 16, 26, '#f9a8d4', '#db2777', 2);
         circ(ctx, sx - 12, sy - 24, 16, '#fbcfe8');
       }
-      for (let i = 0; i < 6; i++) {
-        const pp = (nowSec * 0.45 + i * 0.17) % 1;
-        circ(ctx, d.x - 50 + i * 20 + Math.sin(pp * 6) * 14, d.y - 30 + pp * 68, 3.5, '#f472b6cc');
+      const cnt = boost > 0 ? 14 : 6;
+      for (let i = 0; i < cnt; i++) {
+        const pp = (nowSec * (boost > 0 ? 0.95 : 0.45) + i * 0.13) % 1;
+        circ(ctx, d.x - 58 + (i % 7) * 20 + Math.sin(pp * 7) * 18, d.y - 32 + pp * 78, 3.8, '#f472b6dd');
       }
     }
     if (owned.includes('camp')) {
-      const d = PARK_DECORS[2];
+      const d = byId('camp');
+      const lit = (decorFx.camp || 0) > 0;
       ctx.beginPath(); ctx.moveTo(d.x - 44, d.y + 22); ctx.lineTo(d.x, d.y - 34); ctx.lineTo(d.x + 44, d.y + 22); ctx.closePath();
       ctx.fillStyle = '#fb923c'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#4f2a10'; ctx.stroke();
       ctx.beginPath(); ctx.moveTo(d.x - 14, d.y + 22); ctx.lineTo(d.x, d.y - 8); ctx.lineTo(d.x + 14, d.y + 22); ctx.closePath();
       ctx.fillStyle = '#4f2a10'; ctx.fill();
-      txt(ctx, '🔥', d.x + 56, d.y + 14 + Math.sin(nowSec * 9) * 2, 22, '#fff', '');
+      if (lit) circ(ctx, d.x + 56, d.y + 12, 24 + Math.sin(nowSec * 12) * 4, 'rgba(251, 146, 60, 0.35)');
+      txt(ctx, '🔥', d.x + 56, d.y + 14 + Math.sin(nowSec * 10) * 2, lit ? 30 : 21, '#fff', '');
+      if (lit) txt(ctx, '🍡', d.x + 74, d.y - 4 + Math.sin(nowSec * 7) * 3, 18, '#fff', '');
       for (let i = 0; i < 4; i++) circ(ctx, d.x - 24 + i * 16, d.y - 14, 3.5, ['#ffdf49', '#60efff', '#ff6b81', '#7dff8a'][(i + Math.floor(nowSec * 3)) % 4]);
     }
     if (owned.includes('rainbow')) {
-      const d = PARK_DECORS[3];
+      const d = byId('rainbow');
       const cols = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#38bdf8', '#a855f7'];
       cols.forEach((col, i) => {
         ctx.beginPath(); ctx.arc(d.x, d.y + 24, 92 - i * 6, Math.PI, 0);
@@ -426,28 +437,168 @@ const BASE_PARK = (() => {
       });
       circ(ctx, d.x - 92, d.y + 22, 16, '#fffdf5');
       circ(ctx, d.x + 92, d.y + 22, 16, '#fffdf5');
+      if ((decorFx.rainbow || 0) > 0) {
+        for (let k = 0; k < 6; k++) txt(ctx, '✨', d.x - 65 + k * 26, d.y - 10 + ((nowSec * 70 + k * 19) % 46), 15, '#fde047', '');
+      }
     }
     if (owned.includes('carousel')) {
-      const d = PARK_DECORS[4];
+      const d = byId('carousel');
+      const spd = (decorFx.carousel || 0) > 0 ? 5.2 : 1.8;
       circ(ctx, d.x, d.y + 18, 42, '#fef08a88', '#d97706', 3);
       ctx.beginPath(); ctx.moveTo(d.x - 46, d.y - 14); ctx.lineTo(d.x, d.y - 52); ctx.lineTo(d.x + 46, d.y - 14); ctx.closePath();
       ctx.fillStyle = '#ec4899'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#4f2a10'; ctx.stroke();
       for (let i = 0; i < 3; i++) {
-        const a = nowSec * 1.8 + (i * Math.PI * 2) / 3;
+        const a = nowSec * spd + (i * Math.PI * 2) / 3;
         txt(ctx, '🎠', d.x + Math.cos(a) * 26, d.y + 4 + Math.sin(a) * 8, 20, '#fff', '');
       }
     }
     if (owned.includes('balloon')) {
-      const d = PARK_DECORS[5];
+      const d = byId('balloon');
+      const lift = (decorFx.balloon || 0) > 0 ? Math.sin((decorFx.balloon / 3.5) * Math.PI) * 68 : 0;
       const bx = d.x + Math.sin(nowSec * 0.7) * 34;
-      const by = d.y - 24 + Math.cos(nowSec * 1.1) * 16;
+      const by = d.y - 24 - lift + Math.cos(nowSec * 1.1) * 14;
       circ(ctx, bx, d.y + 34, 24, '#244e4722');
-      rRect(ctx, bx - 10, by + 34, 20, 14, 4, '#9a5828', '#4f2a10', 2);
+      rRect(ctx, bx - 12, by + 34, 24, 16, 4, '#9a5828', '#4f2a10', 2);
+      if (lift > 4) txt(ctx, getCompanion().icon, bx, by + 30, 17, '#fff', '');
       ctx.strokeStyle = '#4f2a10'; ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.moveTo(bx - 7, by + 34); ctx.lineTo(bx - 12, by + 16); ctx.moveTo(bx + 7, by + 34); ctx.lineTo(bx + 12, by + 16); ctx.stroke();
       circ(ctx, bx, by, 28, '#f43f5e', '#4f2a10', 2.8);
       circ(ctx, bx, by, 16, '#fbbf24');
       circ(ctx, bx, by, 7, '#38bdf8');
+    }
+    if (owned.includes('slide')) {
+      const d = byId('slide');
+      // 梯子 + 彩虹滑道
+      rRect(ctx, d.x - 42, d.y - 28, 12, 54, 4, '#b45309', '#4f2a10', 2);
+      ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 14; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(d.x - 32, d.y - 24); ctx.quadraticCurveTo(d.x, d.y + 18, d.x + 42, d.y + 22); ctx.stroke();
+      ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(d.x - 32, d.y - 24); ctx.quadraticCurveTo(d.x, d.y + 18, d.x + 42, d.y + 22); ctx.stroke();
+      const sT = decorFx.slide || 0;
+      if (sT > 0) {
+        const k = 1 - sT / 1.4;
+        const sx = d.x - 32 + k * 74;
+        const sy = d.y - 24 + k * k * 46;
+        txt(ctx, getCompanion().icon, sx, sy - 10, 24, '#fff', '');
+      }
+      txt(ctx, '🎢 滑梯', d.x, d.y + 38, 11.5, '#fff', '#4f2a10');
+    }
+    if (owned.includes('trampoline')) {
+      const d = byId('trampoline');
+      const bT = decorFx.trampoline || 0;
+      const dip = bT > 0 ? Math.sin(nowSec * 18) * 4 : 0;
+      ctx.fillStyle = '#38bdf8'; ctx.strokeStyle = '#4f2a10'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(d.x, d.y + 8 + dip * 0.4, 44, 18, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath(); ctx.ellipse(d.x, d.y + 6 + dip, 32, 12, 0, 0, Math.PI * 2); ctx.fill();
+      if (bT > 0) {
+        const jumpY = Math.abs(Math.sin(nowSec * 9)) * 46;
+        txt(ctx, getCompanion().icon, d.x, d.y - 12 - jumpY, 26, '#fff', '');
+      }
+      txt(ctx, '🎪 蹦蹦床', d.x, d.y + 36, 11.5, '#fff', '#4f2a10');
+    }
+    if (owned.includes('duckboat')) {
+      const d = byId('duckboat');
+      const sail = decorFx.duckboat || 0;
+      const ang = nowSec * (sail > 0 ? 1.8 : 0.45);
+      const bx = d.x + Math.cos(ang) * 56;
+      const by = d.y + Math.sin(ang) * 26;
+      ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(bx, by + 10, 26, 9, 0, 0, Math.PI * 2); ctx.stroke();
+      rRect(ctx, bx - 22, by - 4, 44, 18, 9, '#fde047', '#4f2a10', 2.4);
+      txt(ctx, '🦆', bx - 10, by - 10, 22, '#fff', '');
+      if (sail > 0) txt(ctx, getCompanion().icon, bx + 8, by - 10, 18, '#fff', '');
+    }
+    if (owned.includes('icecream')) {
+      const d = byId('icecream');
+      const hop = (decorFx.icecream || 0) > 0 ? Math.abs(Math.sin(nowSec * 12)) * 5 : 0;
+      rRect(ctx, d.x - 32, d.y - 14 - hop, 64, 34, 8, '#fdf2f8', '#4f2a10', 2.6);
+      rRect(ctx, d.x - 36, d.y - 26 - hop, 72, 14, 6, '#ec4899', '#4f2a10', 2.4);
+      circ(ctx, d.x - 18, d.y + 22, 9, '#334155', '#4f2a10', 2);
+      circ(ctx, d.x + 18, d.y + 22, 9, '#334155', '#4f2a10', 2);
+      txt(ctx, '🍦', d.x, d.y - 2 - hop, 24, '#fff', '');
+      txt(ctx, '🍦 冰淇淋车', d.x, d.y + 40, 11.5, '#fff', '#4f2a10');
+    }
+    if (owned.includes('fireworks')) {
+      const d = byId('fireworks');
+      rRect(ctx, d.x - 24, d.y - 6, 48, 28, 8, '#dc2626', '#4f2a10', 2.6);
+      rRect(ctx, d.x - 16, d.y - 22, 10, 20, 3, '#fde047', '#4f2a10', 2);
+      rRect(ctx, d.x + 6, d.y - 22, 10, 20, 3, '#38bdf8', '#4f2a10', 2);
+      txt(ctx, '🎆 放烟花', d.x, d.y + 34, 11.5, '#fff', '#4f2a10');
+    }
+    if (owned.includes('wishtree')) {
+      const d = byId('wishtree');
+      const sh = (decorFx.wishtree || 0) > 0 ? Math.sin(nowSec * 24) * 5 : 0;
+      rRect(ctx, d.x - 10, d.y - 6, 20, 38, 6, '#7c4a26', '#4f2a10', 2.4);
+      circ(ctx, d.x + sh, d.y - 28, 36, '#fde047', '#b45309', 2.8);
+      circ(ctx, d.x - 20 + sh, d.y - 16, 22, '#fef08a', '#b45309', 2);
+      circ(ctx, d.x + 20 + sh, d.y - 16, 22, '#fef08a', '#b45309', 2);
+      txt(ctx, '✨', d.x + sh, d.y - 30, 24, '#fff', '');
+      txt(ctx, '✨ 许愿树', d.x, d.y + 42, 11.5, '#fff', '#4f2a10');
+    }
+  }
+
+  // 🎡 点击任意已装扮的海岛场景设施 -> 立刻触发专属互动游玩效果！
+  function interactParkDecor(d) {
+    decorFx[d.id] = d.id === 'balloon' || d.id === 'duckboat' ? 3.5 : d.id === 'slide' ? 1.4 : 2.6;
+    spawnRing(d.x, d.y, '#ffdf49');
+    if (d.id === 'fireworks') {
+      AUDIO.playSfx('sfx-boom', 0.65);
+      for (const [ox, oy, col] of [[-46, -95, '#ff6b6b'], [0, -125, '#fde047'], [48, -90, '#38bdf8']]) {
+        spawnConfetti(d.x + ox, d.y + oy, 22);
+        spawnRing(d.x + ox, d.y + oy, col);
+      }
+      spawnGlyph(d.x, d.y - 45, '🎆 烟花绽放!');
+    } else if (d.id === 'carousel') {
+      [0, 2, 4].forEach((n, i) => setTimeout(() => AUDIO.playNote(MUSIC_NOTES[n].freq, 0.25), i * 110));
+      spawnConfetti(d.x, d.y - 12, 16);
+      spawnGlyph(d.x, d.y - 34, '🎠 音乐加速!');
+    } else if (d.id === 'trampoline') {
+      AUDIO.playSfx('sfx-bounce', 0.72);
+      for (const s of sprites) {
+        if (Math.hypot(s.x - d.x, s.y - d.y) < 160) { s.hop = 1.6; s.moodTimer = 2.0; s.mood = '😆'; }
+      }
+      spawnGlyph(d.x, d.y - 36, '🎪 跳好高!');
+    } else if (d.id === 'slide') {
+      AUDIO.playSfx('sfx-select', 0.8);
+      spawnConfetti(d.x + 36, d.y + 18, 14);
+      spawnGlyph(d.x, d.y - 26, '🎢 咻—滑下来啦!');
+    } else if (d.id === 'icecream') {
+      [4, 2, 0].forEach((n, i) => setTimeout(() => AUDIO.playNote(MUSIC_NOTES[n].freq, 0.22), i * 95));
+      if (sprites[0]) rewardPetActivity(sprites[0], 'decor', true);
+      spawnGlyph(d.x, d.y - 32, '🍦 请大家吃甜筒!');
+    } else if (d.id === 'wishtree') {
+      AUDIO.playSfx('sfx-win', 0.78);
+      spawnConfetti(d.x, d.y - 24, 22);
+      if (wishTreeCd <= 0) {
+        wishTreeCd = 20;
+        parkCoins.push({ x: d.x + (Math.random() - 0.5) * 40, y: d.y + 24, value: 10, age: 0 });
+        spawnGlyph(d.x, d.y - 36, '✨ 掉下幸运1角!');
+      } else {
+        spawnGlyph(d.x, d.y - 36, '✨ 金叶沙沙响!');
+      }
+    } else if (d.id === 'camp') {
+      AUDIO.playSfx('sfx-select', 0.78);
+      spawnConfetti(d.x + 56, d.y + 8, 12);
+      spawnGlyph(d.x + 36, d.y - 24, '🔥 烤棉花糖真香!');
+    } else if (d.id === 'balloon') {
+      AUDIO.playSfx('sfx-win', 0.7);
+      spawnGlyph(d.x, d.y - 54, '🎈 热气球升空啦!');
+    } else if (d.id === 'duckboat') {
+      AUDIO.playSpray(false);
+      spawnGlyph(d.x, d.y - 22, '🛶 鸭子船开动咯!');
+    } else if (d.id === 'rainbow') {
+      [0, 1, 2, 3, 4].forEach((n, i) => setTimeout(() => AUDIO.playNote(MUSIC_NOTES[n].freq, 0.18), i * 75));
+      spawnConfetti(d.x, d.y - 20, 22);
+      spawnGlyph(d.x, d.y - 42, '🌈 彩虹幸运雨!');
+    } else if (d.id === 'sakura') {
+      AUDIO.playSfx('sfx-select', 0.7);
+      spawnConfetti(d.x, d.y - 10, 18);
+      spawnGlyph(d.x, d.y - 32, '🌸 浪漫花瓣雨!');
+    } else {
+      AUDIO.playSfx('sfx-select', 0.7);
+      spawnConfetti(d.x, d.y - 10, 14);
+      spawnGlyph(d.x, d.y - 28, '🌻 蝴蝶采花蜜!');
     }
   }
 
@@ -775,6 +926,11 @@ const BASE_PARK = (() => {
     }
 
     // 2. 永久动态场景装饰 + 自带互动设施与消费小铺 + 9 座可建造建筑
+    wishTreeCd = Math.max(0, wishTreeCd - dt);
+    for (const k of Object.keys(decorFx)) {
+      decorFx[k] = Math.max(0, decorFx[k] - dt);
+      if (decorFx[k] <= 0) delete decorFx[k];
+    }
     drawParkDecors(ctx, nowSec);
     drawBuiltInProps(ctx, nowSec);
     for (const b of BASE_BUILDINGS) {
@@ -1112,7 +1268,7 @@ const BASE_PARK = (() => {
   }
 
   function blowBubbles() {
-    const round = generateBubbleRound(bubbleRoundIdx++);
+    const round = generateBubbleRound(shufflePick('bubble', BUBBLE_CHALLENGES.length));
     bubbleRound = { challenge: round.challenge, remaining: round.targetCount };
     bubbles = [];
     const cols = ['#ef4444', '#38bdf8', '#f59e0b', '#22c55e', '#a855f7'];
@@ -1147,12 +1303,12 @@ const BASE_PARK = (() => {
     hud();
   }
 
-  // 🕹️ 9 大真实物理玩具场景统一桥接（第一批：scenes-arcade.js；第二批：scenes-studio.js）
-  const sceneRoundIdx = { claw: 0, sort: 0, clock: 0, pattern: 0, music: 0 };
+  // 🕹️ 9 大真实物理玩具场景统一桥接 + 洗牌袋真随机抽题（第一批：scenes-arcade.js；第二批：scenes-studio.js）
+  const shufflePick = createShufflePicker();
   const sceneApi = {
     stopPark: () => stopLoop(),
     backToPark: () => open(backFn, -1),
-    nextIdx: (k) => sceneRoundIdx[k]++,
+    pickIdx: (k, len) => shufflePick(k, len),
     makePetHostBar,
     makeRewardBanner,
     grantParkReward,
@@ -1180,7 +1336,7 @@ const BASE_PARK = (() => {
     if (!Array.isArray(save.decors)) save.decors = [];
     AUDIO.playVoice('v-decor-open', { force: true });
     const redraw = () => {
-      show(`🌸 乐园场景装饰铺（已布置 ${save.decors.length}/${PARK_DECORS.length} 处）`, '用真人民币买下梦幻风景，永久装扮你的 2200×1260 超大乐园！');
+      show('🌸 乐园互动设施与装饰铺', '买下梦幻设施装扮大岛，在大岛上点每一处都能直接玩！');
       panel.append(makeWalletStrip());
       const grid = document.createElement('div');
       grid.className = 'decor-grid';
@@ -1199,7 +1355,7 @@ const BASE_PARK = (() => {
           if (owned) {
             open(backFn, -1);
             panTo(d.x, d.y);
-            spawnConfetti(d.x, d.y, 24);
+            interactParkDecor(d);
             return;
           }
           if (save.cash < d.price) {
@@ -1421,7 +1577,7 @@ const BASE_PARK = (() => {
         bub.wob = 0.45;
         const ded = deductWrongPenalty();
         AUDIO.playSfx('sfx-bounce', 0.65);
-        spawnGlyph(bub.x, bub.y - 10, ded ? '不对 -1角' : '不对哦');
+        spawnGlyph(bub.x, bub.y - 10, ded ? `不对 -${money(ded)}` : '不对哦');
       }
       return;
     }
@@ -1515,6 +1671,15 @@ const BASE_PARK = (() => {
         AUDIO.playSfx('sfx-select', 0.7);
         spawnConfetti(b.x, b.y - 10, 14);
         spawnGlyph(b.x, b.y - 20, b.perk);
+        return;
+      }
+    }
+
+    // 6.5 点已装扮的 12 处海岛互动游乐设施（放烟花/蹦蹦床/滑滑梯/冰淇淋车/鸭子船/热气球/点篝火等！）
+    const ownedDecors = Array.isArray(save.decors) ? save.decors : [];
+    for (const d of PARK_DECORS) {
+      if (ownedDecors.includes(d.id) && Math.hypot(x - d.x, y - d.y) < 62) {
+        interactParkDecor(d);
         return;
       }
     }

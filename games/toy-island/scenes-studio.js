@@ -332,15 +332,13 @@ const PARK_SCENES_STUDIO = (() => {
     if (!api.chargeEntry('clock', '🕰️ 布谷鸟钟楼车票')) return;
     api.stopPark();
     stopScene();
-    const clockIdx = api.nextIdx('clock');
-    const round = generateClockRound(clockIdx);
-    const clockNo = (clockIdx % CLOCK_PRESETS.length) + 1;
+    const round = generateClockRound(api.pickIdx('clock', CLOCK_PRESETS.length));
     let solved = false, rw = null;
     const st = { cuckooPop: 0, trainX: 112, shake: 0 };
     const W = 540, H = 296;
 
     AUDIO.playVoice('v-clock-open', { force: true });
-    show(`🕰️ 布谷鸟钟楼车站 · 准点发车（${clockNo}/${CLOCK_PRESETS.length}）`);
+    show('🕰️ 布谷鸟钟楼车站 · 准点发车');
     const hostEl = api.makePetHostBar('红短时针、蓝长分针！认对发车时间，布谷鸟报时送火车出洞！', false);
     panel.append(hostEl);
 
@@ -480,15 +478,13 @@ const PARK_SCENES_STUDIO = (() => {
     if (!api.chargeEntry('pattern', '🔭 星空天文台门票')) return;
     api.stopPark();
     stopScene();
-    const patIdx = api.nextIdx('pattern');
-    const round = generatePatternRound(patIdx);
-    const patNo = (patIdx % PATTERN_BANK.length) + 1;
+    const round = generatePatternRound(api.pickIdx('pattern', PATTERN_BANK.length));
     let solved = false, rw = null;
     const st = { meteor: null, stars: Array.from({ length: 34 }, () => ({ x: Math.random() * 540, y: Math.random() * 250, r: 1 + Math.random() * 2, ph: Math.random() * 6 })) };
     const W = 540, H = 258;
 
     AUDIO.playVoice('v-pattern-open', { force: true });
-    show(`🔭 星空天文台 · 望远镜目镜（${patNo}/${PATTERN_BANK.length}）`);
+    show('🔭 星空天文台 · 望远镜目镜');
     const hostEl = api.makePetHostBar('透过黄铜望远镜看星河！找出规律，让流星飞进问号星座！', false);
     panel.append(hostEl);
 
@@ -603,9 +599,7 @@ const PARK_SCENES_STUDIO = (() => {
     if (!api.chargeEntry('music', '🎼 彩虹音乐厅门票')) return;
     api.stopPark();
     stopScene();
-    const songIdx = api.nextIdx('music');
-    const round = generateMusicRound(songIdx);
-    const songNo = (songIdx % MUSIC_MELODIES.length) + 1;
+    const round = generateMusicRound(api.pickIdx('music', MUSIC_MELODIES.length));
     let stepIdx = 0, playingDemo = false, solved = false, rw = null;
     const W = 540, H = 296;
     const keyBounce = MUSIC_NOTES.map(() => 0);
@@ -630,7 +624,7 @@ const PARK_SCENES_STUDIO = (() => {
     }
 
     AUDIO.playVoice('v-music-open', { force: true });
-    show(`🎼 彩虹音乐厅 · 《${round.title}》（${songNo}/${MUSIC_MELODIES.length}）`);
+    show(`🎼 彩虹音乐厅 · 《${round.title}》`);
     const hostEl = api.makePetHostBar('先听示范旋律，再直接点舞台上的彩虹木琴音条敲出一样的音符！', false);
     panel.append(hostEl);
 
@@ -879,20 +873,29 @@ const PARK_SCENES_STUDIO = (() => {
   }
 
   // ═══════════════════════════════════════════════════════════════════════
-  // 9B. 🎨 真·车库升降喷漆转盘（旋转展示坦克 + 点喷漆罐喷雾实时改色！）
+  // 9B. 🛠️ 真·坦克改装车库（3分页：8套喷漆 + 6款战场实体顶饰加成 + 4款履带炮火特效！）
   // ═══════════════════════════════════════════════════════════════════════
-  function openSkinModal(api) {
+  function openSkinModal(api, initialTab = 'paint') {
     api.stopPark();
     stopScene();
     if (!Array.isArray(save.ownedSkins)) save.ownedSkins = [0];
     if (!save.ownedSkins.includes(0)) save.ownedSkins.push(0);
-    const W = 540, H = 230;
+    if (!Array.isArray(save.ownedToppers)) save.ownedToppers = ['none'];
+    if (!save.ownedToppers.includes('none')) save.ownedToppers.push('none');
+    if (!Array.isArray(save.ownedTrails)) save.ownedTrails = ['none'];
+    if (!save.ownedTrails.includes('none')) save.ownedTrails.push('none');
+    let tab = initialTab;
+    const W = 540, H = 224;
     const mist = [];
     AUDIO.playVoice('v-skin-open', { force: true });
 
-    show(`🎨 坦克喷漆车库 · 👜 钱包 ${money(save.cash)}`, '经典蓝星免费，炫酷喷漆罐用真人民币买下后永久畅换！');
+    show(`🛠️ 坦克改装车库 · 👜 钱包 ${money(save.cash)}`, '喷漆、炮塔顶饰（带实战小加成）和酷炫尾焰都会实时带进战场！');
     const { cv, g } = makeStageCanvas(W, H);
     panel.append(cv);
+
+    const tabBar = document.createElement('div');
+    tabBar.className = 'sort-dim-bar';
+    panel.append(tabBar);
 
     const bar = document.createElement('div');
     bar.className = 'skin-bar';
@@ -903,102 +906,178 @@ const PARK_SCENES_STUDIO = (() => {
     btn(actions, '⬅️ 回乐园', () => { stopScene(); api.backToPark(); }, true);
     panel.append(actions);
 
-    function triggerSpray(sk) {
-      for (let i = 0; i < 28; i++) {
+    function triggerSpray(col) {
+      for (let i = 0; i < 24; i++) {
         mist.push({
-          x: 270 + (Math.random() - 0.5) * 120,
-          y: 122 + (Math.random() - 0.5) * 58,
-          r: 10 + Math.random() * 16,
-          col: sk.body,
-          life: 0.75 + Math.random() * 0.25,
+          x: 270 + (Math.random() - 0.5) * 124,
+          y: 118 + (Math.random() - 0.5) * 56,
+          r: 10 + Math.random() * 14,
+          col,
+          life: 0.72 + Math.random() * 0.24,
         });
       }
       AUDIO.playSpray(true);
       AUDIO.playVoice('v-base-skin', { force: true });
     }
 
-    function refreshCans() {
+    function refreshTabsAndGrid() {
+      tabBar.replaceChildren();
+      for (const [k, lbl] of [['paint', '🥫 喷漆涂装'], ['topper', '🎩 战场顶饰'], ['trail', '✨ 履带尾焰']]) {
+        const tb = document.createElement('button');
+        tb.type = 'button';
+        tb.className = 'sort-dim-pill' + (tab === k ? ' active' : '');
+        tb.textContent = lbl;
+        tb.onclick = () => { tab = k; AUDIO.playSfx('sfx-select', 0.55); refreshTabsAndGrid(); };
+        tabBar.append(tb);
+      }
+
       bar.replaceChildren();
-      for (const sk of TANK_SKINS) {
-        const owned = sk.price === 0 || save.ownedSkins.includes(sk.id);
-        const sb = document.createElement('button');
-        sb.type = 'button';
-        sb.className = 'skin-btn' + ((save.skin || 0) === sk.id ? ' active' : '');
-        sb.style.background = sk.body;
-        sb.textContent = owned ? `🥫 ${sk.name}` : `🥫 ${sk.name} · ${money(sk.price)}`;
-        sb.onclick = () => {
-          if (owned) {
-            save.skin = sk.id;
-            store();
-            triggerSpray(sk);
-            refreshCans();
-            return;
-          }
-          if (save.cash < sk.price) {
-            AUDIO.playSfx('sfx-bounce', 0.7);
-            AUDIO.playVoice('v-base-need-money', { force: true });
-            notify(`💰 买 ${sk.name} 喷漆需要 ${money(sk.price)}，钱包还差 ${money(sk.price - save.cash)}！`);
-            return;
-          }
-          stopScene();
-          checkout(
-            `${sk.name}坦克喷漆罐`, `<span class="checkout-emoji">🥫</span>`, sk.price,
-            () => {
+      if (tab === 'paint') {
+        for (const sk of TANK_SKINS) {
+          const owned = sk.price === 0 || save.ownedSkins.includes(sk.id);
+          const sb = document.createElement('button');
+          sb.type = 'button';
+          sb.className = 'skin-btn' + ((save.skin || 0) === sk.id ? ' active' : '');
+          sb.style.background = sk.body;
+          sb.textContent = owned ? `🥫 ${sk.name}` : `🥫 ${sk.name} · ${money(sk.price)}`;
+          sb.onclick = () => {
+            if (owned) { save.skin = sk.id; store(); triggerSpray(sk.body); refreshTabsAndGrid(); return; }
+            if (save.cash < sk.price) {
+              AUDIO.playSfx('sfx-bounce', 0.7); AUDIO.playVoice('v-base-need-money', { force: true });
+              notify(`💰 买 ${sk.name} 喷漆需要 ${money(sk.price)}！`); return;
+            }
+            stopScene();
+            checkout(`${sk.name}坦克喷漆罐`, '<span class="checkout-emoji">🥫</span>', sk.price, () => {
               if (!save.ownedSkins.includes(sk.id)) save.ownedSkins.push(sk.id);
-              save.skin = sk.id;
-              store();
-              AUDIO.playVoice('v-base-skin', { force: true });
-            },
-            () => openSkinModal(api),
-          );
-        };
-        bar.append(sb);
+              save.skin = sk.id; store(); AUDIO.playVoice('v-base-skin', { force: true });
+            }, () => openSkinModal(api, 'paint'));
+          };
+          bar.append(sb);
+        }
+      } else if (tab === 'topper') {
+        for (const tp of TANK_TOPPERS) {
+          const owned = tp.price === 0 || save.ownedToppers.includes(tp.id);
+          const cur = (save.tankTopper || 'none') === tp.id;
+          const sb = document.createElement('button');
+          sb.type = 'button';
+          sb.className = 'skin-btn' + (cur ? ' active' : '');
+          sb.style.background = cur ? '#b45309' : '#6b3e1b';
+          sb.innerHTML = `${tp.icon} ${tp.name}${owned ? '' : ` · ${money(tp.price)}`}<small style="display:block;font-size:10.5px;opacity:0.92;">${tp.perk}</small>`;
+          sb.onclick = () => {
+            if (owned) { save.tankTopper = tp.id; store(); triggerSpray('#fde047'); refreshTabsAndGrid(); return; }
+            if (save.cash < tp.price) {
+              AUDIO.playSfx('sfx-bounce', 0.7); AUDIO.playVoice('v-base-need-money', { force: true });
+              notify(`💰 买 ${tp.name} 需要 ${money(tp.price)}！`); return;
+            }
+            stopScene();
+            checkout(`坦克顶饰·${tp.name}`, `<span class="checkout-emoji">${tp.icon}</span>`, tp.price, () => {
+              if (!save.ownedToppers.includes(tp.id)) save.ownedToppers.push(tp.id);
+              save.tankTopper = tp.id; store(); AUDIO.playVoice('v-base-skin', { force: true });
+            }, () => openSkinModal(api, 'topper'));
+          };
+          bar.append(sb);
+        }
+      } else {
+        for (const tr of TANK_TRAILS) {
+          const owned = tr.price === 0 || save.ownedTrails.includes(tr.id);
+          const cur = (save.tankTrail || 'none') === tr.id;
+          const sb = document.createElement('button');
+          sb.type = 'button';
+          sb.className = 'skin-btn' + (cur ? ' active' : '');
+          sb.style.background = cur ? '#0f766e' : '#334155';
+          sb.innerHTML = `${tr.icon} ${tr.name}${owned ? '' : ` · ${money(tr.price)}`}<small style="display:block;font-size:10.5px;opacity:0.92;">${tr.perk}</small>`;
+          sb.onclick = () => {
+            if (owned) { save.tankTrail = tr.id; store(); triggerSpray('#38bdf8'); refreshTabsAndGrid(); return; }
+            if (save.cash < tr.price) {
+              AUDIO.playSfx('sfx-bounce', 0.7); AUDIO.playVoice('v-base-need-money', { force: true });
+              notify(`💰 买 ${tr.name} 需要 ${money(tr.price)}！`); return;
+            }
+            stopScene();
+            checkout(`坦克特效·${tr.name}`, `<span class="checkout-emoji">${tr.icon}</span>`, tr.price, () => {
+              if (!save.ownedTrails.includes(tr.id)) save.ownedTrails.push(tr.id);
+              save.tankTrail = tr.id; store(); AUDIO.playVoice('v-base-skin', { force: true });
+            }, () => openSkinModal(api, 'trail'));
+          };
+          bar.append(sb);
+        }
       }
     }
-    refreshCans();
+    refreshTabsAndGrid();
 
     startLoop((dt, now) => {
       const sk = TANK_SKINS[save.skin || 0] || TANK_SKINS[0];
+      const topId = save.tankTopper || 'none';
+      const trailId = save.tankTrail || 'none';
       g.clearRect(0, 0, W, H);
-      // 车库背景 + 顶部射灯 + 警戒条纹地面
       rRect(g, 0, 0, W, H, 16, '#334155', '#4f2a10', 3);
       g.fillStyle = 'rgba(254, 240, 138, 0.16)';
       g.beginPath(); g.moveTo(W / 2 - 42, 0); g.lineTo(W / 2 + 42, 0); g.lineTo(W / 2 + 150, H); g.lineTo(W / 2 - 150, H); g.closePath(); g.fill();
-      rRect(g, 16, 174, W - 32, 42, 8, '#475569', '#1e293b', 2);
+      rRect(g, 16, 170, W - 32, 40, 8, '#475569', '#1e293b', 2);
 
       // 旋转钢铁转盘
       g.fillStyle = '#94a3b8'; g.strokeStyle = '#1e293b'; g.lineWidth = 3;
-      g.beginPath(); g.ellipse(W / 2, 168, 136, 26, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.beginPath(); g.ellipse(W / 2, 164, 140, 25, 0, 0, Math.PI * 2); g.fill(); g.stroke();
       g.fillStyle = '#cbd5e1';
-      g.beginPath(); g.ellipse(W / 2, 162, 118, 20, 0, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(W / 2, 158, 120, 19, 0, 0, Math.PI * 2); g.fill();
 
-      // 转盘上的实体玩具坦克（轻微摇摆展示）
+      // 尾焰/履带特效实时预览！
+      if (trailId !== 'none') {
+        for (let k = 0; k < 5; k++) {
+          const ph = (now * 2.4 + k * 0.2) % 1;
+          const tx = W / 2 - 74 - ph * 72;
+          const ty = 144 + Math.sin(now * 6 + k) * 6;
+          if (trailId === 'rainbow') circ(g, tx, ty, 8 * (1 - ph), `hsl(${(k * 65 + now * 160) % 360},90%,60%)`);
+          else if (trailId === 'star') txt(g, '⭐', tx, ty - 16, 16 * (1 - ph * 0.4), '#fde047', '');
+          else if (trailId === 'snow') txt(g, '❄️', tx, ty - 10, 15 * (1 - ph * 0.3), '#bae6fd', '');
+          else if (trailId === 'fire') circ(g, tx, ty - 4, 11 * (1 - ph), k % 2 ? '#f97316' : '#fde047');
+        }
+      }
+
+      // 转盘上的实体玩具坦克（实时显示涂装 + 实体顶饰！）
       g.save();
-      g.translate(W / 2, 128);
-      g.rotate(Math.sin(now * 1.6) * 0.08);
-      // 履带
+      g.translate(W / 2, 124);
+      g.rotate(Math.sin(now * 1.6) * 0.06);
       rRect(g, -66, 14, 132, 24, 10, '#1e293b', '#0f172a', 2.5);
       for (let wx = -48; wx <= 48; wx += 24) circ(g, wx, 26, 7, '#64748b', '#0f172a', 1.6);
-      // 车身 + 炮塔 + 炮管（实时使用选中的皮肤颜色！）
       rRect(g, -56, -12, 112, 32, 10, sk.body, '#4f2a10', 3);
-      rRect(g, -30, -34, 60, 26, 12, sk.turret || sk.body, '#4f2a10', 2.8);
+      rRect(g, -30, -34, 60, 26, 12, sk.top || sk.body, '#4f2a10', 2.8);
       rRect(g, 24, -27, 54, 11, 5, '#475569', '#0f172a', 2.4);
-      circ(g, 0, -21, 7, '#fef08a', '#4f2a10', 1.8);
+      circ(g, 0, -21, 7, sk.star || '#fef08a', '#4f2a10', 1.8);
+
+      // 实时渲染当前装备的实体顶饰！
+      if (topId === 'crown') txt(g, '👑', 0, -48, 30, '#ffd700', '#4f2a10');
+      else if (topId === 'bow') txt(g, '🎀', 0, -46, 28, '#f472b6', '#4f2a10');
+      else if (topId === 'propeller') {
+        const bw = 28 * Math.abs(Math.cos(now * 12)) + 6;
+        g.strokeStyle = '#4f2a10'; g.lineWidth = 3;
+        g.beginPath(); g.moveTo(0, -34); g.lineTo(0, -48); g.stroke();
+        rRect(g, -bw, -52, bw * 2, 7, 3, '#fde047', '#4f2a10', 2);
+        circ(g, 0, -48.5, 4.5, '#ef4444', '#4f2a10', 1.5);
+      } else if (topId === 'bumper') {
+        rRect(g, 54, -10, 12, 30, 4, '#fbbf24', '#4f2a10', 2.5);
+        txt(g, '⭐', 60, 5, 11, '#fffbeb', '');
+      } else if (topId === 'flag') {
+        const wv = Math.sin(now * 8) * 4;
+        g.strokeStyle = '#fef08a'; g.lineWidth = 3.5;
+        g.beginPath(); g.moveTo(-48, -12); g.lineTo(-48, -56); g.stroke();
+        g.fillStyle = '#ef4444'; g.strokeStyle = '#4f2a10'; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(-48, -56); g.lineTo(-82, -48 + wv); g.lineTo(-48, -36); g.closePath(); g.fill(); g.stroke();
+      } else if (topId === 'unicorn') {
+        g.fillStyle = '#f472b6'; g.strokeStyle = '#4f2a10'; g.lineWidth = 2.4;
+        g.beginPath(); g.moveTo(54, -8); g.lineTo(86, -16); g.lineTo(54, 6); g.closePath(); g.fill(); g.stroke();
+        txt(g, '✨', 84, -18, 16, '#fde047', '');
+      }
       g.restore();
 
-      // 喷漆雾气特效
       for (const m of mist) {
-        m.life -= dt * 1.4;
-        m.r += 16 * dt;
-        if (m.life > 0) {
-          g.globalAlpha = m.life * 0.65;
-          circ(g, m.x, m.y, m.r, m.col);
-          g.globalAlpha = 1;
-        }
+        m.life -= dt * 1.4; m.r += 16 * dt;
+        if (m.life > 0) { g.globalAlpha = m.life * 0.65; circ(g, m.x, m.y, m.r, m.col); g.globalAlpha = 1; }
       }
       while (mist.length && mist[0].life <= 0) mist.shift();
 
-      txt(g, `✨ 当前涂装：${sk.name}`, W / 2, 26, 14.5, '#fef08a', '#0f172a');
+      const tpName = (TANK_TOPPERS.find((x) => x.id === topId) || TANK_TOPPERS[0]).name;
+      const trName = (TANK_TRAILS.find((x) => x.id === trailId) || TANK_TRAILS[0]).name;
+      txt(g, `✨ ${sk.name} · ${tpName} · ${trName}`, W / 2, 24, 13.5, '#fef08a', '#0f172a');
     });
   }
 

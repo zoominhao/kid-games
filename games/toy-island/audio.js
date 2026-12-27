@@ -395,5 +395,127 @@ const AUDIO = (() => {
     } catch {}
   }
 
-  return { unlock, playSfx, playVoice, playVoiceSequence, speakText, speakPoem, playNote, setEngineMoving, playPlayerHit, playBeep, playReceiptPrint, stopVoice };
+  // 🕹️ 抓娃娃机投币「叮当」入槽声
+  function playCoinSlot() {
+    if (typeof save !== 'undefined' && !save.sound) return;
+    unlock();
+    const ac = ensureCtx();
+    if (!ac) return;
+    try {
+      const now = ac.currentTime;
+      for (const [t, f] of [[0, 1480], [0.065, 2220], [0.13, 2960]]) {
+        const osc = ac.createOscillator();
+        const g = ac.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, now + t);
+        g.gain.setValueAtTime(0.001, now + t);
+        g.gain.exponentialRampToValueAtTime(0.18, now + t + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.001, now + t + 0.14);
+        osc.connect(g); g.connect(ac.destination);
+        osc.start(now + t); osc.stop(now + t + 0.16);
+      }
+    } catch {}
+  }
+
+  // ⚙️ 机械爪 / 转盘电机轻鸣
+  function playClawMotor(dur = 0.14, pitch = 210) {
+    if (typeof save !== 'undefined' && !save.sound) return;
+    unlock();
+    const ac = ensureCtx();
+    if (!ac) return;
+    try {
+      const now = ac.currentTime;
+      const osc = ac.createOscillator();
+      const flt = ac.createBiquadFilter();
+      const g = ac.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(pitch, now);
+      osc.frequency.linearRampToValueAtTime(pitch * 1.12, now + dur);
+      flt.type = 'bandpass';
+      flt.frequency.value = 520;
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.exponentialRampToValueAtTime(0.08, now + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(flt); flt.connect(g); g.connect(ac.destination);
+      osc.start(now); osc.stop(now + dur + 0.02);
+    } catch {}
+  }
+
+  // 🚂 货运小火车双音汽笛「呜—呜—！」
+  function playTrainWhistle() {
+    if (typeof save !== 'undefined' && !save.sound) return;
+    unlock();
+    const ac = ensureCtx();
+    if (!ac) return;
+    try {
+      const now = ac.currentTime;
+      for (const start of [0, 0.24]) {
+        for (const freq of [523.25, 659.25]) {
+          const osc = ac.createOscillator();
+          const g = ac.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + start);
+          g.gain.setValueAtTime(0.001, now + start);
+          g.gain.exponentialRampToValueAtTime(0.14, now + start + 0.03);
+          g.gain.exponentialRampToValueAtTime(0.001, now + start + 0.2);
+          osc.connect(g); g.connect(ac.destination);
+          osc.start(now + start); osc.stop(now + start + 0.22);
+        }
+      }
+    } catch {}
+  }
+
+  // 🐦 布谷鸟钟楼报时「布—谷！」
+  function playCuckoo() {
+    if (typeof save !== 'undefined' && !save.sound) return;
+    unlock();
+    const ac = ensureCtx();
+    if (!ac) return;
+    try {
+      const now = ac.currentTime;
+      for (const [t, f, d] of [[0, 784, 0.14], [0.18, 622.25, 0.22]]) {
+        const osc = ac.createOscillator();
+        const g = ac.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, now + t);
+        g.gain.setValueAtTime(0.001, now + t);
+        g.gain.exponentialRampToValueAtTime(0.24, now + t + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.001, now + t + d);
+        osc.connect(g); g.connect(ac.destination);
+        osc.start(now + t); osc.stop(now + t + d + 0.02);
+      }
+    } catch {}
+  }
+
+  // 🚿 温室水壶洒水 / 车库喷漆嘶嘶声
+  function playSpray(high = false) {
+    if (typeof save !== 'undefined' && !save.sound) return;
+    unlock();
+    const ac = ensureCtx();
+    if (!ac) return;
+    try {
+      const now = ac.currentTime;
+      const len = Math.floor(ac.sampleRate * 0.28);
+      const buf = ac.createBuffer(1, len, ac.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        ch[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI) * 0.25;
+      }
+      const src = ac.createBufferSource();
+      const flt = ac.createBiquadFilter();
+      const g = ac.createGain();
+      src.buffer = buf;
+      flt.type = 'bandpass';
+      flt.frequency.value = high ? 2800 : 1200;
+      g.gain.value = 0.22;
+      src.connect(flt); flt.connect(g); g.connect(ac.destination);
+      src.start(now);
+    } catch {}
+  }
+
+  return {
+    unlock, playSfx, playVoice, playVoiceSequence, speakText, speakPoem,
+    playNote, setEngineMoving, playPlayerHit, playBeep, playReceiptPrint,
+    playCoinSlot, playClawMotor, playTrainWhistle, playCuckoo, playSpray, stopVoice,
+  };
 })();

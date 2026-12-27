@@ -1044,6 +1044,20 @@ p {
   margin-top: 4px;
 }
 
+/* 🕹️ 真实物理玩具场景 60fps Canvas 舞台通用样式 */
+.scene-canvas {
+  display: block;
+  width: min(560px, 100%);
+  height: auto;
+  margin: 6px auto 10px;
+  border-radius: 16px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(45, 22, 8, 0.22);
+}
+
 .checkout-summary {
   background: #f5e6c0;
   border: 2.5px dashed #b5743a;

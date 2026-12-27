@@ -225,18 +225,18 @@ const CLAW_RARE_PETS = [
   { icon: '🦒', name: '长颈鹿' },
 ];
 const CLAW_QUESTIONS = [
-  { kind: '反义词', prompt: '「大」的反义词是哪个？', answer: '小', opts: ['小', '高', '长', '快', '热'] },
-  { kind: '反义词', prompt: '「冷」的反义词是哪个？', answer: '热', opts: ['热', '冰', '白', '暗', '慢'] },
-  { kind: '反义词', prompt: '「高」的反义词是哪个？', answer: '矮', opts: ['矮', '远', '大', '轻', '甜'] },
-  { kind: '反义词', prompt: '「黑」的反义词是哪个？', answer: '白', opts: ['白', '红', '灰', '蓝', '绿'] },
-  { kind: '反义词', prompt: '「长」的反义词是哪个？', answer: '短', opts: ['短', '粗', '圆', '高', '轻'] },
-  { kind: '反义词', prompt: '「快」的反义词是哪个？', answer: '慢', opts: ['慢', '早', '近', '重', '小'] },
-  { kind: '英文词', prompt: '🍎 苹果的英文是哪个？', answer: 'Apple', opts: ['Apple', 'Cat', 'Sun', 'Car', 'Dog'] },
-  { kind: '英文词', prompt: '🐱 小猫的英文是哪个？', answer: 'Cat',   opts: ['Cat', 'Dog', 'Fish', 'Bird', 'Star'] },
-  { kind: '英文词', prompt: '🐶 小狗的英文是哪个？', answer: 'Dog',   opts: ['Dog', 'Cat', 'Pig', 'Duck', 'Cake'] },
-  { kind: '英文词', prompt: '☀️ 太阳的英文是哪个？', answer: 'Sun',   opts: ['Sun', 'Moon', 'Star', 'Rain', 'Book'] },
-  { kind: '英文词', prompt: '⭐ 星星的英文是哪个？', answer: 'Star',  opts: ['Star', 'Sun', 'Tree', 'Milk', 'Ball'] },
-  { kind: '英文词', prompt: '🚗 汽车的英文是哪个？', answer: 'Car',   opts: ['Car', 'Bus', 'Bike', 'Boat', 'Pen'] },
+  { kind: '反义词', prompt: '「大」的反义词是哪个？', answer: '小', opts: ['小', '高', '长', '快', '热'], voice: 'v-claw-q-0' },
+  { kind: '反义词', prompt: '「冷」的反义词是哪个？', answer: '热', opts: ['热', '冰', '白', '暗', '慢'], voice: 'v-claw-q-1' },
+  { kind: '反义词', prompt: '「高」的反义词是哪个？', answer: '矮', opts: ['矮', '远', '大', '轻', '甜'], voice: 'v-claw-q-2' },
+  { kind: '反义词', prompt: '「黑」的反义词是哪个？', answer: '白', opts: ['白', '红', '灰', '蓝', '绿'], voice: 'v-claw-q-3' },
+  { kind: '反义词', prompt: '「长」的反义词是哪个？', answer: '短', opts: ['短', '粗', '圆', '高', '轻'], voice: 'v-claw-q-4' },
+  { kind: '反义词', prompt: '「快」的反义词是哪个？', answer: '慢', opts: ['慢', '早', '近', '重', '小'], voice: 'v-claw-q-5' },
+  { kind: '英文词', prompt: '🍎 苹果的英文是哪个？', answer: 'Apple', opts: ['Apple', 'Cat', 'Sun', 'Car', 'Dog'], voice: 'v-claw-q-6' },
+  { kind: '英文词', prompt: '🐱 小猫的英文是哪个？', answer: 'Cat',   opts: ['Cat', 'Dog', 'Fish', 'Bird', 'Star'], voice: 'v-claw-q-7' },
+  { kind: '英文词', prompt: '🐶 小狗的英文是哪个？', answer: 'Dog',   opts: ['Dog', 'Cat', 'Pig', 'Duck', 'Cake'], voice: 'v-claw-q-8' },
+  { kind: '英文词', prompt: '☀️ 太阳的英文是哪个？', answer: 'Sun',   opts: ['Sun', 'Moon', 'Star', 'Rain', 'Book'], voice: 'v-claw-q-9' },
+  { kind: '英文词', prompt: '⭐ 星星的英文是哪个？', answer: 'Star',  opts: ['Star', 'Sun', 'Tree', 'Milk', 'Ball'], voice: 'v-claw-q-10' },
+  { kind: '英文词', prompt: '🚗 汽车的英文是哪个？', answer: 'Car',   opts: ['Car', 'Bus', 'Bike', 'Boat', 'Pen'], voice: 'v-claw-q-11' },
 ];
 
 function generateClawRound(idx = 0) {
@@ -247,7 +247,7 @@ function generateClawRound(idx = 0) {
     tag: tags[i],
     correct: tags[i] === q.answer,
   }));
-  return { cost: CLAW_COST, kind: q.kind, prompt: q.prompt, answer: q.answer, dolls };
+  return { cost: CLAW_COST, kind: q.kind, prompt: q.prompt, answer: q.answer, voice: q.voice, dolls };
 }
 
 // 🎀 小动物装扮帽店（3~8 元走真钱收银台，买后永久戴在宠物头上逛大岛/游泳/坐摩天轮！）
@@ -289,14 +289,14 @@ function accrueBankOnStageClear(bank) {
 
 // 🌱 魔法温室：8 种科普植物（前4种初始可种，后4种可通过战场打木箱/清波捡回神秘种子解锁！）+ 0~20 厘米木尺测量
 const GREENHOUSE_PLANTS = [
-  { id: 'sunflower', icon: '🌻', sprout: '🌱', bud: '🌿', name: '向日葵',   careQ: '向日葵最喜欢什么？',   good: '☀️ 多晒太阳', bad: '🧊 放进冰箱', heights: [6, 14], starter: true,  fact: '向日葵的花盘会跟着太阳转方向' },
-  { id: 'berry',     icon: '🍓', sprout: '🌱', bud: '🪴', name: '草莓树',   careQ: '草莓苗口渴了怎么办？', good: '💧 浇点清水', bad: '🥤 倒冰可乐', heights: [5, 12], starter: true,  fact: '草莓表面小芝麻其实是真正的果实' },
-  { id: 'tulip',     icon: '🌷', sprout: '🌱', bud: '🌿', name: '彩虹郁金香', careQ: '郁金香需要什么营养？', good: '🪴 松土施肥', bad: '🪨 压大石头', heights: [7, 16], starter: true,  fact: '郁金香花瓣晚上会轻轻合拢睡觉' },
-  { id: 'cactus',    icon: '🌵', sprout: '🌱', bud: '🌵', name: '沙漠仙人掌', careQ: '仙人掌怎么照顾才对？', good: '☀️ 少水多晒', bad: '🌊 天天泡水', heights: [4, 11], starter: true,  fact: '仙人掌的尖刺是为了减少水分蒸发' },
-  { id: 'pumpkin',   icon: '🎃', sprout: '🌱', bud: '🌿', name: '黄金大南瓜', careQ: '大南瓜爬藤需要什么？', good: '☀️ 充足阳光', bad: '❄️ 盖上冰雪', heights: [8, 17], starter: false, fact: '南瓜藤能沿着地面爬出好几米远' },
-  { id: 'mushroom',  icon: '🍄', sprout: '🌱', bud: '🍄', name: '荧光小蘑菇', careQ: '小蘑菇最爱哪里？',   good: '🌧️ 湿润树荫', bad: '🔥 烈日暴晒', heights: [4, 9],  starter: false, fact: '蘑菇不是植物，而是神奇的真菌王国' },
-  { id: 'melon',     icon: '🍉', sprout: '🌱', bud: '🌿', name: '夏日冰西瓜', careQ: '西瓜变甜需要什么？', good: '☀️ 白天晒太阳', bad: '🌑 关进黑屋', heights: [7, 15], starter: false, fact: '西瓜里超过 90% 都是解渴的水分' },
-  { id: 'lotus',     icon: '🪷', sprout: '🌱', bud: '🌿', name: '荷塘睡莲',   careQ: '小睡莲长在哪里？',   good: '💧 清澈池水', bad: '🏜️ 干燥沙堆', heights: [6, 13], starter: false, fact: '荷叶表面有微小蜡质，水珠会滚来滚去' },
+  { id: 'sunflower', voice: 'v-plant-q-sunflower', icon: '🌻', sprout: '🌱', bud: '🌿', name: '向日葵',   careQ: '向日葵最喜欢什么？',   good: '☀️ 多晒太阳', bad: '🧊 放进冰箱', heights: [6, 14], starter: true,  fact: '向日葵的花盘会跟着太阳转方向' },
+  { id: 'berry',     voice: 'v-plant-q-berry',     icon: '🍓', sprout: '🌱', bud: '🪴', name: '草莓树',   careQ: '草莓苗口渴了怎么办？', good: '💧 浇点清水', bad: '🥤 倒冰可乐', heights: [5, 12], starter: true,  fact: '草莓表面小芝麻其实是真正的果实' },
+  { id: 'tulip',     voice: 'v-plant-q-tulip',     icon: '🌷', sprout: '🌱', bud: '🌿', name: '彩虹郁金香', careQ: '郁金香需要什么营养？', good: '🪴 松土施肥', bad: '🪨 压大石头', heights: [7, 16], starter: true,  fact: '郁金香花瓣晚上会轻轻合拢睡觉' },
+  { id: 'cactus',    voice: 'v-plant-q-cactus',    icon: '🌵', sprout: '🌱', bud: '🌵', name: '沙漠仙人掌', careQ: '仙人掌怎么照顾才对？', good: '☀️ 少水多晒', bad: '🌊 天天泡水', heights: [4, 11], starter: true,  fact: '仙人掌的尖刺是为了减少水分蒸发' },
+  { id: 'pumpkin',   voice: 'v-plant-q-pumpkin',   icon: '🎃', sprout: '🌱', bud: '🌿', name: '黄金大南瓜', careQ: '大南瓜爬藤需要什么？', good: '☀️ 充足阳光', bad: '❄️ 盖上冰雪', heights: [8, 17], starter: false, fact: '南瓜藤能沿着地面爬出好几米远' },
+  { id: 'mushroom',  voice: 'v-plant-q-mushroom',  icon: '🍄', sprout: '🌱', bud: '🍄', name: '荧光小蘑菇', careQ: '小蘑菇最爱哪里？',   good: '🌧️ 湿润树荫', bad: '🔥 烈日暴晒', heights: [4, 9],  starter: false, fact: '蘑菇不是植物，而是神奇的真菌王国' },
+  { id: 'melon',     voice: 'v-plant-q-melon',     icon: '🍉', sprout: '🌱', bud: '🌿', name: '夏日冰西瓜', careQ: '西瓜变甜需要什么？', good: '☀️ 白天晒太阳', bad: '🌑 关进黑屋', heights: [7, 15], starter: false, fact: '西瓜里超过 90% 都是解渴的水分' },
+  { id: 'lotus',     voice: 'v-plant-q-lotus',     icon: '🪷', sprout: '🌱', bud: '🌿', name: '荷塘睡莲',   careQ: '小睡莲长在哪里？',   good: '💧 清澈池水', bad: '🏜️ 干燥沙堆', heights: [6, 13], starter: false, fact: '荷叶表面有微小蜡质，水珠会滚来滚去' },
 ];
 
 // 💎 8 种自然科普宝石矿石收藏馆（战场击破敌车/Boss 随机掉落搜藏，未来可围绕硬度/颜色/对称拓展玩法）

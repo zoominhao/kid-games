@@ -833,6 +833,7 @@ const BASE_PARK = (() => {
               spawnConfetti(s.x, s.y, 10);
               spawnGlyph(s.x, s.y - 16, '🕶️ 好舒服!');
               AUDIO.playSfx('sfx-select', 0.75);
+              AUDIO.playVoice('v-pet-beach', { cooldownMs: 4000 });
             }
           } else {
             s.x += (dx / d) * 210 * dt;
@@ -1157,6 +1158,7 @@ const BASE_PARK = (() => {
   function openDecorShop() {
     stopLoop();
     if (!Array.isArray(save.decors)) save.decors = [];
+    AUDIO.playVoice('v-decor-open', { force: true });
     const redraw = () => {
       show(`🌸 乐园场景装饰铺（已布置 ${save.decors.length}/${PARK_DECORS.length} 处）`, '用真人民币买下梦幻风景，永久装扮你的 2200×1260 超大乐园！');
       panel.append(makeWalletStrip());
@@ -1216,6 +1218,7 @@ const BASE_PARK = (() => {
     stopLoop();
     normalizeAllParkAnimals();
     let tab = initialTab;
+    AUDIO.playVoice('v-codex-open', { force: true });
 
     const redraw = () => {
       const animalList = buildAnimalCodex(save.parkAnimals, save.codexCounts);

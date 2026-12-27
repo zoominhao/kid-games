@@ -65,7 +65,14 @@ const PARK_SCENES_STUDIO = (() => {
     const W = 540, H = 264;
     const BASE_Y = 224, PX_CM = 9.2;
 
-    AUDIO.playVoice('v-greenhouse-open', { force: true });
+    const initPlant = GREENHOUSE_PLANTS.find((x) => x.id === save.greenhouse.plantId);
+    if (initPlant && save.greenhouse.stage === 0 && initPlant.voice) {
+      AUDIO.playVoiceSequence(['v-greenhouse-open', initPlant.voice], { force: true });
+    } else if (initPlant && save.greenhouse.stage === 1) {
+      AUDIO.playVoice('v-greenhouse-ruler', { force: true });
+    } else {
+      AUDIO.playVoice('v-greenhouse-open', { force: true });
+    }
 
     const renderModal = () => {
       stopScene();
@@ -111,6 +118,7 @@ const PARK_SCENES_STUDIO = (() => {
             growCm = 4;
             store();
             AUDIO.playSfx('sfx-select', 0.7);
+            if (pl.voice) AUDIO.playVoice(pl.voice, { force: true });
             renderModal();
           };
           grid.append(pb);
@@ -130,6 +138,7 @@ const PARK_SCENES_STUDIO = (() => {
               wrongTip = '';
               waterAnim = 1.0;
               AUDIO.playSpray(false);
+              AUDIO.playVoiceSequence(['v-plant-grow', 'v-greenhouse-ruler'], { force: true });
               for (let k = 0; k < 18; k++) {
                 drops.push({ x: 345 + (Math.random() - 0.5) * 28, y: 112, vx: -35 - Math.random() * 25, vy: 55 + Math.random() * 65, life: 0.7 });
               }
@@ -140,13 +149,12 @@ const PARK_SCENES_STUDIO = (() => {
                 growCm = 4;
                 caliperCm = rulerQ.cm;
                 AUDIO.playSfx('sfx-coin', 0.85);
-                AUDIO.playVoice('v-greenhouse-ruler', { force: true });
                 renderModal();
               }, 520));
             } else {
               const ded = api.deductWrongPenalty();
               AUDIO.playSfx('sfx-bounce', 0.7);
-              AUDIO.playVoice('v-sort-wrong', { cooldownMs: 2200 });
+              AUDIO.playVoice('v-greenhouse-wrong', { cooldownMs: 2200 });
               wrongTip = ded ? '不对哦（扣 1 角）！这样照顾小苗会难过的，换另一种试试！' : '这样照顾小苗会难过的，换另一种试试！';
               renderModal();
             }
@@ -176,7 +184,7 @@ const PARK_SCENES_STUDIO = (() => {
             } else {
               const ded = api.deductWrongPenalty();
               AUDIO.playSfx('sfx-bounce', 0.7);
-              AUDIO.playVoice('v-sort-wrong', { cooldownMs: 2200 });
+              AUDIO.playVoice('v-ruler-wrong', { cooldownMs: 2200 });
               wrongTip = ded ? '量错啦（扣 1 角）！顺着红色水平虚线看左侧木尺刻度哦！' : '顺着红色水平虚线再数数左侧木尺刻度！';
               renderModal();
             }
@@ -188,6 +196,11 @@ const PARK_SCENES_STUDIO = (() => {
 
       const actions = document.createElement('div');
       actions.className = 'dialog-actions';
+      if (plant && gh.stage === 0 && plant.voice) {
+        btn(actions, '🔊 听照料题', () => AUDIO.playVoice(plant.voice, { force: true }));
+      } else if (plant && gh.stage === 1) {
+        btn(actions, '🔊 听量尺提示', () => AUDIO.playVoice('v-greenhouse-ruler', { force: true }));
+      }
       btn(actions, '⬅️ 回乐园', () => { stopScene(); api.backToPark(); });
       panel.append(actions);
 
@@ -486,7 +499,7 @@ const PARK_SCENES_STUDIO = (() => {
           } else {
             const ded = api.deductWrongPenalty();
             AUDIO.playSfx('sfx-bounce', 0.7);
-            AUDIO.playVoice('v-sort-wrong', { cooldownMs: 2500 });
+            AUDIO.playVoice('v-pattern-wrong', { cooldownMs: 2500 });
             if (ded) notify('⚠️ 选错规律 -1角，再看看星空排列！');
             refreshUI(ch);
           }
@@ -637,6 +650,7 @@ const PARK_SCENES_STUDIO = (() => {
             }
           } else {
             AUDIO.playSfx('sfx-bounce', 0.55);
+            AUDIO.playVoice('v-music-wrong', { cooldownMs: 3200 });
             stepIdx = 0;
           }
           return;
@@ -716,6 +730,7 @@ const PARK_SCENES_STUDIO = (() => {
     let previewHat = null;
     let sparkle = 0;
     const W = 540, H = 224;
+    AUDIO.playVoice('v-hat-open', { force: true });
 
     const renderModal = () => {
       stopScene();
@@ -838,6 +853,7 @@ const PARK_SCENES_STUDIO = (() => {
     stopScene();
     const W = 540, H = 230;
     const mist = [];
+    AUDIO.playVoice('v-skin-open', { force: true });
 
     show('🎨 坦克喷漆车库 · 旋转转盘', '选一罐酷炫喷漆，给你的玩具坦克现场重新喷涂！');
     const { cv, g } = makeStageCanvas(W, H);

@@ -217,6 +217,7 @@ function bindControls() {
       focusTarget = picked;
       aim();
       AUDIO.playSfx('sfx-select', 0.65);
+      if (!poemStage) AUDIO.playVoice('v-target-lock', { cooldownMs: 12000 });
       fx.push({ x: picked.x, y: picked.y, ring: true, color: '#ffdf49', life: 0.36, maxLife: 0.36, a: 0, v: 0 });
       label(picked, poemStage ? `瞄准「${picked.char}」` : '锁定!', '#ffdf49');
       hud();
@@ -432,6 +433,7 @@ function missionStep(dt) {
         if (!save.seeds.includes(d.seed.id)) save.seeds.push(d.seed.id);
         store();
         AUDIO.playSfx('sfx-coin', 0.85);
+        AUDIO.playVoice('v-drop-seed', { force: true });
         label(p, `🌱 ${d.seed.name}种子!`, '#86efac');
         notify(`🌱 捡到【${d.seed.name}】种子！回魔法温室种下吧`);
       } else if (d.gem) {
@@ -439,6 +441,7 @@ function missionStep(dt) {
         save.gems[d.gem.id] = (save.gems[d.gem.id] || 0) + 1;
         store();
         AUDIO.playSfx('sfx-coin', 0.9);
+        AUDIO.playVoice('v-drop-gem', { force: true });
         label(p, `${d.gem.icon} ${d.gem.name}!`, '#fde047');
         notify(`${d.gem.icon} 搜藏到【${d.gem.name}】！回乐园大百科看看`);
       } else {

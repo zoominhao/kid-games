@@ -11,6 +11,8 @@ let selectedShell = 1;
 let oneCd = 0;
 let timeLeft = 120;
 let lowTimeWarned = false;
+let lowHpWarned = false;
+let tankGoSpoken = false;
 let failed = false;
 let bushShake = [];
 let grass = [];
@@ -69,6 +71,8 @@ function begin(withEnterAnim = false) {
   oneCd = 0;
   timeLeft = info.timeLimit;
   lowTimeWarned = false;
+  lowHpWarned = false;
+  tankGoSpoken = false;
   failed = false;
   gateOpen = false;
   poemStage = null;
@@ -353,6 +357,11 @@ function hurt(d) {
   burst(p, '#ff6b6b', 10);
   label(p, `-${dmg}`, '#ff7875');
   AUDIO.playPlayerHit();
+  if (p.hp > 0 && p.hp <= 30 && !lowHpWarned) {
+    lowHpWarned = true;
+    AUDIO.playVoice('v-hp-low', { force: true });
+    notify('⚠️ 生命值告急，小心躲避敌方炮弹！');
+  }
   if (p.hp <= 0) {
     p.hp = 0;
     failed = true;
@@ -474,6 +483,10 @@ function playerStep(dt) {
     if (Math.floor(t * 16) !== Math.floor((t - dt) * 16)) {
       fx.push({ ...shift(p, p.body, -19), a: p.body, v: 0, life: 0.5, track: true });
     }
+  }
+  if (moved > 0.6 && !tankGoSpoken && !stageTransition) {
+    tankGoSpoken = true;
+    AUDIO.playVoice('v-tank-go', { cooldownMs: 4000 });
   }
   AUDIO.setEngineMoving(moved > 0.4);
   oneCd = Math.max(0, oneCd - dt);
@@ -846,6 +859,7 @@ function tick(dt) {
       onDone: () => (poemStage?.isPractice ? finishPoemStage() : finish()),
     };
     AUDIO.playSfx('sfx-select', 0.8);
+    AUDIO.playVoice('v-next-gate', { force: true });
     return;
   }
 

@@ -65,7 +65,8 @@ const PARK_SCENES_ARCADE = (() => {
   function openClawMachine(api) {
     api.stopPark();
     stopScene();
-    const round = generateClawRound(api.nextIdx('claw'));
+    const roundIdx = api.nextIdx('claw');
+    const round = generateClawRound(roundIdx);
     const W = 560, H = 376;
     const WIN_L = 42, WIN_R = 518, WIN_T = 68, WIN_B = 264;
     const CHUTE_X = 96;
@@ -94,7 +95,8 @@ const PARK_SCENES_ARCADE = (() => {
       })),
     };
 
-    AUDIO.playVoice('v-claw-open', { force: true });
+    if (roundIdx === 0) AUDIO.playVoiceSequence(['v-claw-open', round.voice], { force: true });
+    else AUDIO.playVoice(round.voice, { force: true });
     show(`🕹️ 彩虹抓娃娃机 · ${round.kind}`);
     const hostEl = api.makePetHostBar(`题目：${round.prompt}（投币 ${money(round.cost)} · 钱包 ${money(save.cash)}）`, false);
     panel.append(hostEl);
@@ -104,6 +106,7 @@ const PARK_SCENES_ARCADE = (() => {
 
     const actions = document.createElement('div');
     actions.className = 'dialog-actions';
+    btn(actions, '🔊 听题目', () => AUDIO.playVoice(round.voice, { force: true }));
     const replayBtn = btn(actions, '🕹️ 再玩一局', () => openClawMachine(api), true);
     replayBtn.style.display = 'none';
     const backBtn = btn(actions, '⬅️ 回乐园', () => { stopScene(); api.backToPark(); });
@@ -147,6 +150,7 @@ const PARK_SCENES_ARCADE = (() => {
       });
       st.targetIdx = best;
       AUDIO.playCoinSlot();
+      AUDIO.playVoice('v-claw-go', { force: true });
       updateHost(`投币 ${money(round.cost)} 成功！机械爪开始下降抓「${st.dolls[best].tag}」…`, false);
     }
 
@@ -713,6 +717,7 @@ const PARK_SCENES_ARCADE = (() => {
           bowlBounce[idx] = 1;
           flyingSnacks.push({ sx: W / 2 + (Math.random() - 0.5) * 40, sy: 84, tx: bp.x, ty: bp.y - 4, p: 0 });
           AUDIO.playSfx('sfx-select', 0.68);
+          if (remainingCount() === 0) AUDIO.playVoice('v-feed-ready', { cooldownMs: 4000 });
           refreshButtons();
         }
       });

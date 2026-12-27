@@ -1551,7 +1551,8 @@ function pickEnemyTarget(stageNum, waveNum, isBoss, plateIdx = 0) {
   if (isBoss) {
     if (stageNum <= 4) return [12, 15, 20][plateIdx % 3];
     if (stageNum <= 8) return [25, 35, 50][plateIdx % 3];
-    return [50, 75, 100][plateIdx % 3];
+    if (stageNum <= 12) return [50, 75, 100][plateIdx % 3];
+    return [60, 90, 120][plateIdx % 3];
   }
   const pools = stageNum === 1
     ? (waveNum === 1 ? [4, 5, 6] : [5, 6, 7, 8, 9, 10])
@@ -1561,7 +1562,9 @@ function pickEnemyTarget(stageNum, waveNum, isBoss, plateIdx = 0) {
         ? [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20]
         : stageNum <= 8
           ? [15, 16, 20, 21, 25, 26, 30, 31, 35, 40, 45, 50]
-          : [25, 30, 35, 36, 40, 45, 50, 55, 60, 75, 80, 90, 100];
+          : stageNum <= 12
+            ? [25, 30, 35, 36, 40, 45, 50, 55, 60, 75, 80, 90, 100]
+            : [40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100, 110, 120];
   return pools[Math.floor(Math.random() * pools.length)];
 }
 
@@ -1703,17 +1706,18 @@ function pay(cash, price, given) {
 }
 
 function stage(n, chosenScene = null, chosenLayout = null) {
-  const sc = chosenScene || sceneForStage(n);
-  const lay = chosenLayout || layoutForStage(n);
+  const num = Math.max(1, Math.floor(Number(n) || 1));
+  const sc = chosenScene || sceneForStage(num);
+  const lay = chosenLayout || layoutForStage(num);
   const landmark = LANDMARKS[lay.landmark] || LANDMARKS.windmill;
   return {
-    zone: Math.floor((n - 1) / 4),
-    boss: n % 4 === 0,
+    zone: Math.floor((num - 1) / 4) % 3,
+    boss: num % 4 === 0,
     scene: sc,
     layout: lay,
     landmark,
-    timeLimit: stageTimeLimit(n),
-    deck: shellDeck(n),
+    timeLimit: stageTimeLimit(num),
+    deck: shellDeck(num),
     name: `${sc.label} · ${lay.label}`,
   };
 }

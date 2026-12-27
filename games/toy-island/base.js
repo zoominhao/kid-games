@@ -1834,7 +1834,7 @@ const BASE_PARK = (() => {
     closeBtn.type = 'button';
     closeBtn.className = 'park-close-btn';
     closeBtn.textContent = '✕ 回战场';
-    closeBtn.onclick = () => { stopLoop(); backFn(); };
+    closeBtn.onclick = () => { stopLoop(); AUDIO.setBgmMode('battle'); backFn(); };
     head.append(left, closeBtn);
     panel.append(head);
 
@@ -1869,6 +1869,7 @@ const BASE_PARK = (() => {
     }
 
     lastNow = 0;
+    AUDIO.setBgmMode('park');
     rafId = requestAnimationFrame(renderPark);
   }
 

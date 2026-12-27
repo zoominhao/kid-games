@@ -154,34 +154,52 @@ const PARK_SCENES_ARCADE = (() => {
       updateHost(`投币 ${money(round.cost)} 成功！机械爪开始下降抓「${st.dolls[best].tag}」…`, false);
     }
 
-    // 摇杆热区 (中心 x=195, y=326) | 红色抓按钮 (x=320, y=318) | 直接点击/拖动玻璃窗里的娃娃
+    // 摇杆热区 (中心 x=195, y=318) | 红色抓按钮 (x=320, y=313) | 直接点击/拖动玻璃窗（全锁指适配 iPad！）
     let draggingWindow = false;
+    let activePid = null;
     cv.onpointerdown = (e) => {
       const p = toLocal(cv, W, H, e);
       if (st.phase !== 'idle') return;
-      if (Math.hypot(p.x - 320, p.y - 318) <= 38) { startGrab(); return; }
-      if (p.y >= 276 && p.x >= 145 && p.x <= 255) {
+      if (Math.hypot(p.x - 320, p.y - 313) <= 38) { startGrab(); return; }
+      if (p.y >= 274 && p.x >= 145 && p.x <= 255) {
+        activePid = e.pointerId;
+        try { cv.setPointerCapture(e.pointerId); } catch {}
         st.holdDir = p.x < 195 ? -1 : 1;
         AUDIO.playClawMotor(0.12, 220);
         return;
       }
       if (p.y >= WIN_T && p.y <= WIN_B && p.x >= 135 && p.x <= WIN_R) {
+        activePid = e.pointerId;
+        try { cv.setPointerCapture(e.pointerId); } catch {}
         draggingWindow = true;
         st.clawX = clamp(p.x, slotXs[0], slotXs[slotXs.length - 1]);
         AUDIO.playClawMotor(0.1, 240);
       }
     };
     cv.onpointermove = (e) => {
-      if (!draggingWindow || st.phase !== 'idle') return;
+      if (activePid !== null && e.pointerId !== activePid) return;
+      if (st.phase !== 'idle') return;
       const p = toLocal(cv, W, H, e);
-      const nx = clamp(p.x, slotXs[0], slotXs[slotXs.length - 1]);
-      st.vx = (nx - st.clawX) * 10;
-      st.clawX = nx;
+      if (draggingWindow) {
+        const nx = clamp(p.x, slotXs[0], slotXs[slotXs.length - 1]);
+        st.vx = (nx - st.clawX) * 10;
+        st.clawX = nx;
+      } else if (st.holdDir !== 0) {
+        st.holdDir = p.x < 195 ? -1 : 1;
+      }
     };
-    const stopHold = () => { st.holdDir = 0; draggingWindow = false; };
+    const stopHold = (e) => {
+      if (activePid !== null && e && e.pointerId !== undefined && e.pointerId !== activePid) return;
+      if (activePid !== null) {
+        try { cv.releasePointerCapture(activePid); } catch {}
+        activePid = null;
+      }
+      st.holdDir = 0;
+      draggingWindow = false;
+    };
     cv.onpointerup = stopHold;
     cv.onpointercancel = stopHold;
-    cv.onpointerleave = stopHold;
+    cv.onlostpointercapture = stopHold;
 
     startLoop((dt, now) => {
       st.btnPress = Math.max(0, st.btnPress - dt * 4);

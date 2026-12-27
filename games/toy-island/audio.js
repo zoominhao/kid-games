@@ -37,8 +37,9 @@ const AUDIO = (() => {
         src.connect(ac.destination);
         src.start(0);
       } catch {}
-      // 预热高频音效，保证首枪 0 延迟
+      // 预热高频音效，保证首枪 0 延迟，并温和启动八音盒 BGM
       ['sfx-shoot', 'sfx-hit', 'sfx-bounce', 'sfx-boom', 'sfx-select', 'sfx-coin', 'sfx-win', 'v-welcome'].forEach(loadClip);
+      setTimeout(syncBgm, 120);
     }
   }
 
@@ -146,8 +147,12 @@ const AUDIO = (() => {
     const seq = voiceSeq;
     loadClip(clipId).then((buf) => {
       if (seq !== voiceSeq || !buf || (typeof save !== 'undefined' && !save.sound)) return;
+      duckBgm(true);
       currentVoiceSrc = playBuffer(buf, 0.96, () => {
-        if (seq === voiceSeq) currentVoiceSrc = null;
+        if (seq === voiceSeq) {
+          currentVoiceSrc = null;
+          duckBgm(false);
+        }
       });
     });
   }
@@ -513,9 +518,88 @@ const AUDIO = (() => {
     } catch {}
   }
 
+  // 🎵 任天堂绘本风轻柔八音盒/马林巴 BGM（战场欢快 / 乐园梦幻，播报真人语音时自动压低闪避！）
+  let bgmTimer = 0;
+  let bgmGain = null;
+  let bgmMode = 'battle';
+  let bgmStep = 0;
+  let bgmDucked = false;
+  const BGM_TUNES = {
+    battle: {
+      ms: 360,
+      notes: [523.25, 659.25, 783.99, 659.25, 880.0, 783.99, 659.25, 587.33,
+              523.25, 587.33, 659.25, 783.99, 659.25, 0, 587.33, 0],
+    },
+    park: {
+      ms: 520,
+      notes: [523.25, 392.0, 659.25, 392.0, 698.46, 440.0, 659.25, 392.0,
+              587.33, 392.0, 523.25, 659.25, 783.99, 0, 659.25, 0],
+    },
+  };
+
+  function isBgmAllowed() {
+    if (typeof save !== 'undefined' && (!save.sound || save.bgm === false)) return false;
+    return unlocked;
+  }
+
+  function duckBgm(duck) {
+    bgmDucked = Boolean(duck);
+    if (!bgmGain || !ctx) return;
+    try {
+      const target = !isBgmAllowed() ? 0.0001 : (bgmDucked ? 0.011 : 0.044);
+      bgmGain.gain.setTargetAtTime(target, ctx.currentTime, 0.09);
+    } catch {}
+  }
+
+  function playBgmTick() {
+    if (!isBgmAllowed()) { duckBgm(false); return; }
+    const ac = ensureCtx();
+    if (!ac || ac.state !== 'running') return;
+    if (!bgmGain) {
+      bgmGain = ac.createGain();
+      bgmGain.gain.value = bgmDucked ? 0.011 : 0.044;
+      bgmGain.connect(ac.destination);
+    }
+    const tune = BGM_TUNES[bgmMode] || BGM_TUNES.battle;
+    const freq = tune.notes[bgmStep % tune.notes.length];
+    bgmStep++;
+    if (!freq) return;
+    try {
+      const now = ac.currentTime;
+      const osc = ac.createOscillator();
+      const env = ac.createGain();
+      osc.type = bgmMode === 'park' ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      env.gain.setValueAtTime(0.001, now);
+      env.gain.exponentialRampToValueAtTime(1.0, now + 0.018);
+      env.gain.exponentialRampToValueAtTime(0.001, now + (bgmMode === 'park' ? 0.48 : 0.28));
+      osc.connect(env); env.connect(bgmGain);
+      osc.start(now); osc.stop(now + 0.52);
+    } catch {}
+  }
+
+  function syncBgm() {
+    if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = 0; }
+    if (!isBgmAllowed()) { duckBgm(false); return; }
+    const tune = BGM_TUNES[bgmMode] || BGM_TUNES.battle;
+    duckBgm(Boolean(currentVoiceSrc));
+    bgmTimer = setInterval(playBgmTick, tune.ms);
+  }
+
+  function setBgmMode(mode) {
+    bgmMode = mode === 'park' ? 'park' : 'battle';
+    bgmStep = 0;
+    syncBgm();
+  }
+
+  function preloadVoices(clipIds) {
+    for (const id of (clipIds || [])) loadClip(id);
+  }
+
   return {
     unlock, playSfx, playVoice, playVoiceSequence, speakText, speakPoem,
     playNote, setEngineMoving, playPlayerHit, playBeep, playReceiptPrint,
-    playCoinSlot, playClawMotor, playTrainWhistle, playCuckoo, playSpray, stopVoice,
+    playCoinSlot, playClawMotor, playTrainWhistle, playCuckoo, playSpray,
+    setBgmMode, syncBgm, preloadVoices, stopVoice,
   };
 })();

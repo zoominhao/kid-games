@@ -1,0 +1,25 @@
+{
+  "name": "坦克小队：夺回玩具岛",
+  "short_name": "坦克小队",
+  "description": "儿童精准凑数炮弹、真人民币认钱、方位营救、75首古诗破封与活态小动物乐园冒险",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#fdf6e3",
+  "theme_color": "#965726",
+  "icons": [
+    {
+      "src": "./assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

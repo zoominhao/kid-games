@@ -303,10 +303,12 @@ function bindControls() {
     store();
     if (save.sound) {
       AUDIO.unlock();
+      AUDIO.syncBgm();
       AUDIO.playSfx('sfx-coin', 0.8);
       notify('🔊 声音已开启');
     } else {
       AUDIO.stopVoice();
+      AUDIO.syncBgm();
       AUDIO.setEngineMoving(false);
       notify('🔇 已静音');
     }
@@ -1048,6 +1050,13 @@ function pauseGame() {
   btn(actions, save.sound ? '🔊 声音开' : '🔇 声音关', () => {
     save.sound = !save.sound;
     if (!save.sound) AUDIO.stopVoice();
+    AUDIO.syncBgm();
+    store();
+    pauseGame();
+  });
+  btn(actions, save.bgm !== false ? '🎵 音乐开' : '🎵 音乐关', () => {
+    save.bgm = save.bgm === false;
+    AUDIO.syncBgm();
     store();
     pauseGame();
   });
@@ -1113,13 +1122,15 @@ function timeOutFail() {
 }
 
 function advanceToNextStage() {
-  save.n = (save.n % 12) + 1;
+  save.n = Math.max(1, Number(save.n) || 1) + 1;
+  save.bestStage = Math.max(save.bestStage || 1, save.n);
   save.won = false;
   store();
   completed = false;
   resume();
   begin(true);
   ready = true;
+  AUDIO.setBgmMode('battle');
   notify(`🪖 第 ${save.n} 关 · ${info.name}`);
 }
 
@@ -1147,7 +1158,7 @@ function finishPoemStage() {
 }
 
 function victory() {
-  show(save.n === 12 ? '🏆 全通关！' : `🎉 第 ${save.n} 关胜利！`);
+  show(save.n >= 13 ? `🏆 无限冠军第 ${save.n} 关胜利！` : `🎉 第 ${save.n} 关胜利！`);
   panel.append(makeWalletStrip());
   const actions = document.createElement('div');
   actions.className = 'dialog-actions';
@@ -1155,7 +1166,7 @@ function victory() {
     btn(actions, `🏠 回乐园放 ${save.rescued.length} 只下车`, () => BASE_PARK.open(victory), true);
   }
   btn(actions, '🛒 买炮弹', () => shop(), save.rescued.length === 0);
-  btn(actions, save.n === 12 ? '🔄 再玩一次' : `➡️ 开进第 ${save.n + 1} 关`, advanceToNextStage, save.rescued.length === 0);
+  btn(actions, `➡️ 开进第 ${save.n + 1} 关`, advanceToNextStage, save.rescued.length === 0);
   if (save.rescued.length === 0) {
     btn(actions, '🏠 乐园基地', () => BASE_PARK.open(victory));
   }

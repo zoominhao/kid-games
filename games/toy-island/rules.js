@@ -914,6 +914,19 @@ function splitToBills(fen) {
   return out;
 }
 
+// 打爆敌方坦克掉落的真钱奖励（让小朋友慷慨买大炮弹、建乐园，不舍不得花钱！）
+function enemyKillReward(stageNum, isBoss = false) {
+  if (isBoss) {
+    if (stageNum <= 4) return 1000; // 10元
+    if (stageNum <= 8) return 2000; // 20元
+    return 5000;                    // 50元
+  }
+  if (stageNum <= 2) return 100;    // 1元
+  if (stageNum <= 4) return 200;    // 2元
+  if (stageNum <= 8) return 500;    // 5元
+  return 1000;                      // 10元
+}
+
 function rescueReward(stageNum, waveNum, isBoss) {
   if (isBoss && waveNum === 3) {
     if (stageNum <= 4) return 2000;  // 20元
@@ -1006,6 +1019,7 @@ if (typeof module !== 'undefined') {
     heal,
     money,
     splitToBills,
+    enemyKillReward,
     rescueReward,
     pay,
     stage,

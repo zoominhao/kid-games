@@ -216,12 +216,26 @@ function bindControls() {
     }
   };
 
-  // 点击古诗卷轴重听真人/语音朗读
-  const poemScrollEl = $('poem-scroll');
-  if (poemScrollEl) {
-    poemScrollEl.onclick = () => {
+  // 古诗卷轴：重听朗读 + 👀 偷看 3 秒诗句（零卡关！）
+  const replayBtn = $('poem-replay-btn');
+  if (replayBtn) {
+    replayBtn.onclick = (e) => {
+      e.stopPropagation();
       unlock();
       if (poemStage?.poem) AUDIO.speakPoem(poemStage.poem);
+    };
+  }
+  const peekBtn = $('poem-peek-btn');
+  if (peekBtn) {
+    peekBtn.onclick = (e) => {
+      e.stopPropagation();
+      unlock();
+      if (poemStage && !poemStage.done) {
+        poemStage.peekUntil = t + 3.2;
+        AUDIO.playSfx('sfx-select', 0.6);
+        AUDIO.speakPoem(poemStage.poem);
+        hud();
+      }
     };
   }
 
@@ -468,9 +482,10 @@ function renderPoemScroll() {
   }
   el.hidden = false;
   const line = poemStage.poem.lines[poemStage.lineIdx] || '';
-  $('poem-title').textContent = `📜 破封印《${poemStage.poem.title}》· ${poemStage.poem.grade}年级（${poemStage.lineIdx + 1}/2）`;
+  const peeking = (poemStage.peekUntil || 0) > t;
+  $('poem-title').textContent = `📜 破封印《${poemStage.poem.title}》(${poemStage.lineIdx + 1}/2)`;
   const slotsEl = $('poem-slots');
-  const key = `${poemStage.poem.id}-${poemStage.lineIdx}-${poemStage.charIdx}`;
+  const key = `${poemStage.poem.id}-${poemStage.lineIdx}-${poemStage.charIdx}-${peeking ? 1 : 0}`;
   if (slotsEl.dataset.key === key) return;
   slotsEl.dataset.key = key;
   slotsEl.innerHTML = '';
@@ -478,6 +493,9 @@ function renderPoemScroll() {
     const sp = document.createElement('span');
     if (idx < poemStage.charIdx) {
       sp.className = 'poem-slot filled';
+      sp.textContent = ch;
+    } else if (peeking) {
+      sp.className = 'poem-slot peeked';
       sp.textContent = ch;
     } else if (idx === poemStage.charIdx) {
       sp.className = 'poem-slot next';

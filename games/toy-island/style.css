@@ -286,17 +286,39 @@ header {
 .poem-head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: clamp(14px, 2vmin, 17px);
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: clamp(13.5px, 1.9vmin, 16.5px);
 }
 
-.poem-replay {
+.poem-mini-btn {
+  min-height: 28px;
+  min-width: 0;
+  padding: 2px 10px;
   font-size: 12px;
-  padding: 2px 9px;
   border-radius: 999px;
-  background: #ffe784;
-  border: 1.5px solid var(--wood-dark);
+  border: 2px solid var(--wood-dark);
+  background: linear-gradient(180deg, #ffe784 0%, #f3aa32 100%);
   color: var(--ink);
+  box-shadow: 0 2px 0 var(--wood-dark);
+}
+
+.poem-mini-btn.peek {
+  background: linear-gradient(180deg, #fffdf5 0%, #e0f2fe 100%);
+}
+
+.poem-sub {
+  font-size: 11.5px;
+  color: #7c4a21;
+  line-height: 1.1;
+}
+
+.poem-slot.peeked {
+  border-style: dashed;
+  border-color: #0284c7;
+  background: #f0f9ff;
+  color: #0369a1;
 }
 
 .poem-slots {

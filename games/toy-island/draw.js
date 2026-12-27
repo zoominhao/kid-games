@@ -475,13 +475,34 @@ function drawArchGates() {
       rect(-86 + bob, -16, 74, 32, 10, '#ffdf49', '#4f2a10', 2.5);
       text('下一关 ▶', -49 + bob, 1, 13.5, '#3f220f', '');
     } else if (poemStage && !poemStage.done) {
-      // 📜 诗文封印状态：木栅栏闪耀金红封印符文，打对诗句震碎即开！
-      rect(-14, -44, 32, 88, 4, '#8c5223', '#4f2a10', 2.5);
+      // 📜 仪式感诗文封印：旋转古风金色双层法阵 + 锁门符文链 + 破封晶石进度点！
+      rect(-14, -44, 32, 88, 4, '#6b3b16', '#4f2a10', 2.5);
       for (let gy = -32; gy <= 32; gy += 16) line(-14, gy, 18, gy, '#4f2a10', 3);
-      const pulse = 0.65 + 0.35 * Math.sin(t * 6);
-      circle(2, 0, 22 + pulse * 4, `rgba(255, 223, 73, ${0.32 * pulse})`, '#ffdf49', 2.5);
-      rect(-76, -15, 64, 30, 10, '#fff7d6', '#b45309', 2.2);
-      text('📜 封印', -44, 1, 13, '#9a241b', '');
+      // 能量锁链斜交叉
+      line(-16, -42, 18, 42, '#ffce44cc', 3.5);
+      line(-16, 42, 18, -42, '#ffce44cc', 3.5);
+      // 旋转金色古风法阵（围绕门前）
+      const pulse = 0.65 + 0.35 * Math.sin(t * 5);
+      c.save();
+      c.translate(-22, 0);
+      circle(0, 0, 48 + pulse * 4, `rgba(255, 223, 73, ${0.18 * pulse})`, '#ffdf49cc', 2.5);
+      c.rotate(t * 0.9);
+      c.strokeStyle = '#ffce44dd';
+      c.lineWidth = 2;
+      c.setLineDash([10, 8]);
+      c.beginPath(); c.arc(0, 0, 38, 0, TAU); c.stroke();
+      c.setLineDash([]);
+      for (let k = 0; k < 6; k++) {
+        const a = (k * TAU) / 6;
+        circle(Math.cos(a) * 38, Math.sin(a) * 38, 4, '#fff7cc', '#b45309', 1.4);
+      }
+      c.restore();
+      // 破封能量进度条（显示还剩几字震碎封印）
+      const hitN = poemStage.hitChars || 0;
+      const totN = poemStage.totalChars || 10;
+      rect(-86, -18, 72, 36, 11, '#fff8db', '#b45309', 2.4);
+      text('📜 封印', -50, -5, 12.5, '#9a241b', '');
+      text(`${hitN}/${totN}`, -50, 10, 11.5, '#b45309', '');
     } else {
       // 战斗未结束时，木制铁栅栏紧闭
       rect(-14, -44, 32, 88, 4, '#8c5223', '#4f2a10', 2.5);
@@ -491,29 +512,46 @@ function drawArchGates() {
   });
 }
 
-// 📜 古诗靶场：木质支架汉字靶子渲染
+// 📜 古诗靶场：木质支架汉字靶子渲染（置顶草丛之上 + 弹出动画 + 连错2次金色指引光圈）
 function drawPoemTargets() {
-  if (!poemStage) return;
+  if (!poemStage || poemStage.done) return;
+  const verse = poemStage.poem.lines[poemStage.lineIdx] || '';
+  const expectedChar = verse[poemStage.charIdx];
+  const showGuide = (poemStage.wrongStreak || 0) >= 2;
+
   for (const tg of poemStage.targets) {
     if (tg.hit) continue;
     const isLocked = aimedEnemy === tg;
+    const isGuided = showGuide && tg.char === expectedChar;
     const wob = tg.wobble > 0 ? Math.sin(t * 48) * 7 * (tg.wobble / 0.55) : 0;
+    const pop = clamp((tg.spawnAge ?? 1) / 0.32, 0.25, 1);
+    const sc = pop < 1 ? (0.5 + 0.5 * pop + Math.sin(pop * Math.PI) * 0.16) : 1;
+
     local(point(tg.x + wob, tg.y), 0, () => {
-      // 地面影子 + 木质三角画架支腿
-      circle(0, 28, 28, '#244e472c');
+      c.scale(sc, sc);
+      // 柔和金色阵法底座 + 地面影子
+      circle(0, 24, 30, isGuided ? 'rgba(255, 223, 73, 0.45)' : 'rgba(255, 232, 160, 0.28)', isGuided ? '#ffdf49' : '', 2.5);
       line(-18, 8, -26, 32, '#7c4a26', 6);
       line(18, 8, 26, 32, '#7c4a26', 6);
       line(0, 12, 0, 34, '#6b3b16', 5);
       // 靶盘外圈（胡桃木框 + 奶油靶纸）
-      circle(0, 0, 34, '#b5743a', '#4f2a10', 3);
-      circle(0, 0, 28, isLocked ? '#fff9d6' : '#fdf6e3', isLocked ? '#d9483b' : '#d6a449', 2.5);
+      circle(0, 0, 35, '#b5743a', '#4f2a10', 3.2);
+      circle(0, 0, 29, isGuided ? '#fff3a1' : isLocked ? '#fff9d6' : '#fdf6e3', isGuided ? '#d97706' : isLocked ? '#d9483b' : '#d6a449', 2.8);
       // 大号粗体汉字（一眼看清！）
-      text(tg.char, 0, 2, 32, '#3f220f', '');
+      text(tg.char, 0, 2, 33, '#3f220f', '');
+
+      // 连错 2 次自动解围：给下一个正确汉字靶子套上金色跳动光圈 + 提示箭头！
+      if (isGuided) {
+        const gp = Math.sin(t * 9) * 5;
+        circle(0, 0, 44 + gp * 0.5, '#0000', '#ffdf49', 4);
+        rect(-30, -64 + gp, 60, 22, 10, '#ffdf49', '#4f2a10', 2);
+        text('👇 点我', 0, -52 + gp, 12.5, '#3f220f', '');
+      }
 
       // 被锁定时画四角金色准星！
       if (isLocked) {
         const pulse = Math.sin(t * 8) * 3;
-        const r = 40 + pulse;
+        const r = 41 + pulse;
         const cl = 11;
         c.strokeStyle = '#ffdf49';
         c.lineWidth = 3.5;
@@ -527,6 +565,44 @@ function drawPoemTargets() {
       }
     });
   }
+}
+
+// ✨ 破封仪式感：打中汉字后，金色符文流星沿发光弧线飞入东侧石拱封印门！
+function drawRuneOrbs() {
+  for (const orb of runeOrbs) {
+    const k = clamp(orb.age / orb.dur, 0, 1);
+    const ease = 1 - Math.pow(1 - k, 2);
+    const x = orb.sx + (orb.tx - orb.sx) * ease;
+    const y = orb.sy + (orb.ty - orb.sy) * ease - Math.sin(k * Math.PI) * 90;
+    // 发光彗尾
+    for (let i = 1; i <= 5; i++) {
+      const tk = Math.max(0, k - i * 0.04);
+      const te = 1 - Math.pow(1 - tk, 2);
+      const tx = orb.sx + (orb.tx - orb.sx) * te;
+      const ty = orb.sy + (orb.ty - orb.sy) * te - Math.sin(tk * Math.PI) * 90;
+      circle(tx, ty, Math.max(2, 14 - i * 2.2), `rgba(255, 223, 73, ${0.65 - i * 0.1})`);
+    }
+    circle(x, y, 20, '#fff7cc', '#f59e0b', 3);
+    text(orb.char, x, y + 1, 18, '#7c2d12', '');
+  }
+}
+
+// 🎇 破封大高潮：全诗震碎封印时的金色卷轴横幅庆典！
+function drawSealShatter(vw, vh) {
+  if (!sealShatter) return;
+  const k = clamp(sealShatter.age / sealShatter.dur, 0, 1);
+  const alpha = k < 0.15 ? k / 0.15 : k > 0.78 ? (1 - k) / 0.22 : 1;
+  const scale = k < 0.2 ? 0.75 + 0.25 * (k / 0.2) : 1;
+  c.save();
+  c.globalAlpha = clamp(alpha, 0, 1);
+  c.translate(vw / 2, vh * 0.36);
+  c.scale(scale, scale);
+  const bw = Math.min(540, vw - 40);
+  rect(-bw / 2, -52, bw, 104, 24, '#fdf6e3', '#4f2a10', 4.5);
+  rect(-bw / 2 + 6, -46, bw - 12, 92, 19, '#fff9e6', '#d6a449', 3);
+  text(`🎇 封印已破 · ${sealShatter.title}`, 0, -18, 22, '#b45309', '');
+  text(sealShatter.couplet, 0, 20, Math.min(24, Math.floor((bw - 40) / 13)), '#3f220f', '');
+  c.restore();
 }
 
 // 丝滑过关云雾/绘本幕布转场
@@ -1102,12 +1178,14 @@ function draw() {
     line(p.x, p.y, aimedEnemy.x, aimedEnemy.y, '#ffdf49bb', 3.2);
     c.restore();
   }
-  drawPoemTargets();
   for (const e of enemies) tank(e);
   drawTankTrailer();
   tank(p);
   drawTankPassengers();
   drawRustlingBushes();
+  // 汉字木靶与符文流星渲染在草丛之上，永远 100% 清晰不被绿叶遮挡！
+  drawPoemTargets();
+  drawRuneOrbs();
   drawRescueAnims();
 
   for (const b of shots) {
@@ -1155,5 +1233,6 @@ function draw() {
   c.restore();
   drawWeatherOverlay(vw, vh);
   drawMiniCompass();
+  drawSealShatter(vw, vh);
   drawStageCurtain(vw, vh);
 }

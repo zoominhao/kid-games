@@ -14,9 +14,11 @@ let lowTimeWarned = false;
 let failed = false;
 let bushShake = [];
 let grass = [];
-let gateOpen = false;         // 本关打完后北侧石拱门打开，坦克直接开进去过关！
+let gateOpen = false;         // 本关打完后东侧石拱门打开，坦克直接开进去过关！
 let stageTransition = null;   // { mode: 'enter' | 'exit', age, dur, fromX, fromY, toX, toY, onDone }
-let poemStage = null;         // 📜 古诗靶场关状态：{ poem, lineIdx, charIdx, targets, done, onNext }
+let poemStage = null;         // 📜 实景诗文封印状态：{ poem, lineIdx, charIdx, targets, done, wrongStreak, peekUntil, totalChars, hitChars, reward }
+let runeOrbs = [];            // 破封仪式感：打中正确汉字后，金色符文流星沿弧线飞向东侧石拱封印门！
+let sealShatter = null;       // 破封大高潮演出：{ age, dur, text }
 let rescueMission = null;     // { animal, dir, reward, isPartner, partnerId, startedAt }
 let rescueAnims = [];     // [{ animal, sx, sy, age, dur }]
 let tankTrail = [];       // [{ x, y, body }] for smooth articulated toy trailer
@@ -70,6 +72,8 @@ function begin(withEnterAnim = false) {
   failed = false;
   gateOpen = false;
   poemStage = null;
+  runeOrbs = [];
+  sealShatter = null;
   grass = info.layout.grass || [];
   bushShake = grass.map(() => 0);
   countdown = -1;
@@ -111,6 +115,7 @@ function begin(withEnterAnim = false) {
 
 // 📜 在当前实景地图直接升起「过关诗文木靶」，自然融入当前天气/地形，打对诗句震碎东侧石拱封印门即可进入下一关！
 function startGatePoemSeal(poemObj = null, isPractice = false) {
+  clearTime = 0; // 关键防呆：立即归零防止 60fps 重复触发重刷！
   const poem = poemObj || pickCatalogPoem(save.poemIdx || 0);
   shots = [];
   enemies = [];
@@ -119,8 +124,11 @@ function startGatePoemSeal(poemObj = null, isPractice = false) {
   focusTarget = null;
   aimedEnemy = null;
   gateOpen = false;
+  runeOrbs = [];
+  sealShatter = null;
 
   const targets = buildScenePoemTargets(poem, 0, blocks);
+  const totalChars = (poem.lines[0]?.length || 5) + (poem.lines[1]?.length || 5);
   poemStage = {
     poem,
     lineIdx: 0,
@@ -129,14 +137,22 @@ function startGatePoemSeal(poemObj = null, isPractice = false) {
     done: false,
     inScene: true,
     isPractice,
+    wrongStreak: 0,
+    peekUntil: 0,
+    totalChars,
+    hitChars: 0,
+    startedAt: t,
     reward: 500, // 每首诗破封奖 5 元
   };
   for (const tg of targets) {
-    burst(tg, '#ffdf49', 8);
+    tg.spawnAge = 0;
+    fx.push({ x: tg.x, y: tg.y, ring: true, color: '#ffdf49', life: 0.45, maxLife: 0.45, a: 0, v: 0 });
   }
+  fx.push({ x: W - 36, y: 420, ring: true, color: '#ffdf49', life: 0.75, maxLife: 0.75, a: 0, v: 0 });
+  AUDIO.playSfx('sfx-select', 0.85);
   hud();
-  notify(`📜 诗文封印《${poem.title}》· 按顺序打汉字破封开拱门！`);
-  AUDIO.speakPoem(poem, 'v-seal-open');
+  notify(`📜 诗文封印《${poem.title}》· 点汉字靶子再开炮！`);
+  AUDIO.speakPoem(poem, 'v-poem-guide');
 }
 
 function startPoemStage(poemObj = null) {
@@ -375,8 +391,9 @@ function damage(e, power) {
   AUDIO.playSfx('sfx-boom', 0.85);
   AUDIO.playVoice(rand(['v-exact-1', 'v-exact-2', 'v-exact-3']), { cooldownMs: 2200 });
   label(e, `正好 ${e.max}！击破！`, '#ffdf49');
-  const coinBonus = (e.boss ? 500 : save.n >= 5 ? 100 : 50) * (1 + has(6));
+  const coinBonus = enemyKillReward(save.n, e.boss) * (1 + has(6));
   drops.push({ ...point(e.x, e.y), cash: coinBonus, age: 0 });
+  if (typeof spawnBillBurst === 'function') spawnBillBurst(e, coinBonus);
   p.charge = Math.min(100, p.charge + 35);
   if (has(7)) repair(6);
 }
@@ -616,8 +633,21 @@ function bulletStep(b, dt) {
       tgt.hit = true;
       tgt.hp = 0;
       p.cheer = 0.45;
-      burst(tgt, '#ffdf49', 22);
+      poemStage.wrongStreak = 0;
+      poemStage.hitChars = (poemStage.hitChars || 0) + 1;
+      burst(tgt, '#ffdf49', 18);
       fx.push({ x: tgt.x, y: tgt.y, ring: true, color: '#ffdf49', life: 0.45, maxLife: 0.45, a: 0, v: 0 });
+      // ✨ 破封仪式：一颗拖尾金色符文流星从汉字靶飞向东侧石拱封印门撞击法阵！
+      runeOrbs.push({
+        char: tgt.char,
+        sx: tgt.x,
+        sy: tgt.y,
+        tx: W - 36,
+        ty: 420,
+        age: 0,
+        dur: 0.62,
+        done: false,
+      });
       AUDIO.playSfx('sfx-coin', 0.85);
       label(tgt, `${tgt.char} ✓`, '#ffdf49');
       poemStage.charIdx++;
@@ -626,11 +656,14 @@ function bulletStep(b, dt) {
           poemStage.lineIdx = 1;
           poemStage.charIdx = 0;
           poemStage.targets = buildScenePoemTargets(poemStage.poem, 1, blocks);
-          for (const nt of poemStage.targets) burst(nt, '#ffdf49', 6);
+          for (const nt of poemStage.targets) {
+            nt.spawnAge = 0;
+            fx.push({ x: nt.x, y: nt.y, ring: true, color: '#ffdf49', life: 0.4, maxLife: 0.4, a: 0, v: 0 });
+          }
           focusTarget = null;
-          notify(`🎉 上句「${line}」点亮！继续打下句破封印！`);
-          AUDIO.playSfx('sfx-win', 0.75);
-          AUDIO.speakPoem(poemStage.poem);
+          notify(`✨ 上句「${line}」点亮！继续打下句震碎封印！`);
+          AUDIO.playSfx('sfx-win', 0.78);
+          AUDIO.speakPoem(poemStage.poem, 'v-poem-half');
         } else {
           poemStage.done = true;
           const rw = poemStage.reward || 500;
@@ -639,20 +672,36 @@ function bulletStep(b, dt) {
             save.poemIdx = ((save.poemIdx || 0) + 1) % POEM_CATALOG.length;
           }
           store();
+          shake = 12;
+          sealShatter = {
+            age: 0,
+            dur: 2.2,
+            title: `《${poemStage.poem.title}》`,
+            couplet: `${poemStage.poem.lines[0]} · ${poemStage.poem.lines[1]}`,
+          };
           ['#ff6b6b', '#ffce44', '#60efff', '#7dff8a', '#c56cf0'].forEach((col) => burst(point(W - 44, 420), col, 14));
-          spawnBillBurst(point(W - 88, 420), rw);
-          AUDIO.playSfx('sfx-win', 0.9);
+          fx.push({ x: W - 36, y: 420, ring: true, color: '#ffdf49', life: 0.9, maxLife: 0.9, a: 0, v: 0 });
+          spawnBillBurst(point(W - 92, 420), rw);
+          AUDIO.playSfx('sfx-win', 0.95);
           AUDIO.speakPoem(poemStage.poem, 'v-poem-win');
-          notify(`📜 封印震碎！《${poemStage.poem.title}》通关奖 ${money(rw)}，开进东边拱门！`);
+          notify(`🎇 诗文封印震碎！奖 ${money(rw)}，快冲进东边石拱门！`);
           openExitGate();
         }
+      } else if (poemStage.charIdx === 1) {
+        AUDIO.playVoice('v-poem-hit', { cooldownMs: 2600 });
       }
       hud();
     } else {
       tgt.wobble = 0.55;
+      poemStage.wrongStreak = (poemStage.wrongStreak || 0) + 1;
       burst(tgt, '#cbd5e1', 8);
       AUDIO.playSfx('sfx-bounce', 0.7);
-      AUDIO.playVoice('v-poem-wrong', { cooldownMs: 2800 });
+      if (poemStage.wrongStreak >= 2) {
+        AUDIO.playVoice('v-poem-hint', { force: true });
+        notify('💡 看看发金光的木靶，那就是下一个字哦！');
+      } else {
+        AUDIO.speakPoem(poemStage.poem, 'v-poem-wrong');
+      }
       label(tgt, '再想想!', '#ffd166');
     }
     return;
@@ -752,9 +801,27 @@ function tick(dt) {
   }
 
   if (poemStage) {
-    for (const tg of poemStage.targets) tg.wobble = Math.max(0, tg.wobble - dt);
+    for (const tg of poemStage.targets) {
+      tg.wobble = Math.max(0, tg.wobble - dt);
+      tg.spawnAge = (tg.spawnAge || 0) + dt;
+    }
   } else {
     for (const e of enemies) enemyStep(e, dt);
+  }
+  // 符文流星飞向东侧石拱门撞击法阵
+  for (const orb of runeOrbs) {
+    orb.age += dt;
+    if (orb.age >= orb.dur && !orb.done) {
+      orb.done = true;
+      shake = Math.max(shake, 4);
+      burst(point(orb.tx, orb.ty), '#ffdf49', 14);
+      fx.push({ x: orb.tx, y: orb.ty, ring: true, color: '#ffdf49', life: 0.5, maxLife: 0.5, a: 0, v: 0 });
+    }
+  }
+  runeOrbs = runeOrbs.filter((o) => !o.done);
+  if (sealShatter) {
+    sealShatter.age += dt;
+    if (sealShatter.age >= sealShatter.dur) sealShatter = null;
   }
   for (const b of shots) bulletStep(b, dt);
   shots = shots.filter((b) => b.life > 0);
@@ -775,6 +842,9 @@ function tick(dt) {
   rescueAnims = rescueAnims.filter((a) => !a.landed);
   missionStep(dt);
   if (!poemStage && !gateOpen) nextGroup(dt);
-  if (clearTime && (clearTime -= dt) <= 0) startGatePoemSeal();
+  if (clearTime > 0 && (clearTime -= dt) <= 0) {
+    clearTime = 0;
+    startGatePoemSeal();
+  }
   hud();
 }

@@ -58,11 +58,16 @@
       <div class="boss-track"><div id="boss-fill"></div><span id="boss-num"></span></div>
     </div>
 
-    <!-- 📜 古诗靶场专用木艺诗句卷轴（仅古诗关显示，点一下重听真人朗读） -->
-    <button id="poem-scroll" type="button" hidden aria-label="古诗卷轴，点一下重听朗读">
-      <div class="poem-head"><b id="poem-title">📜 《咏鹅》</b><span class="poem-replay">🔊 重听</span></div>
+    <!-- 📜 古诗破封木艺卷轴（支持重听朗读 + 👀 偷看3秒 + 明确操作提示） -->
+    <div id="poem-scroll" hidden aria-label="古诗破封卷轴">
+      <div class="poem-head">
+        <b id="poem-title">📜 《咏鹅》</b>
+        <button id="poem-replay-btn" type="button" class="poem-mini-btn">🔊 重听</button>
+        <button id="poem-peek-btn" type="button" class="poem-mini-btn peek">👀 偷看</button>
+      </div>
       <div id="poem-slots" class="poem-slots"></div>
-    </button>
+      <div class="poem-sub">点汉字木靶锁定，再点右下角开炮！</div>
+    </div>
 
     <div id="hint" data-ga-goal></div>
     <div id="toast" role="status" data-ga-confirmed="fire"></div>

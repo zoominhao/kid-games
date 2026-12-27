@@ -834,6 +834,216 @@ p {
 .card-price-row .rmb-thumb.bill img { height: 18px; }
 .card-price-row .rmb-thumb.coin img { height: 18px; width: 18px; }
 
+/* 🏪 复古木艺收银机 LED 发光电子屏 + 锯齿热敏纸小票打印机 */
+.pos-register {
+  background: linear-gradient(180deg, #b8783f 0%, #8b5122 100%);
+  border: 3.5px solid var(--wood-dark);
+  border-radius: 20px;
+  padding: 10px 12px;
+  margin: 4px 0 10px;
+  box-shadow: inset 0 3px 0 #dfa167, 0 5px 0 var(--wood-dark);
+}
+
+.pos-screen {
+  background: linear-gradient(180deg, #0d211b 0%, #071511 100%);
+  border: 3.5px solid #2c180a;
+  border-radius: 14px;
+  padding: 10px 12px;
+  box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.75), 0 0 0 2px #d6a449;
+  color: #86efac;
+  font-family: ui-monospace, 'SF Mono', 'Menlo', 'PingFang SC', monospace;
+  text-align: left;
+}
+
+.pos-screen-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1.5px dashed rgba(134, 239, 172, 0.28);
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+}
+
+.pos-item-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #fef08a;
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.pos-item-tag .crate-svg { width: 52px; height: 34px; }
+.pos-item-tag .checkout-emoji { font-size: 26px; line-height: 1; }
+
+.pos-wallet-led {
+  font-size: 12.5px;
+  color: #a7f3d0;
+  opacity: 0.9;
+}
+
+.pos-digits {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  text-align: center;
+}
+
+.pos-cell {
+  background: rgba(16, 185, 129, 0.08);
+  border: 1.5px solid rgba(134, 239, 172, 0.22);
+  border-radius: 10px;
+  padding: 5px 4px;
+}
+
+.pos-cell small {
+  display: block;
+  font-size: 11px;
+  color: #6ee7b7;
+  letter-spacing: 0.04em;
+}
+
+.pos-cell b {
+  display: block;
+  font-size: clamp(16px, 2.5vmin, 21px);
+  font-variant-numeric: tabular-nums;
+  color: #4ade80;
+  text-shadow: 0 0 8px rgba(74, 222, 128, 0.55);
+}
+
+.pos-cell.need b {
+  color: #fbbf24;
+  text-shadow: 0 0 8px rgba(251, 191, 36, 0.55);
+}
+
+.pos-cell.ready {
+  background: rgba(34, 197, 94, 0.18);
+  border-color: #4ade80;
+}
+
+.pos-change-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1.5px dashed rgba(134, 239, 172, 0.25);
+  font-size: 13px;
+  color: #86efac;
+}
+
+.pos-change-bar .rmb-thumb.bill img { height: 22px; }
+.pos-change-bar .rmb-thumb.coin img { height: 22px; width: 22px; }
+
+/* 🧾 锯齿热敏纸购物小票 + 从黑色出纸口滑出动画 */
+.printer-slot {
+  width: min(340px, 86vw);
+  height: 16px;
+  margin: 4px auto 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #1c140d 0%, #3b2818 100%);
+  border: 3px solid var(--wood-dark);
+  box-shadow: inset 0 3px 6px #000;
+}
+
+.receipt-clip {
+  overflow: hidden;
+  width: min(326px, 84vw);
+  margin: -6px auto 12px;
+  padding-bottom: 14px;
+}
+
+.receipt-paper {
+  position: relative;
+  background: #fffefb;
+  color: #262626;
+  padding: 16px 18px 14px;
+  font-family: ui-monospace, 'SF Mono', 'Menlo', 'PingFang SC', monospace;
+  box-shadow: 0 10px 22px rgba(45, 22, 8, 0.26);
+  border-left: 1.5px solid #e5dcc5;
+  border-right: 1.5px solid #e5dcc5;
+  animation: receiptSlide 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.receipt-paper::after {
+  content: '';
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  bottom: -10px;
+  height: 10px;
+  background:
+    linear-gradient(-45deg, transparent 5px, #fffefb 5px) 0 0 / 10px 10px repeat-x,
+    linear-gradient(45deg, transparent 5px, #fffefb 5px) 0 0 / 10px 10px repeat-x;
+}
+
+@keyframes receiptSlide {
+  from { transform: translateY(-88%); opacity: 0.2; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.receipt-head {
+  text-align: center;
+  border-bottom: 2px dashed #cbd5e1;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+}
+
+.receipt-head b { font-size: 16px; display: block; color: #1e293b; }
+.receipt-head small { font-size: 11.5px; color: #64748b; }
+
+.receipt-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  padding: 3px 0;
+}
+
+.receipt-row.emph {
+  font-size: 15px;
+  font-weight: 900;
+  color: #0f766e;
+  border-top: 1.5px dashed #cbd5e1;
+  margin-top: 5px;
+  padding-top: 6px;
+}
+
+.receipt-bills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 3px;
+  margin: 2px 0 4px;
+}
+
+.receipt-bills .rmb-thumb.bill img { height: 20px; }
+.receipt-bills .rmb-thumb.coin img { height: 20px; width: 20px; }
+
+.receipt-barcode {
+  margin: 10px auto 4px;
+  height: 30px;
+  width: 82%;
+  background: repeating-linear-gradient(
+    90deg,
+    #1e293b 0 2px, transparent 2px 4px,
+    #1e293b 4px 7px, transparent 7px 9px,
+    #1e293b 9px 10px, transparent 10px 13px
+  );
+  opacity: 0.82;
+}
+
+.receipt-foot {
+  text-align: center;
+  font-size: 12px;
+  color: #64748b;
+  margin-top: 4px;
+}
+
 .checkout-summary {
   background: #f5e6c0;
   border: 2.5px dashed #b5743a;

@@ -335,5 +335,65 @@ const AUDIO = (() => {
     } catch {}
   }
 
-  return { unlock, playSfx, playVoice, playVoiceSequence, speakText, speakPoem, playNote, setEngineMoving, playPlayerHit, stopVoice };
+  // 🏪 超市收银台扫码「嘀！」声
+  function playBeep() {
+    if (typeof save !== 'undefined' && !save.sound) return;
+    unlock();
+    const ac = ensureCtx();
+    if (!ac) return;
+    try {
+      const now = ac.currentTime;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1520, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.2, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      osc.connect(gain); gain.connect(ac.destination);
+      osc.start(now); osc.stop(now + 0.1);
+    } catch {}
+  }
+
+  // 🧾 收银箱「叮！」+ 热敏小票机「滋滋滋」出纸声
+  function playReceiptPrint() {
+    if (typeof save !== 'undefined' && !save.sound) return;
+    unlock();
+    const ac = ensureCtx();
+    if (!ac) return;
+    try {
+      const now = ac.currentTime;
+      // 1. 清脆收银铃声（双泛音叮当）
+      for (const [freq, vol, dur] of [[1760, 0.22, 0.36], [2637, 0.12, 0.28]]) {
+        const bell = ac.createOscillator();
+        const bg = ac.createGain();
+        bell.type = 'sine';
+        bell.frequency.setValueAtTime(freq, now);
+        bg.gain.setValueAtTime(0.001, now);
+        bg.gain.exponentialRampToValueAtTime(vol, now + 0.01);
+        bg.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        bell.connect(bg); bg.connect(ac.destination);
+        bell.start(now); bell.stop(now + dur + 0.02);
+      }
+      // 2. 0.12s 后热敏纸「滋滋滋」机械吐纸声（短白噪脉冲）
+      const len = Math.floor(ac.sampleRate * 0.34);
+      const nbuf = ac.createBuffer(1, len, ac.sampleRate);
+      const ch = nbuf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        const env = Math.sin((i / len) * Math.PI) * (0.55 + 0.45 * Math.sin(i * 0.045));
+        ch[i] = (Math.random() * 2 - 1) * env * 0.22;
+      }
+      const nsrc = ac.createBufferSource();
+      const filter = ac.createBiquadFilter();
+      const ng = ac.createGain();
+      filter.type = 'bandpass';
+      filter.frequency.value = 1900;
+      nsrc.buffer = nbuf;
+      ng.gain.value = 0.24;
+      nsrc.connect(filter); filter.connect(ng); ng.connect(ac.destination);
+      nsrc.start(now + 0.12);
+    } catch {}
+  }
+
+  return { unlock, playSfx, playVoice, playVoiceSequence, speakText, speakPoem, playNote, setEngineMoving, playPlayerHit, playBeep, playReceiptPrint, stopVoice };
 })();

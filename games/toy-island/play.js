@@ -807,7 +807,57 @@ function shop(highlightPower = null, backFn = null) {
   }, true);
 }
 
-// 真实人民币收银台：8张真实第五套人民币照片直接点击付款 + 图形化找零 + 全程真人语音引导
+let receiptSeq = 1;
+
+// 🧾 超市热敏纸小票弹窗（付款后从出纸口「滋滋」滑出，清晰展示 实付 - 应付 = 找零）
+function showReceiptModal({ title, price, given, diff, placed, restCash, onDone }) {
+  const no = String(receiptSeq++).padStart(4, '0');
+  show('🧾 购物小票出纸啦！');
+
+  const slot = document.createElement('div');
+  slot.className = 'printer-slot';
+  panel.append(slot);
+
+  const clip = document.createElement('div');
+  clip.className = 'receipt-clip';
+  const paper = document.createElement('div');
+  paper.className = 'receipt-paper';
+
+  const now = new Date();
+  const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const paidThumbs = placed.slice(0, 6).map((b) => `<span class="rmb-thumb ${b.kind}"><img src="${b.img}" alt="${b.label}"></span>`).join('');
+  const changeThumbs = diff > 0
+    ? splitToBills(diff).slice(0, 6).map((b) => `<span class="rmb-thumb ${b.kind}"><img src="${b.img}" alt="${b.label}"></span>`).join('')
+    : '';
+
+  paper.innerHTML = `
+    <div class="receipt-head">
+      <b>🏪 玩具岛百货小铺</b>
+      <small>单号 #${no} · ${timeStr}</small>
+    </div>
+    <div class="receipt-row"><span>商品</span><b>${title}</b></div>
+    <div class="receipt-row"><span>应付金额</span><b>${money(price)}</b></div>
+    <div class="receipt-row"><span>实付真钱</span><b>${money(given)}</b></div>
+    ${paidThumbs ? `<div class="receipt-bills">${paidThumbs}</div>` : ''}
+    <div class="receipt-row emph">
+      <span>${diff > 0 ? `找零 (${money(given)} - ${money(price)})` : '找零（刚刚好！）'}</span>
+      <b>${money(diff)}</b>
+    </div>
+    ${changeThumbs ? `<div class="receipt-bills">${changeThumbs}</div>` : ''}
+    <div class="receipt-row" style="margin-top:4px;color:#64748b;font-size:12.5px;"><span>钱包余额</span><b>${money(restCash)}</b></div>
+    <div class="receipt-barcode" aria-hidden="true"></div>
+    <div class="receipt-foot">❤️ 谢谢小车长惠顾，欢迎再来！</div>
+  `;
+  clip.append(paper);
+  panel.append(clip);
+
+  const actions = document.createElement('div');
+  actions.className = 'dialog-actions';
+  btn(actions, '🧾 收好小票', onDone, true);
+  panel.append(actions);
+}
+
+// 真实人民币收银台（木艺 LED 发光电子屏 + 扫码嘀声 + 付款后吐出锯齿热敏小票！）
 function checkout(title, artHtml, price, apply, afterReturn = null) {
   const placed = [];
   let announcedReady = false;
@@ -817,44 +867,50 @@ function checkout(title, artHtml, price, apply, afterReturn = null) {
   const redraw = () => {
     const given = placed.reduce((s, b) => s + b.value, 0);
     const diff = given - price;
-    show(`💵 付款 · ${money(price)}`);
+    show('🏪 玩具岛收银台');
 
-    const box = document.createElement('div');
-    box.className = 'checkout-summary';
+    const reg = document.createElement('div');
+    reg.className = 'pos-register';
 
-    const topRow = document.createElement('div');
-    topRow.className = 'checkout-top';
-    topRow.innerHTML = `<div class="checkout-item">${artHtml}<b>${money(price)}</b></div>`;
+    const scr = document.createElement('div');
+    scr.className = 'pos-screen';
+    scr.innerHTML = `
+      <div class="pos-screen-top">
+        <span class="pos-item-tag">${artHtml}<span>${title}</span></span>
+        <span class="pos-wallet-led">👜 钱包 ${money(save.cash)}</span>
+      </div>
+      <div class="pos-digits">
+        <div class="pos-cell"><small>应付</small><b>${money(price)}</b></div>
+        <div class="pos-cell"><small>已放</small><b>${money(given)}</b></div>
+        <div class="pos-cell ${diff >= 0 ? 'ready' : 'need'}">
+          <small>${diff >= 0 ? '找零' : '还差'}</small>
+          <b>${diff >= 0 ? money(diff) : money(-diff)}</b>
+        </div>
+      </div>
+    `;
 
-    const meta = document.createElement('div');
-    meta.className = 'checkout-meta';
-    meta.innerHTML = `<span>💰 钱包 <b>${money(save.cash)}</b></span><span>💵 已放 <b>${money(given)}</b></span>`;
-
-    const status = document.createElement('div');
-    if (diff >= 0) {
-      status.className = 'status-ok';
-      if (diff === 0) {
-        status.textContent = '✅ 刚刚好！';
-      } else {
-        const lbl = document.createElement('span');
-        lbl.textContent = `✅ 找回 ${money(diff)} `;
-        status.append(lbl);
-        splitToBills(diff).slice(0, 4).forEach((b) => status.append(makeRmbThumb(b)));
-      }
-    } else {
-      status.className = 'status-need';
-      status.textContent = `还差 ${money(-diff)}`;
+    if (diff > 0) {
+      const chBar = document.createElement('div');
+      chBar.className = 'pos-change-bar';
+      const lbl = document.createElement('span');
+      lbl.textContent = '✅ 应找回：';
+      chBar.append(lbl);
+      splitToBills(diff).slice(0, 5).forEach((b) => chBar.append(makeRmbThumb(b)));
+      scr.append(chBar);
+    } else if (diff === 0 && given > 0) {
+      const chBar = document.createElement('div');
+      chBar.className = 'pos-change-bar';
+      chBar.textContent = '✅ 金额刚刚好，可以打小票啦！';
+      scr.append(chBar);
     }
-    meta.append(status);
-    topRow.append(meta);
-    box.append(topRow);
+    reg.append(scr);
 
     const tray = document.createElement('div');
     tray.className = 'tray-bills';
     if (!placed.length) {
       const tip = document.createElement('span');
       tip.className = 'tray-hint';
-      tip.textContent = '👇 点下面真钱付款';
+      tip.textContent = '👇 点下面真人民币放进收银台';
       tray.append(tip);
     } else {
       placed.forEach((b, idx) => {
@@ -868,8 +924,8 @@ function checkout(title, artHtml, price, apply, afterReturn = null) {
         tray.append(thumb);
       });
     }
-    box.append(tray);
-    panel.append(box);
+    reg.append(tray);
+    panel.append(reg);
 
     const rmbGrid = document.createElement('div');
     rmbGrid.className = 'rmb-grid';
@@ -893,7 +949,7 @@ function checkout(title, artHtml, price, apply, afterReturn = null) {
       b.onclick = () => {
         placed.push(bill);
         const nextGiven = placed.reduce((s, x) => s + x.value, 0);
-        AUDIO.playSfx('sfx-coin', 0.55);
+        AUDIO.playBeep();
         if (nextGiven >= price && !announcedReady) {
           announcedReady = true;
           AUDIO.playVoice('v-checkout-ready', { force: true });
@@ -914,21 +970,34 @@ function checkout(title, artHtml, price, apply, afterReturn = null) {
       redraw();
     });
     btn(actions, '⬅️ 返回', () => (afterReturn ? afterReturn() : shop(null, shopBackFn)));
-    const confirmBtn = btn(actions, '✅ 买！', () => {
+    const confirmBtn = btn(actions, '🧾 付款打小票', () => {
       const rest = pay(save.cash, price, given);
       if (rest === null) return;
       save.cash = rest;
       apply();
       store();
-      AUDIO.playSfx('sfx-coin', 0.9);
-      AUDIO.playVoice(diff > 0 ? 'v-buy-change' : 'v-buy-ok', { force: true });
-      notify(diff > 0 ? `✅ ${title} · 找回 ${money(diff)}` : `✅ ${title}`);
-      if (afterReturn) afterReturn();
-      else if (shopBackFn) { const fn = shopBackFn; shopBackFn = null; fn(); }
-      else if (completed) victory();
-      else if (failed) failModal(lastFailReason);
-      else resume();
       hud();
+      AUDIO.playReceiptPrint();
+      AUDIO.playVoice(diff > 0 ? 'v-buy-change' : 'v-buy-ok', { force: true });
+      notify(diff > 0 ? `🧾 ${title} · 找回 ${money(diff)}` : `🧾 ${title}`);
+
+      const finishCheckout = () => {
+        if (afterReturn) afterReturn();
+        else if (shopBackFn) { const fn = shopBackFn; shopBackFn = null; fn(); }
+        else if (completed) victory();
+        else if (failed) failModal(lastFailReason);
+        else resume();
+        hud();
+      };
+      showReceiptModal({
+        title,
+        price,
+        given,
+        diff,
+        placed: [...placed],
+        restCash: save.cash,
+        onDone: finishCheckout,
+      });
     }, true);
     confirmBtn.disabled = given < price;
     panel.append(actions);

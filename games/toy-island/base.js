@@ -36,9 +36,17 @@ const BASE_PARK = (() => {
   let parkCoins = [];
   let evolveAnim = null;
   let parkFx = [];
-  let decorFx = {};            // 🎡 12 处海岛场景设施的互动动画状态（烟花/蹦床/滑梯/鸭子船/热气球/篝火等）
+  let decorFx = {};            // 🎡 12 处海岛场景设施的互动动画状态（按 uid 独立支持同款重复摆放！）
+  let placingDecor = null;     // 📍 刚买好待自选位置摆放的装饰 { id, icon, name, price }
+  let removeDecorMode = false; // 🧹 半价拆除回收模式开关
+  let decorUidSeq = 1;
   let wishTreeCd = 0;          // 许愿树掉落幸运星冷却，防原地无限刷钱
   let ledSprite = null;        // 🐾 当前被小朋友牵着逛乐园的小动物
+
+  function ensurePlacedDecors() {
+    save.placedDecors = normalizePlacedDecors(save.placedDecors, save.decors);
+    return save.placedDecors;
+  }
   let activeCompanion = null;  // 🐾 当前陪伴一起玩建筑小游戏的小动物主角
   let lastNow = 0;
   let coinDropTimer = 10.0;
@@ -386,25 +394,18 @@ const BASE_PARK = (() => {
     ctx.restore();
   }
 
-  // 🌸 绘制全部 12 处可互动游玩的大岛场景设施（点击每一处都有专属动画、音效与小动物互动！）
-  function drawParkDecors(ctx, nowSec) {
-    const owned = Array.isArray(save.decors) ? save.decors : [];
-    if (!owned.length) return;
-    const byId = (id) => PARK_DECORS.find((x) => x.id === id);
-
-    if (owned.includes('sunflowers')) {
-      const d = byId('sunflowers');
-      const boost = decorFx.sunflowers || 0;
+  // 🌸 绘制所有已摆放的大岛可互动场景设施（支持同款任意重复摆放、自选坐标 + 拆除模式红标半价退钱！）
+  function drawSingleDecor(ctx, d, fxKey, nowSec) {
+    const id = d.id;
+    const boost = decorFx[fxKey] || 0;
+    if (id === 'sunflowers') {
       rRect(ctx, d.x - 62, d.y - 26, 124, 52, 14, '#a1620755', '#92400e', 2.5);
       for (let i = -2; i <= 2; i++) {
         const sw = Math.sin(nowSec * (boost > 0 ? 11 : 3) + i) * (boost > 0 ? 7 : 3);
         txt(ctx, '🌻', d.x + i * 24 + sw, d.y - 4 + (i % 2) * 10, 24, '#fff', '');
       }
       if (boost > 0) txt(ctx, '🦋', d.x + Math.sin(nowSec * 8) * 44, d.y - 28, 20, '#fff', '');
-    }
-    if (owned.includes('sakura')) {
-      const d = byId('sakura');
-      const boost = decorFx.sakura || 0;
+    } else if (id === 'sakura') {
       for (const [sx, sy] of [[d.x - 45, d.y], [d.x + 45, d.y]]) {
         rRect(ctx, sx - 6, sy - 6, 12, 28, 3, '#7c4a26');
         circ(ctx, sx, sy - 16, 26, '#f9a8d4', '#db2777', 2);
@@ -415,10 +416,8 @@ const BASE_PARK = (() => {
         const pp = (nowSec * (boost > 0 ? 0.95 : 0.45) + i * 0.13) % 1;
         circ(ctx, d.x - 58 + (i % 7) * 20 + Math.sin(pp * 7) * 18, d.y - 32 + pp * 78, 3.8, '#f472b6dd');
       }
-    }
-    if (owned.includes('camp')) {
-      const d = byId('camp');
-      const lit = (decorFx.camp || 0) > 0;
+    } else if (id === 'camp') {
+      const lit = boost > 0;
       ctx.beginPath(); ctx.moveTo(d.x - 44, d.y + 22); ctx.lineTo(d.x, d.y - 34); ctx.lineTo(d.x + 44, d.y + 22); ctx.closePath();
       ctx.fillStyle = '#fb923c'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#4f2a10'; ctx.stroke();
       ctx.beginPath(); ctx.moveTo(d.x - 14, d.y + 22); ctx.lineTo(d.x, d.y - 8); ctx.lineTo(d.x + 14, d.y + 22); ctx.closePath();
@@ -427,9 +426,7 @@ const BASE_PARK = (() => {
       txt(ctx, '🔥', d.x + 56, d.y + 14 + Math.sin(nowSec * 10) * 2, lit ? 30 : 21, '#fff', '');
       if (lit) txt(ctx, '🍡', d.x + 74, d.y - 4 + Math.sin(nowSec * 7) * 3, 18, '#fff', '');
       for (let i = 0; i < 4; i++) circ(ctx, d.x - 24 + i * 16, d.y - 14, 3.5, ['#ffdf49', '#60efff', '#ff6b81', '#7dff8a'][(i + Math.floor(nowSec * 3)) % 4]);
-    }
-    if (owned.includes('rainbow')) {
-      const d = byId('rainbow');
+    } else if (id === 'rainbow') {
       const cols = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#38bdf8', '#a855f7'];
       cols.forEach((col, i) => {
         ctx.beginPath(); ctx.arc(d.x, d.y + 24, 92 - i * 6, Math.PI, 0);
@@ -437,13 +434,11 @@ const BASE_PARK = (() => {
       });
       circ(ctx, d.x - 92, d.y + 22, 16, '#fffdf5');
       circ(ctx, d.x + 92, d.y + 22, 16, '#fffdf5');
-      if ((decorFx.rainbow || 0) > 0) {
+      if (boost > 0) {
         for (let k = 0; k < 6; k++) txt(ctx, '✨', d.x - 65 + k * 26, d.y - 10 + ((nowSec * 70 + k * 19) % 46), 15, '#fde047', '');
       }
-    }
-    if (owned.includes('carousel')) {
-      const d = byId('carousel');
-      const spd = (decorFx.carousel || 0) > 0 ? 5.2 : 1.8;
+    } else if (id === 'carousel') {
+      const spd = boost > 0 ? 5.2 : 1.8;
       circ(ctx, d.x, d.y + 18, 42, '#fef08a88', '#d97706', 3);
       ctx.beginPath(); ctx.moveTo(d.x - 46, d.y - 14); ctx.lineTo(d.x, d.y - 52); ctx.lineTo(d.x + 46, d.y - 14); ctx.closePath();
       ctx.fillStyle = '#ec4899'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#4f2a10'; ctx.stroke();
@@ -451,10 +446,8 @@ const BASE_PARK = (() => {
         const a = nowSec * spd + (i * Math.PI * 2) / 3;
         txt(ctx, '🎠', d.x + Math.cos(a) * 26, d.y + 4 + Math.sin(a) * 8, 20, '#fff', '');
       }
-    }
-    if (owned.includes('balloon')) {
-      const d = byId('balloon');
-      const lift = (decorFx.balloon || 0) > 0 ? Math.sin((decorFx.balloon / 3.5) * Math.PI) * 68 : 0;
+    } else if (id === 'balloon') {
+      const lift = boost > 0 ? Math.sin((boost / 3.5) * Math.PI) * 68 : 0;
       const bx = d.x + Math.sin(nowSec * 0.7) * 34;
       const by = d.y - 24 - lift + Math.cos(nowSec * 1.1) * 14;
       circ(ctx, bx, d.y + 34, 24, '#244e4722');
@@ -465,76 +458,69 @@ const BASE_PARK = (() => {
       circ(ctx, bx, by, 28, '#f43f5e', '#4f2a10', 2.8);
       circ(ctx, bx, by, 16, '#fbbf24');
       circ(ctx, bx, by, 7, '#38bdf8');
-    }
-    if (owned.includes('slide')) {
-      const d = byId('slide');
-      // 梯子 + 彩虹滑道
+    } else if (id === 'slide') {
       rRect(ctx, d.x - 42, d.y - 28, 12, 54, 4, '#b45309', '#4f2a10', 2);
       ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 14; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(d.x - 32, d.y - 24); ctx.quadraticCurveTo(d.x, d.y + 18, d.x + 42, d.y + 22); ctx.stroke();
       ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 6;
       ctx.beginPath(); ctx.moveTo(d.x - 32, d.y - 24); ctx.quadraticCurveTo(d.x, d.y + 18, d.x + 42, d.y + 22); ctx.stroke();
-      const sT = decorFx.slide || 0;
-      if (sT > 0) {
-        const k = 1 - sT / 1.4;
-        const sx = d.x - 32 + k * 74;
-        const sy = d.y - 24 + k * k * 46;
-        txt(ctx, getCompanion().icon, sx, sy - 10, 24, '#fff', '');
+      if (boost > 0) {
+        const k = 1 - boost / 1.4;
+        txt(ctx, getCompanion().icon, d.x - 32 + k * 74, d.y - 24 + k * k * 46 - 10, 24, '#fff', '');
       }
       txt(ctx, '🎢 滑梯', d.x, d.y + 38, 11.5, '#fff', '#4f2a10');
-    }
-    if (owned.includes('trampoline')) {
-      const d = byId('trampoline');
-      const bT = decorFx.trampoline || 0;
-      const dip = bT > 0 ? Math.sin(nowSec * 18) * 4 : 0;
+    } else if (id === 'trampoline') {
+      const dip = boost > 0 ? Math.sin(nowSec * 18) * 4 : 0;
       ctx.fillStyle = '#38bdf8'; ctx.strokeStyle = '#4f2a10'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.ellipse(d.x, d.y + 8 + dip * 0.4, 44, 18, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#f43f5e';
       ctx.beginPath(); ctx.ellipse(d.x, d.y + 6 + dip, 32, 12, 0, 0, Math.PI * 2); ctx.fill();
-      if (bT > 0) {
-        const jumpY = Math.abs(Math.sin(nowSec * 9)) * 46;
-        txt(ctx, getCompanion().icon, d.x, d.y - 12 - jumpY, 26, '#fff', '');
-      }
+      if (boost > 0) txt(ctx, getCompanion().icon, d.x, d.y - 12 - Math.abs(Math.sin(nowSec * 9)) * 46, 26, '#fff', '');
       txt(ctx, '🎪 蹦蹦床', d.x, d.y + 36, 11.5, '#fff', '#4f2a10');
-    }
-    if (owned.includes('duckboat')) {
-      const d = byId('duckboat');
-      const sail = decorFx.duckboat || 0;
-      const ang = nowSec * (sail > 0 ? 1.8 : 0.45);
-      const bx = d.x + Math.cos(ang) * 56;
-      const by = d.y + Math.sin(ang) * 26;
+    } else if (id === 'duckboat') {
+      const ang = nowSec * (boost > 0 ? 1.8 : 0.45);
+      const bx = d.x + Math.cos(ang) * 46;
+      const by = d.y + Math.sin(ang) * 20;
       ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse(bx, by + 10, 26, 9, 0, 0, Math.PI * 2); ctx.stroke();
       rRect(ctx, bx - 22, by - 4, 44, 18, 9, '#fde047', '#4f2a10', 2.4);
       txt(ctx, '🦆', bx - 10, by - 10, 22, '#fff', '');
-      if (sail > 0) txt(ctx, getCompanion().icon, bx + 8, by - 10, 18, '#fff', '');
-    }
-    if (owned.includes('icecream')) {
-      const d = byId('icecream');
-      const hop = (decorFx.icecream || 0) > 0 ? Math.abs(Math.sin(nowSec * 12)) * 5 : 0;
+      if (boost > 0) txt(ctx, getCompanion().icon, bx + 8, by - 10, 18, '#fff', '');
+    } else if (id === 'icecream') {
+      const hop = boost > 0 ? Math.abs(Math.sin(nowSec * 12)) * 5 : 0;
       rRect(ctx, d.x - 32, d.y - 14 - hop, 64, 34, 8, '#fdf2f8', '#4f2a10', 2.6);
       rRect(ctx, d.x - 36, d.y - 26 - hop, 72, 14, 6, '#ec4899', '#4f2a10', 2.4);
       circ(ctx, d.x - 18, d.y + 22, 9, '#334155', '#4f2a10', 2);
       circ(ctx, d.x + 18, d.y + 22, 9, '#334155', '#4f2a10', 2);
       txt(ctx, '🍦', d.x, d.y - 2 - hop, 24, '#fff', '');
       txt(ctx, '🍦 冰淇淋车', d.x, d.y + 40, 11.5, '#fff', '#4f2a10');
-    }
-    if (owned.includes('fireworks')) {
-      const d = byId('fireworks');
+    } else if (id === 'fireworks') {
       rRect(ctx, d.x - 24, d.y - 6, 48, 28, 8, '#dc2626', '#4f2a10', 2.6);
       rRect(ctx, d.x - 16, d.y - 22, 10, 20, 3, '#fde047', '#4f2a10', 2);
       rRect(ctx, d.x + 6, d.y - 22, 10, 20, 3, '#38bdf8', '#4f2a10', 2);
       txt(ctx, '🎆 放烟花', d.x, d.y + 34, 11.5, '#fff', '#4f2a10');
-    }
-    if (owned.includes('wishtree')) {
-      const d = byId('wishtree');
-      const sh = (decorFx.wishtree || 0) > 0 ? Math.sin(nowSec * 24) * 5 : 0;
+    } else if (id === 'wishtree') {
+      const sh = boost > 0 ? Math.sin(nowSec * 24) * 5 : 0;
       rRect(ctx, d.x - 10, d.y - 6, 20, 38, 6, '#7c4a26', '#4f2a10', 2.4);
       circ(ctx, d.x + sh, d.y - 28, 36, '#fde047', '#b45309', 2.8);
       circ(ctx, d.x - 20 + sh, d.y - 16, 22, '#fef08a', '#b45309', 2);
       circ(ctx, d.x + 20 + sh, d.y - 16, 22, '#fef08a', '#b45309', 2);
       txt(ctx, '✨', d.x + sh, d.y - 30, 24, '#fff', '');
       txt(ctx, '✨ 许愿树', d.x, d.y + 42, 11.5, '#fff', '#4f2a10');
+    }
+
+    if (removeDecorMode) {
+      const refund = decorRefundAmount(id);
+      const pulse = Math.sin(nowSec * 8) * 2;
+      rRect(ctx, d.x - 46, d.y - 54 + pulse, 92, 24, 12, '#dc2626', '#fffdf6', 2.2);
+      txt(ctx, `♻️ 拆 +${money(refund)}`, d.x, d.y - 42 + pulse, 11.5, '#fff', '');
+    }
+  }
+
+  function drawParkDecors(ctx, nowSec) {
+    const list = ensurePlacedDecors();
+    for (const item of list) {
+      drawSingleDecor(ctx, item, item.uid, nowSec);
     }
   }
 
@@ -546,7 +532,8 @@ const BASE_PARK = (() => {
     rainbow: 'v-dec-nature', sakura: 'v-dec-nature', sunflowers: 'v-dec-nature',
   };
   function interactParkDecor(d) {
-    decorFx[d.id] = d.id === 'balloon' || d.id === 'duckboat' ? 3.5 : d.id === 'slide' ? 1.4 : 2.6;
+    const fxKey = d.uid || d.id;
+    decorFx[fxKey] = d.id === 'balloon' || d.id === 'duckboat' ? 3.5 : d.id === 'slide' ? 1.4 : 2.6;
     spawnRing(d.x, d.y, '#ffdf49');
     AUDIO.playVoice(DECOR_VOICE[d.id] || 'v-dec-nature', { cooldownMs: 2500 });
     if (d.id === 'fireworks') {
@@ -1246,9 +1233,16 @@ const BASE_PARK = (() => {
     parkFx = parkFx.filter((f) => f.life > 0);
     ctx.restore();
 
-    // 视口固定 UI：右上角小地图 + 泡泡挑战横幅 / 牵手引导横幅
+    // 视口固定 UI：右上角小地图 + 摆放/拆除/泡泡/牵手横幅
     drawMinimap(ctx);
-    if (bubbleRound && bubbles.length) {
+    if (placingDecor) {
+      rRect(ctx, VW / 2 - 285, 14, 570, 44, 22, '#fef08af5', '#4f2a10', 3.2);
+      const hint = placingDecor.id === 'duckboat' ? '点天鹅湖水面摆放' : '拖动找空地，点一下放';
+      txt(ctx, `📍 ${hint}【${placingDecor.icon}${placingDecor.name}】 · ✨点此自动落位`, VW / 2, 36, 14.5, '#7c2d12', '');
+    } else if (removeDecorMode) {
+      rRect(ctx, VW / 2 - 260, 14, 520, 44, 22, '#fee2e2f5', '#dc2626', 3.2);
+      txt(ctx, '🧹 拆除回收模式：点任意装饰半价退真钱 · ✕点此退出', VW / 2, 36, 14.5, '#991b1b', '');
+    } else if (bubbleRound && bubbles.length) {
       rRect(ctx, VW / 2 - 220, 14, 440, 42, 21, '#fdf6e3f5', '#4f2a10', 3);
       txt(ctx, `🫧 ${bubbleRound.challenge.label} · 剩 ${bubbleRound.remaining} 个 · 🔊`, VW / 2, 36, 16, '#3f220f', '');
     } else if (ledSprite) {
@@ -1326,7 +1320,7 @@ const BASE_PARK = (() => {
     recordRescuedCodex,
   };
 
-  const openSkinModal = () => PARK_SCENES_STUDIO.openSkinModal(sceneApi);
+  const openSkinModal = () => TANK_GARAGE.open(sceneApi);
   const openFeedGame = () => PARK_SCENES_ARCADE.openFeedGame(sceneApi);
   const openSortGame = () => PARK_SCENES_ARCADE.openSortGame(sceneApi);
   const openClockGame = () => PARK_SCENES_STUDIO.openClockGame(sceneApi);
@@ -1337,51 +1331,48 @@ const BASE_PARK = (() => {
   const openClawMachine = () => PARK_SCENES_ARCADE.openClawMachine(sceneApi);
   const openHatShop = () => PARK_SCENES_STUDIO.openHatShop(sceneApi);
 
-  // 🌸 大岛场景装饰铺（3~10 元真实人民币结账，买完永久在大岛上绽放动画风景！）
+  // 🌸 大岛自由沙盒装扮铺（可无限重复购买、买完回岛自选位置摆放，随时可进拆除模式半价回收！）
   function openDecorShop() {
     stopLoop();
-    if (!Array.isArray(save.decors)) save.decors = [];
+    ensurePlacedDecors();
     AUDIO.playVoice('v-decor-open', { force: true });
     const redraw = () => {
-      show('🌸 乐园互动设施与装饰铺', '买下梦幻设施装扮大岛，在大岛上点每一处都能直接玩！');
+      const placed = ensurePlacedDecors();
+      show('🌸 乐园自由装扮与互动设施铺', '可重复购买同款设施、自己选位置摆放；拆除按原价 50% 退真钱！');
       panel.append(makeWalletStrip());
       const grid = document.createElement('div');
       grid.className = 'decor-grid';
       for (const d of PARK_DECORS) {
-        const owned = save.decors.includes(d.id);
+        const cnt = placed.filter((it) => it.id === d.id).length;
         const card = document.createElement('button');
         card.type = 'button';
-        card.className = 'decor-card' + (owned ? ' owned' : '');
+        card.className = 'decor-card' + (cnt > 0 ? ' owned' : '');
         card.innerHTML = `
           <span class="decor-ico">${d.icon}</span>
-          <b>${d.name}</b>
+          <b>${d.name}${cnt > 0 ? ` ×${cnt}` : ''}</b>
           <small style="font-size:11.5px;color:#7c4a21;">${d.desc}</small>
-          <span class="decor-price">${owned ? '✅ 已装扮 · 去看看' : money(d.price)}</span>
+          <span class="decor-price">${cnt > 0 ? `➕ 再买1个 · ${money(d.price)}` : money(d.price)}</span>
         `;
         card.onclick = () => {
-          if (owned) {
-            open(backFn, -1);
-            panTo(d.x, d.y);
-            interactParkDecor(d);
-            return;
-          }
           if (save.cash < d.price) {
             AUDIO.playSfx('sfx-bounce', 0.7);
             AUDIO.playVoice('v-base-need-money', { force: true });
             return;
           }
+          let bought = false;
           checkout(
             d.name, `<span class="checkout-emoji">${d.icon}</span>`, d.price,
             () => {
-              if (!save.decors.includes(d.id)) save.decors.push(d.id);
-              store();
+              bought = true;
               AUDIO.playVoice('v-decor-buy', { force: true });
             },
             () => {
+              if (!bought) { openDecorShop(); return; }
+              placingDecor = { ...d };
+              removeDecorMode = false;
               open(backFn, -1);
-              panTo(d.x, d.y);
-              spawnConfetti(d.x, d.y, 34);
-              spawnGlyph(d.x, d.y - 20, `✨ ${d.name}落成!`);
+              if (d.id === 'duckboat') panTo(1480, 560);
+              notify(`📍 拖动找空地，点一下摆放【${d.name}】！`);
             },
           );
         };
@@ -1390,6 +1381,14 @@ const BASE_PARK = (() => {
       panel.append(grid);
       const actions = document.createElement('div');
       actions.className = 'dialog-actions';
+      if (placed.length > 0) {
+        btn(actions, `🧹 拆除回收（半价退钱 · 现有${placed.length}处）`, () => {
+          placingDecor = null;
+          removeDecorMode = true;
+          open(backFn, -1);
+          notify('🧹 点岛上任意装饰即可拆除，按原价 50% 退回钱包！');
+        });
+      }
       btn(actions, '⬅️ 回乐园', () => open(backFn, -1), true);
       panel.append(actions);
     };
@@ -1530,6 +1529,62 @@ const BASE_PARK = (() => {
       velX = velY = 0;
       clampCam();
       AUDIO.playSfx('sfx-select', 0.4);
+      return;
+    }
+
+    // 0.3 📍 自选位置摆放模式：点顶部横幅自动落位，点岛上空地直接精准摆下！
+    if (placingDecor) {
+      const placeAt = (px, py) => {
+        const list = ensurePlacedDecors();
+        const item = { uid: `dec_${Date.now()}_${decorUidSeq++}`, id: placingDecor.id, x: Math.round(px), y: Math.round(py) };
+        list.push(item);
+        save.placedDecors = list;
+        store();
+        placingDecor = null;
+        spawnConfetti(item.x, item.y, 34);
+        interactParkDecor(item);
+        spawnGlyph(item.x, item.y - 24, `✨ 落成!`);
+        updateBaseHeader();
+      };
+      if (Math.abs(vx - VW / 2) < 290 && vy < 64) {
+        const def = PARK_DECORS.find((d) => d.id === placingDecor.id);
+        placeAt((def?.x || 900) + (Math.random() - 0.5) * 80, (def?.y || 700) + (Math.random() - 0.5) * 60);
+        return;
+      }
+      const wx = vx + camX, wy = vy + camY;
+      if (!isValidDecorSpot(placingDecor.id, wx, wy, BASE_BUILDINGS, Object.values(PROPS))) {
+        AUDIO.playSfx('sfx-bounce', 0.65);
+        spawnGlyph(wx, wy - 12, placingDecor.id === 'duckboat' ? '🦆 请放天鹅湖水面!' : '⚠️ 这里有建筑/湖水!');
+        return;
+      }
+      placeAt(wx, wy);
+      return;
+    }
+
+    // 0.4 🧹 拆除回收模式：点顶部退出，点任意已摆装饰立刻拆除并按 50% 退回真人民币！
+    if (removeDecorMode) {
+      if (Math.abs(vx - VW / 2) < 265 && vy < 64) {
+        removeDecorMode = false;
+        AUDIO.playSfx('sfx-select', 0.5);
+        return;
+      }
+      const wx = vx + camX, wy = vy + camY;
+      const list = ensurePlacedDecors();
+      const idx = list.findIndex((it) => Math.hypot(wx - it.x, wy - it.y) < 62);
+      if (idx >= 0) {
+        const removed = list.splice(idx, 1)[0];
+        const refund = decorRefundAmount(removed.id);
+        save.placedDecors = list;
+        save.cash += refund;
+        store();
+        AUDIO.playCoinSlot();
+        spawnConfetti(removed.x, removed.y, 18);
+        spawnGlyph(removed.x, removed.y - 16, `♻️ 半价回收 +${money(refund)}`);
+        notify(`♻️ 已拆除装饰，半价退回 ${money(refund)}！`);
+        if (list.length === 0) removeDecorMode = false;
+        updateBaseHeader();
+        hud();
+      }
       return;
     }
 
@@ -1682,10 +1737,10 @@ const BASE_PARK = (() => {
       }
     }
 
-    // 6.5 点已装扮的 12 处海岛互动游乐设施（放烟花/蹦蹦床/滑滑梯/冰淇淋车/鸭子船/热气球/点篝火等！）
-    const ownedDecors = Array.isArray(save.decors) ? save.decors : [];
-    for (const d of PARK_DECORS) {
-      if (ownedDecors.includes(d.id) && Math.hypot(x - d.x, y - d.y) < 62) {
+    // 6.5 点已装扮的所有自由摆放互动设施（同款多实例各自独立触发烟花/蹦床/滑梯/冰淇淋车/鸭子船等！）
+    const placedList = ensurePlacedDecors();
+    for (const d of placedList) {
+      if (Math.hypot(x - d.x, y - d.y) < 62) {
         interactParkDecor(d);
         return;
       }
@@ -1774,6 +1829,7 @@ const BASE_PARK = (() => {
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
     if (typeof PARK_SCENES_ARCADE !== 'undefined') PARK_SCENES_ARCADE.stopScene();
     if (typeof PARK_SCENES_STUDIO !== 'undefined') PARK_SCENES_STUDIO.stopScene();
+    if (typeof TANK_GARAGE !== 'undefined') TANK_GARAGE.stopGarage();
     if (dropAnims.length) {
       for (const a of dropAnims) {
         if (!a.done) {
@@ -1830,12 +1886,29 @@ const BASE_PARK = (() => {
     stat.onclick = () => { stopLoop(); shop(null, () => open(backFn, -1)); };
     left.append(h, stat);
 
+    const rightBtns = document.createElement('div');
+    rightBtns.style.cssText = 'display:flex;align-items:center;gap:8px;';
+    if (ensurePlacedDecors().length > 0 && !placingDecor) {
+      const rmBtn = document.createElement('button');
+      rmBtn.type = 'button';
+      rmBtn.className = 'park-close-btn';
+      rmBtn.style.background = removeDecorMode ? '#dc2626' : '#b45309';
+      rmBtn.textContent = removeDecorMode ? '✓ 完成拆除' : '🧹 拆除半价';
+      rmBtn.onclick = () => {
+        removeDecorMode = !removeDecorMode;
+        rmBtn.style.background = removeDecorMode ? '#dc2626' : '#b45309';
+        rmBtn.textContent = removeDecorMode ? '✓ 完成拆除' : '🧹 拆除半价';
+        AUDIO.playSfx('sfx-select', 0.6);
+      };
+      rightBtns.append(rmBtn);
+    }
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
     closeBtn.className = 'park-close-btn';
     closeBtn.textContent = '✕ 回战场';
-    closeBtn.onclick = () => { stopLoop(); AUDIO.setBgmMode('battle'); backFn(); };
-    head.append(left, closeBtn);
+    closeBtn.onclick = () => { placingDecor = null; removeDecorMode = false; stopLoop(); AUDIO.setBgmMode('battle'); backFn(); };
+    rightBtns.append(closeBtn);
+    head.append(left, rightBtns);
     panel.append(head);
 
     const canvasWrap = document.createElement('div');

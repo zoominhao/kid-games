@@ -1,5 +1,5 @@
 // 坦克小队 PWA 离线缓存：代码网络优先（更新即刻生效），语音与素材缓存优先（0延迟离线畅玩）
-const CACHE_NAME = 'toy-island-v2';
+const CACHE_NAME = 'toy-island-v3';
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
@@ -8,7 +8,7 @@ self.addEventListener('install', (e) => {
       cache.addAll([
         './', './index.html', './style.css', './manifest.json',
         './rules.js', './poems.js', './audio.js', './battle.js',
-        './draw.js', './scenes-arcade.js', './scenes-studio.js',
+        './draw.js', './tank-garage.js', './scenes-arcade.js', './scenes-studio.js',
         './base.js', './play.js',
       ]).catch(() => {})
     )

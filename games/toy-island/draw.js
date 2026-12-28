@@ -986,15 +986,28 @@ function tank(o) {
         rect(-17, -13, 31, 26, 5, paint[1]);
         for (const y of [-10, 10]) circle(16, y, 3, '#fff598');
         if (me) {
-          const topId = save.tankTopper || 'none';
-          if (topId === 'bumper') {
+          const decalMap = { star: '⭐', bolt: '⚡', heart: '❤️', flame: '🔥', paw: '🐾' };
+          if (decalMap[save.tankDecal]) text(decalMap[save.tankDecal], -11, 0, 12, '#fff', '');
+          const frontId = save.tankFront || (save.tankTopper === 'bumper' || save.tankTopper === 'unicorn' ? save.tankTopper : 'none');
+          if (frontId === 'bumper') {
             rect(20, -17, 6, 34, 3, '#fbbf24', ink, 2);
             circle(23, 0, 3.5, '#fffbeb', ink, 1.4);
-          } else if (topId === 'unicorn') {
+          } else if (frontId === 'unicorn') {
             c.fillStyle = '#f472b6'; c.strokeStyle = ink; c.lineWidth = 2;
             c.beginPath(); c.moveTo(21, -5); c.lineTo(38, 0); c.lineTo(21, 5); c.closePath(); c.fill(); c.stroke();
             circle(35, 0, 2.5, '#fef08a');
-          } else if (topId === 'flag') {
+          } else if (frontId === 'shark') {
+            c.fillStyle = '#ffffff'; c.strokeStyle = ink; c.lineWidth = 1.6;
+            for (const sy of [-9, 0, 9]) {
+              c.beginPath(); c.moveTo(20, sy - 4); c.lineTo(31, sy); c.lineTo(20, sy + 4); c.closePath(); c.fill(); c.stroke();
+            }
+          } else if (frontId === 'dozer') {
+            rect(20, -19, 9, 38, 4, '#f59e0b', ink, 2.2);
+          } else if (frontId === 'energy') {
+            c.strokeStyle = '#38bdf8'; c.lineWidth = 3.5;
+            c.beginPath(); c.arc(16, 0, 17, -Math.PI * 0.44, Math.PI * 0.44); c.stroke();
+          }
+          if (save.tankTopper === 'flag') {
             const waveY = Math.sin(t * 10) * 3;
             line(-18, -11, -30, -15, '#fef08a', 2.4);
             c.fillStyle = '#ef4444'; c.strokeStyle = ink; c.lineWidth = 1.6;
@@ -1021,11 +1034,23 @@ function tank(o) {
           rect(0, by - 4, end, 8, 3, '#e2e8f0', ink, 2);
           rect(end - 6, by - 6, 8, 12, 2, '#ef4444', ink, 1.8);
         }
+      } else if (me && save.tankBarrel === 'dragon') {
+        const end = 33 - kick;
+        for (const by of [-5, 5]) rect(0, by - 3.5, end, 7, 2.5, '#10b981', ink, 1.8);
+        rect(end - 5, -9, 7, 18, 2, '#fde047', ink, 1.8);
+        if (o.kick > 0.63) circle(end + 7, 0, 8, '#86efac');
+      } else if (me && save.tankBarrel === 'trumpet') {
+        const end = 31 - kick;
+        rect(0, -4.5, end - 5, 9, 3, '#fbbf24', ink, 2);
+        c.fillStyle = '#d97706'; c.strokeStyle = ink; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(end - 6, -5); c.lineTo(end + 4, -10); c.lineTo(end + 4, 10); c.lineTo(end - 6, 5); c.closePath(); c.fill(); c.stroke();
+        if (o.kick > 0.63) circle(end + 9, 0, 8, '#fef08a');
       } else {
         const end = (o.type === 2 ? 26 : 32) - kick;
         const bw = o.type === 2 ? 14 : 10;
-        rect(0, -bw / 2, end, bw, 3, '#b4cbd6', ink, 2);
-        rect(end - 6, -bw / 2 - 2, 9, bw + 4, 2, me ? (SHELL_TYPES[selectedShell]?.color || paint[0]) : paint[0], ink);
+        const barMeta = me && typeof TANK_BARRELS !== 'undefined' ? (TANK_BARRELS.find((b) => b.id === save.tankBarrel) || TANK_BARRELS[0]) : null;
+        rect(0, -bw / 2, end, bw, 3, barMeta ? barMeta.col : '#b4cbd6', ink, 2);
+        rect(end - 6, -bw / 2 - 2, 9, bw + 4, 2, me ? (barMeta && barMeta.id !== 'classic' ? barMeta.tip : (SHELL_TYPES[selectedShell]?.color || paint[0])) : paint[0], ink);
         if (o.kick > 0.63) circle(end + 7, 0, 7, '#fff291');
       }
     });
@@ -1041,7 +1066,15 @@ function tank(o) {
       const topId = save.tankTopper || 'none';
       if (topId === 'crown') text('👑', 0, -22, 16, '#ffd700', '#4f2a10');
       else if (topId === 'bow') text('🎀', 0, -21, 15, '#f472b6', '#4f2a10');
-      else if (topId === 'propeller') {
+      else if (topId === 'cat') text('🐱', 0, -21, 15, '#fff', '#4f2a10');
+      else if (topId === 'grad') text('🎓', 0, -22, 15, '#fff', '#4f2a10');
+      else if (topId === 'star') text('⭐', 0, -22, 15, '#fde047', '#4f2a10');
+      else if (topId === 'radar') {
+        local(point(0, -18), t * 9, () => {
+          line(-8, 0, 8, 0, '#38bdf8', 2.4);
+          circle(0, 0, 3, '#ef4444', ink, 1.2);
+        });
+      } else if (topId === 'propeller') {
         local(point(0, -18), t * 18, () => {
           rect(-14, -2.2, 28, 4.4, 2.2, '#fde047', ink, 1.5);
           circle(0, 0, 3.2, '#ef4444', ink, 1.4);
@@ -1352,9 +1385,13 @@ function draw() {
         const col = f.trail === 'rainbow' ? `hsla(${f.hue || 0}, 92%, 58%, 0.72)`
           : f.trail === 'snow' ? 'rgba(186, 230, 253, 0.8)'
           : f.trail === 'fire' ? 'rgba(249, 115, 22, 0.75)'
+          : f.trail === 'sakura' ? 'rgba(244, 114, 182, 0.75)'
+          : f.trail === 'electric' ? 'rgba(56, 189, 248, 0.85)'
           : '#17453340';
         for (const y of [-17, 17]) rect(0, y, f.trail === 'fire' ? 8 : 5, 10, 2, col);
         if (f.trail === 'snow') circle(2, 0, 3, '#ffffffcc');
+        if (f.trail === 'sakura') circle(2, 0, 3.2, '#fbcfe8');
+        if (f.trail === 'electric') circle(0, 0, 4 * f.life, '#7dd3fc');
         if (f.trail === 'fire') circle(-4, 0, 5 * f.life, '#fde047');
       });
     } else {

@@ -422,7 +422,7 @@ function missionStep(dt) {
   for (const d of drops) {
     d.age += dt;
     const gap = dist(p, d);
-    if (gap < 130 + has(1) * 200 + (save.pal === 1 ? 220 : 0) + (save.tankTopper === 'unicorn' ? 120 : 0) || (d.cash && (d.age > 2.2 || clearTime))) {
+    if (gap < 130 + has(1) * 200 + (save.pal === 1 ? 220 : 0) + (save.tankFront === 'unicorn' || save.tankTopper === 'unicorn' ? 120 : 0) || (d.cash && (d.age > 2.2 || clearTime))) {
       Object.assign(d, shift(d, angle(d, p), Math.min(gap, dt * 560)));
     }
     if (gap < 36) {

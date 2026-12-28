@@ -114,6 +114,7 @@ function begin(withEnterAnim = false) {
   tankTrail = Array.from({ length: 14 }, (_, i) => ({ x: p.x - (withEnterAnim ? i * 6 : 0), y: p.y + (withEnterAnim ? 0 : i * 6), body: p.body }));
   if (save.homes.includes(0)) p.shield = 6;
   if (save.tankTopper === 'flag') p.shield = (p.shield || 0) + 3;
+  if (save.tankFront === 'energy') p.shield = (p.shield || 0) + 2;
   if (save.homes.includes(4)) p.charge = 50;
 
   stageTransition = withEnterAnim
@@ -431,7 +432,8 @@ function consumePaidShell(power) {
 
 function hurt(d) {
   if (p.immune > 0 || p.shield > 0 || clearTime || poemStage || gateOpen) return;
-  const dmg = Math.max(4, d - 2 * has(2) - (save.tankTopper === 'bumper' ? 2 : 0));
+  const frontArmor = save.tankFront || (save.tankTopper === 'bumper' ? 'bumper' : 'none');
+  const dmg = Math.max(4, d - 2 * has(2) - (frontArmor === 'bumper' || frontArmor === 'shark' ? 2 : 0));
   p.hp = Math.max(0, p.hp - dmg);
   p.immune = 0.95;
   p.hurtFlash = 0.28;
@@ -528,7 +530,7 @@ function damage(e, power) {
   AUDIO.playSfx('sfx-boom', 0.85);
   AUDIO.playVoice(rand(['v-exact-1', 'v-exact-2', 'v-exact-3']), { cooldownMs: 2200 });
   label(e, `正好 ${e.max}！击破！`, '#ffdf49');
-  const coinBonus = enemyKillReward(save.n, e.boss) * (1 + has(6)) + (save.tankTopper === 'crown' ? 10 : 0);
+  const coinBonus = enemyKillReward(save.n, e.boss) * (1 + has(6)) + (save.tankTopper === 'crown' || save.tankTopper === 'cat' ? 10 : 0);
   drops.push({ ...point(e.x, e.y), cash: coinBonus, age: 0 });
   if (typeof spawnBillBurst === 'function') spawnBillBurst(e, coinBonus);
 
@@ -577,7 +579,7 @@ function playerStep(dt) {
   if (x || y) {
     p.body = Math.atan2(y, x);
     const spd = (212 + 26 * has(0) + (save.pal === 0 ? 22 : 0))
-      * (save.tankTopper === 'propeller' ? 1.12 : 1)
+      * (save.tankTopper === 'propeller' ? 1.12 : save.tankTopper === 'star' ? 1.08 : 1)
       * ((p.chill || 0) > 0 ? 0.62 : 1);
     const ox = p.x, oy = p.y;
     move(p, p.body, dt * spd * Math.min(1, Math.hypot(x, y)));

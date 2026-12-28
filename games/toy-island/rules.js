@@ -341,6 +341,50 @@ const PARK_DECORS = [
   { id: 'wishtree',   icon: '✨', name: '星空许愿树',   price: 800,  x: 560,  y: 495,  desc: '点我摇落发光金叶掉幸运零花钱' },
 ];
 
+// 🧱 自由沙盒装扮纯规则：兼容老存档、允许同款重复摆放、支持自选位置校验与半价拆除回收！
+function normalizePlacedDecors(placedDecors, legacyIds = []) {
+  if (Array.isArray(placedDecors)) {
+    return placedDecors
+      .filter((it) => it && PARK_DECORS.some((d) => d.id === it.id))
+      .map((it, idx) => {
+        const meta = PARK_DECORS.find((d) => d.id === it.id);
+        return {
+          uid: it.uid || `dec_${idx}_${it.id}`,
+          id: it.id,
+          x: Number.isFinite(Number(it.x)) ? Math.round(Number(it.x)) : meta.x,
+          y: Number.isFinite(Number(it.y)) ? Math.round(Number(it.y)) : meta.y,
+        };
+      });
+  }
+  const out = [];
+  for (const id of (Array.isArray(legacyIds) ? legacyIds : [])) {
+    const meta = PARK_DECORS.find((d) => d.id === id);
+    if (meta) out.push({ uid: `legacy_${id}`, id: meta.id, x: meta.x, y: meta.y });
+  }
+  return out;
+}
+
+function decorRefundAmount(decorId) {
+  const meta = PARK_DECORS.find((d) => d.id === decorId);
+  if (!meta) return 0;
+  return Math.max(10, Math.floor(meta.price / 2));
+}
+
+function isValidDecorSpot(decorId, x, y, buildings = BASE_BUILDINGS, props = []) {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+  if (x < 230 || x > 1970 || y < 170 || y > 1100) return false;
+  const inLake = Math.pow((x - 1480) / 165, 2) + Math.pow((y - 560) / 102, 2) <= 1;
+  if (decorId === 'duckboat') return inLake;
+  if (inLake) return false;
+  for (const b of (buildings || [])) {
+    if (Math.hypot(x - b.x, y - b.y) < 76) return false;
+  }
+  for (const pr of (props || [])) {
+    if (Math.hypot(x - pr.x, y - pr.y) < 66) return false;
+  }
+  return true;
+}
+
 // 🏦 金币银行：小猪存钱罐 20% 成长利息（按 1 元向上取整，直观演示“钱生钱”）
 function calcBankInterest(principalFen) {
   const p = Math.max(0, Math.round(Number(principalFen) || 0));
@@ -1002,7 +1046,7 @@ function checkSortChoice(item, boxId) {
   return Boolean(item && item.box === boxId);
 }
 
-// 8 套坦克涂装 + 6 款战场实体顶饰（带实战小加成！）+ 4 款履带与炮火特效
+// 🛠️ 坦克 6 大改装部位（共 43 款实体配件，全部带进真实战场渲染并附带小加成！）
 const TANK_SKINS = [
   { id: 0, name: '蓝星',   price: 0,   body: '#209deb', top: '#69d5ff', star: '#fff599' },
   { id: 1, name: '金龙',   price: 300, body: '#d97706', top: '#fcd34d', star: '#fffbeb' },
@@ -1012,24 +1056,57 @@ const TANK_SKINS = [
   { id: 5, name: '冰晶蓝', price: 600, body: '#0284c7', top: '#bae6fd', star: '#ffffff' },
   { id: 6, name: '烈焰红', price: 600, body: '#dc2626', top: '#fca5a5', star: '#fde047' },
   { id: 7, name: '黑金甲', price: 800, body: '#1e293b', top: '#fbbf24', star: '#fef08a' },
+  { id: 8, name: '薄荷绿', price: 400, body: '#10b981', top: '#a7f3d0', star: '#fef9c3' },
+  { id: 9, name: '彩虹霓', price: 900, body: '#f43f5e', top: '#fde047', star: '#38bdf8' },
 ];
 
 const TANK_TOPPERS = [
-  { id: 'none',      icon: '🚫', name: '经典无顶饰',   price: 0,   perk: '原装轻便炮塔' },
-  { id: 'crown',     icon: '👑', name: '黄金小皇冠',   price: 300, perk: '击破敌车额外 +1角' },
-  { id: 'bow',       icon: '🎀', name: '粉红蝴蝶结',   price: 300, perk: '开炮冒粉红爱心火花' },
-  { id: 'propeller', icon: '🚁', name: '旋转竹蜻蜓',   price: 400, perk: '坦克移速 +12%' },
-  { id: 'bumper',    icon: '🛡️', name: '黄铜防撞杠',   price: 400, perk: '受击减伤 2 点' },
-  { id: 'flag',      icon: '🚩', name: '迎风小红旗',   price: 500, perk: '开局多 3 秒护盾' },
-  { id: 'unicorn',   icon: '🦄', name: '彩虹独角兽角', price: 600, perk: '吸钱磁铁范围 +120' },
+  { id: 'none',      icon: '🚫', name: '经典顶盖',   price: 0,   perk: '原装轻便炮塔' },
+  { id: 'crown',     icon: '👑', name: '黄金皇冠',   price: 300, perk: '击破敌车额外 +1角' },
+  { id: 'bow',       icon: '🎀', name: '粉蝴蝶结',   price: 300, perk: '开炮冒粉红爱心火花' },
+  { id: 'propeller', icon: '🚁', name: '竹蜻蜓桨',   price: 400, perk: '坦克移速 +12%' },
+  { id: 'flag',      icon: '🚩', name: '迎风战旗',   price: 500, perk: '开局多 3 秒护盾' },
+  { id: 'cat',       icon: '🐱', name: '招财猫耳',   price: 400, perk: '击破敌车额外 +1角' },
+  { id: 'radar',     icon: '📡', name: '雷达天线',   price: 500, perk: '高速旋转雷达侦察' },
+  { id: 'grad',      icon: '🎓', name: '小博士帽',   price: 500, perk: '智慧光环闪耀炮塔' },
+  { id: 'star',      icon: '⭐', name: '幸运星冠',   price: 600, perk: '移速 +8% · 闪亮星光' },
+];
+
+const TANK_BARRELS = [
+  { id: 'classic', icon: '🔩', name: '经典钢炮',   price: 0,   col: '#b4cbd6', tip: '#209deb', perk: '结实耐用标准炮管' },
+  { id: 'trumpet', icon: '🎺', name: '黄金喇叭炮', price: 400, col: '#fbbf24', tip: '#d97706', perk: '黄铜喇叭口超拉风' },
+  { id: 'candy',   icon: '🍬', name: '糖果拐杖炮', price: 400, col: '#f472b6', tip: '#ffffff', perk: '粉白甜心糖果炮管' },
+  { id: 'dragon',  icon: '🐉', name: '青龙双管炮', price: 600, col: '#10b981', tip: '#fde047', perk: '霸气双管龙纹造型' },
+  { id: 'bolt',    icon: '⚡', name: '闪电能量炮', price: 600, col: '#38bdf8', tip: '#fde047', perk: '充能发光电弧炮管' },
+  { id: 'bubble',  icon: '🫧', name: '彩虹泡泡炮', price: 500, col: '#a855f7', tip: '#60efff', perk: '梦幻七彩光环炮口' },
+];
+
+const TANK_FRONTS = [
+  { id: 'none',    icon: '➖', name: '原装车头',   price: 0,   perk: '标准轻巧装甲' },
+  { id: 'bumper',  icon: '🛡️', name: '黄铜防撞杠', price: 400, perk: '受击减伤 2 点' },
+  { id: 'unicorn', icon: '🦄', name: '独角兽尖角', price: 600, perk: '吸钱磁铁范围 +120' },
+  { id: 'shark',   icon: '🦈', name: '鲨鱼大钢牙', price: 500, perk: '凶萌鲨鱼齿减伤 2' },
+  { id: 'dozer',   icon: '🚜', name: '推土机金铲', price: 500, perk: '车头巨型黄金铲斗' },
+  { id: 'energy',  icon: '⚡', name: '能量护盾杠', price: 700, perk: '开局多 2 秒护盾' },
+];
+
+const TANK_DECALS = [
+  { id: 'none',  icon: '⬜', name: '无贴花',   price: 0,   perk: '简洁纯色车身' },
+  { id: 'star',  icon: '⭐', name: '金星徽章', price: 200, perk: '闪耀五角星涂鸦' },
+  { id: 'bolt',  icon: '⚡', name: '雷电条纹', price: 300, perk: '炫酷金色闪电纹' },
+  { id: 'heart', icon: '❤️', name: '爱心贴纸', price: 300, perk: '暖心红心贴花' },
+  { id: 'flame', icon: '🔥', name: '烈焰涂鸦', price: 400, perk: '疾速火焰拉花' },
+  { id: 'paw',   icon: '🐾', name: '萌爪印记', price: 300, perk: '小动物可爱爪印' },
 ];
 
 const TANK_TRAILS = [
-  { id: 'none',    icon: '🐾', name: '经典履带印', price: 0,   perk: '经典泥土车辙' },
-  { id: 'rainbow', icon: '🌈', name: '彩虹履带印', price: 300, perk: '驶过留下七彩车辙' },
-  { id: 'star',    icon: '⭐', name: '星光炮火尾', price: 400, perk: '开炮飞散金色星光' },
-  { id: 'snow',    icon: '❄️', name: '冰雪雪花迹', price: 400, perk: '行驶飘落晶莹雪花' },
-  { id: 'fire',    icon: '🔥', name: '火箭烈焰尾', price: 500, perk: '高速喷出炫酷尾焰' },
+  { id: 'none',     icon: '🐾', name: '经典车辙',   price: 0,   perk: '经典泥土车辙' },
+  { id: 'rainbow',  icon: '🌈', name: '彩虹履带印', price: 300, perk: '驶过留下七彩车辙' },
+  { id: 'star',     icon: '⭐', name: '星光炮火尾', price: 400, perk: '开炮飞散金色星光' },
+  { id: 'snow',     icon: '❄️', name: '冰雪雪花迹', price: 400, perk: '行驶飘落晶莹雪花' },
+  { id: 'fire',     icon: '🔥', name: '火箭烈焰尾', price: 500, perk: '高速喷出炫酷尾焰' },
+  { id: 'sakura',   icon: '🌸', name: '樱花瓣尾迹', price: 400, perk: '行驶飘落粉色樱花' },
+  { id: 'electric', icon: '⚡', name: '蓝色电光尾', price: 600, perk: '行驶噼啪蓝色电弧' },
 ];
 
 const PARK_MAX_VISIBLE = 12;
@@ -1759,6 +1836,9 @@ if (typeof module !== 'undefined') {
     generateClawRound,
     PET_HATS,
     PARK_DECORS,
+    normalizePlacedDecors,
+    decorRefundAmount,
+    isValidDecorSpot,
     calcBankInterest,
     accrueBankOnStageClear,
     GREENHOUSE_PLANTS,
@@ -1788,6 +1868,9 @@ if (typeof module !== 'undefined') {
     checkSortChoice,
     TANK_SKINS,
     TANK_TOPPERS,
+    TANK_BARRELS,
+    TANK_FRONTS,
+    TANK_DECALS,
     TANK_TRAILS,
     PARK_MAX_VISIBLE,
     normalizeParkAnimal,

@@ -247,6 +247,11 @@ const BASE_PARK = (() => {
           wait: isNewEvolved ? 3.2 : Math.random() * 1.4,
           hop: isNewEvolved ? 1.0 : (existing ? 0.5 : 0),
           evolvePop: isNewEvolved ? 1.0 : 0,
+          pose: isNewEvolved ? 'cheer' : null,
+          poseTimer: isNewEvolved ? 3.0 : 0,
+          greetCd: 3 + Math.random() * 5,
+          snack: null,
+          dir: 1,
           moodCd: 2 + Math.random() * 4,
           wish: i < 2 ? pickAnimalWish(save.homes) : null,
           wishCd: 5 + Math.random() * 7,
@@ -563,6 +568,9 @@ const BASE_PARK = (() => {
         spawnConfetti(d.x + ox, d.y + oy, 22);
         spawnRing(d.x + ox, d.y + oy, col);
       }
+      for (const sp of sprites) {
+        if (!sp.activity && Math.hypot(sp.x - d.x, sp.y - d.y) < 260) { sp.pose = 'cheer'; sp.poseTimer = 2.4; sp.wait = 2.4; }
+      }
       spawnGlyph(d.x, d.y - 45, '🎆 烟花绽放!');
     } else if (d.id === 'carousel') {
       [0, 2, 4].forEach((n, i) => setTimeout(() => AUDIO.playNote(MUSIC_NOTES[n].freq, 0.25), i * 110));
@@ -571,7 +579,7 @@ const BASE_PARK = (() => {
     } else if (d.id === 'trampoline') {
       AUDIO.playSfx('sfx-bounce', 0.72);
       for (const s of sprites) {
-        if (Math.hypot(s.x - d.x, s.y - d.y) < 160) { s.hop = 1.6; s.moodTimer = 2.0; s.mood = '😆'; }
+        if (Math.hypot(s.x - d.x, s.y - d.y) < 160) { s.hop = 1.6; s.pose = 'cheer'; s.poseTimer = 2.0; s.wait = 2.0; }
       }
       spawnGlyph(d.x, d.y - 36, '🎪 跳好高!');
     } else if (d.id === 'slide') {
@@ -580,6 +588,9 @@ const BASE_PARK = (() => {
       spawnGlyph(d.x, d.y - 26, '🎢 咻—滑下来啦!');
     } else if (d.id === 'icecream') {
       [4, 2, 0].forEach((n, i) => setTimeout(() => AUDIO.playNote(MUSIC_NOTES[n].freq, 0.22), i * 95));
+      for (const sp of sprites) {
+        if (!sp.activity && Math.hypot(sp.x - d.x, sp.y - d.y) < 260) { sp.pose = 'eat'; sp.snack = '🍦'; sp.poseTimer = 2.8; sp.wait = 2.8; }
+      }
       if (sprites[0]) rewardPetActivity(sprites[0], 'decor', true);
       spawnGlyph(d.x, d.y - 32, '🍦 请大家吃甜筒!');
     } else if (d.id === 'wishtree') {
@@ -1055,24 +1066,49 @@ const BASE_PARK = (() => {
           }
         }
       } else {
+        s.greetCd = Math.max(0, (s.greetCd || 0) - dt);
+        if (s.poseTimer > 0) {
+          s.poseTimer -= dt;
+          if (s.poseTimer <= 0) { s.pose = null; s.snack = null; }
+        }
         if (s.moodCd <= 0) {
           s.moodCd = 4 + Math.random() * 5;
-          if (!s.wish) spawnGlyph(s.x, s.y - 10, moodGlyphs[Math.floor(Math.random() * moodGlyphs.length)]);
+          if (!s.wish && !s.pose) spawnGlyph(s.x, s.y - 10, moodGlyphs[Math.floor(Math.random() * moodGlyphs.length)]);
         }
         if (s.wait > 0) {
           s.wait -= dt;
         } else {
-          const dx = s.tx - s.x, dy = s.ty - s.y;
-          const d = Math.hypot(dx, dy);
-          if (d < 10) {
-            s.wait = 0.9 + Math.random() * 2;
-            const nxt = pickMeadowSpot();
-            s.tx = nxt.x; s.ty = nxt.y;
+          // 🐾 草地偶遇：两只自由闲逛的小动物擦肩时停下面对面挥手打招呼！
+          if (!s.pose && s.greetCd <= 0) {
+            const peer = sprites.find((o) => o !== s && !o.activity && !o.pose && (o.greetCd || 0) <= 0 && Math.hypot(o.x - s.x, o.y - s.y) < 68);
+            if (peer) {
+              s.dir = peer.x >= s.x ? 1 : -1;
+              peer.dir = -s.dir;
+              s.pose = peer.pose = 'wave';
+              s.poseTimer = peer.poseTimer = 1.7;
+              s.wait = peer.wait = 1.7;
+              s.greetCd = peer.greetCd = 14;
+              spawnGlyph((s.x + peer.x) / 2, Math.min(s.y, peer.y) - 24, '❤️');
+            }
+          }
+          if (s.wait > 0) {
+            // 刚停下来打招呼，本帧不再往前走
           } else {
-            const speed = s.hop > 0 ? 110 : 62;
-            if (Math.abs(dx) > 1) s.dir = dx < 0 ? -1 : 1;
-            s.x += (dx / d) * speed * dt;
-            s.y += (dy / d) * speed * dt;
+            const dx = s.tx - s.x, dy = s.ty - s.y;
+            const d = Math.hypot(dx, dy);
+            if (d < 10) {
+              s.wait = 1.4 + Math.random() * 2.2;
+              const rAct = Math.random();
+              if (rAct < 0.25) { s.pose = 'sleep'; s.poseTimer = s.wait; }
+              else if (rAct < 0.5) { s.pose = 'eat'; s.poseTimer = s.wait; }
+              const nxt = pickMeadowSpot();
+              s.tx = nxt.x; s.ty = nxt.y;
+            } else {
+              const speed = s.hop > 0 ? 110 : 62;
+              if (Math.abs(dx) > 1) s.dir = dx < 0 ? -1 : 1;
+              s.x += (dx / d) * speed * dt;
+              s.y += (dy / d) * speed * dt;
+            }
           }
         }
       }
@@ -1747,7 +1783,10 @@ const BASE_PARK = (() => {
       } else {
         ledSprite = hitAnimal;
         hitAnimal.activity = null;
-        hitAnimal.hop = 0.65;
+        hitAnimal.hop = 0.45;
+        hitAnimal.pose = 'wave';
+        hitAnimal.poseTimer = 1.4;
+        hitAnimal.wait = 1.4;
         AUDIO.playSfx('sfx-select', 0.7);
         AUDIO.playVoice('v-pet-lead', { cooldownMs: 5000 });
         spawnGlyph(hitAnimal.x, hitAnimal.y - 20, hitAnimal.wish ? `${hitAnimal.wish.icon} 带我去!` : '🐾 牵手!');
@@ -2056,8 +2095,34 @@ const BASE_PARK = (() => {
     });
   }
 
+  function demoSixActions() {
+    // 6 动作同屏展示：走路、挥手打招呼、划水游泳、趴下打盹、捧点心吃、举爪欢呼跳
+    const specs = [
+      { x: 755,  y: 615, pose: 'walk',  tag: '🚶 走路',   dir: 1 },
+      { x: 880,  y: 615, pose: 'wave',  tag: '👋 打招呼', dir: 1 },
+      { x: 1005, y: 615, pose: 'eat',   tag: '😋 吃点心', dir: 1, snack: '🍦' },
+      { x: 1130, y: 615, pose: 'sleep', tag: '😴 打盹',   dir: 1 },
+      { x: 1255, y: 615, pose: 'cheer', tag: '🎉 欢呼跳', dir: 1 },
+      { x: 1410, y: 565, pose: 'swim',  tag: '🏊 划水游', dir: -1 },
+    ];
+    sprites.slice(0, 6).forEach((s, i) => {
+      const sp = specs[i];
+      s.x = sp.x; s.y = sp.y;
+      s.tx = sp.pose === 'walk' ? sp.x + 220 : sp.x;
+      s.ty = sp.y;
+      s.wait = sp.pose === 'walk' ? 0 : 9;
+      s.pose = sp.pose;
+      s.poseTimer = 9;
+      s.snack = sp.snack || null;
+      s.dir = sp.dir;
+      s.demoTag = sp.tag;
+      s.activity = null;
+      s.wish = null;
+    });
+  }
+
   return {
-    open, stopLoop, panTo, demoActivities, demoLineup,
+    open, stopLoop, panTo, demoActivities, demoLineup, demoSixActions,
     dropOffAnimals, openFeedGame, openSortGame, openBankModal, openGreenhouseModal, openClockGame, openPatternGame, openMusicGame, openClawMachine, openHatShop, openDecorShop, openCodex, openSkinModal, triggerEvolve, blowBubbles,
   };
 })();

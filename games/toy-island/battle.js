@@ -989,8 +989,8 @@ function tick(dt) {
     return;
   }
 
-  // 每小局独立倒计时（古诗靶场 / 石拱门已开 / 选帮手期间自动冻结）
-  if (!poemStage && !gateOpen && !clearTime && countdown < 0) {
+  // 每小局独立倒计时（古诗靶场 / 石拱门已开 / 营救小动物 / 选帮手期间自动冻结）
+  if (!poemStage && !gateOpen && !clearTime && !rescueMission && countdown < 0) {
     timeLeft = Math.max(0, timeLeft - dt);
     if (timeLeft <= 20 && !lowTimeWarned) {
       lowTimeWarned = true;

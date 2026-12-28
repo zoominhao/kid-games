@@ -465,13 +465,13 @@ function completeAnimalWish(animal, wishId, actionId) {
   };
 }
 
-// 每小波清完按表盘剩余倒计时发额外「⚡ 速通真钱奖」（适配 80s 起倒计时）
+// 每小波清完按表盘剩余倒计时发额外「⚡ 速通真钱奖」（适配 100s 起倒计时）
 function waveTimeBonus(remainingSec) {
   const s = Math.max(0, Math.floor(Number(remainingSec) || 0));
-  if (s >= 55) return { cash: 100, label: '⚡ 闪电速通奖' };
-  if (s >= 38) return { cash: 50,  label: '🚀 神速通关奖' };
-  if (s >= 20) return { cash: 30,  label: '⏱️ 时间奖励' };
-  if (s >= 8)  return { cash: 10,  label: '⏱️ 时间奖励' };
+  if (s >= 70) return { cash: 100, label: '⚡ 闪电速通奖' };
+  if (s >= 50) return { cash: 50,  label: '🚀 神速通关奖' };
+  if (s >= 30) return { cash: 30,  label: '⏱️ 时间奖励' };
+  if (s >= 10) return { cash: 10,  label: '⏱️ 时间奖励' };
   return { cash: 0, label: '' };
 }
 
@@ -1586,11 +1586,11 @@ function sceneForStage(n) {
   return SCENES[SCENE_KEYS[(Math.max(1, n) - 1) % SCENE_KEYS.length]] || SCENES.sunny;
 }
 
-// 每一小局独立倒计时（秒）：从 80 秒起温和收紧（有节奏压迫感，又足够小孩思考凑数）
+// 每一小局独立倒计时（秒）：从 100 秒起温和递增（给足小朋友思考凑数和躲避的时间）
 function waveTimeLimit(stageNum, waveNum = 1, isBoss = false) {
-  const tierBase = stageNum <= 2 ? 80 : stageNum <= 5 ? 95 : stageNum <= 8 ? 110 : 125;
+  const tierBase = stageNum <= 2 ? 100 : stageNum <= 5 ? 115 : stageNum <= 8 ? 130 : 145;
   const w = Math.max(1, Math.min(3, waveNum));
-  if (isBoss && w === 3) return tierBase + 40;
+  if (isBoss && w === 3) return tierBase + 45;
   return tierBase + (w - 1) * 10;
 }
 

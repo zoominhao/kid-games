@@ -530,7 +530,7 @@ function hud() {
   if (timerEl && timerTxt) {
     timerEl.style.display = poemStage ? 'none' : '';
     timerTxt.textContent = formatTimer(timeLeft);
-    timerEl.classList.toggle('urgent', !poemStage && timeLeft <= 20);
+    timerEl.classList.toggle('urgent', !poemStage && !rescueMission && timeLeft <= 20);
   }
 
   const rackEl = $('rack');

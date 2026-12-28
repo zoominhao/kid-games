@@ -1058,6 +1058,23 @@ p {
   box-shadow: 0 6px 18px rgba(45, 22, 8, 0.22);
 }
 
+.codex-portrait {
+  display: block;
+  width: 78px;
+  height: 64px;
+  margin: 0 auto 2px;
+}
+
+.evo-route-5 {
+  font-size: 11px;
+  gap: 1.5px;
+  padding: 2px 5px;
+}
+
+.evo-route-5 i {
+  font-size: 9px;
+}
+
 .checkout-summary {
   background: #f5e6c0;
   border: 2.5px dashed #b5743a;

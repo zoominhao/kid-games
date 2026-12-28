@@ -21,6 +21,11 @@ const PARK_ANIMALS_ART = (() => {
     '🦁': { body: '#f59e0b', belly: '#fef3c7', ear: 'round',   earIn: '#d97706', tail: 'lion',    nose: '#7c2d12', lion: true, gait: 'walk', fav: '🍗' },
     '🦒': { body: '#fcd34d', belly: '#fef9c3', ear: 'giraffe', tail: 'wag',      nose: '#7c2d12', giraffe: true, gait: 'walk', fav: '🍃' },
     '🦆': { body: '#fde047', belly: '#fef9c3', ear: 'none',    tail: 'stub',     nose: '#f97316', duck: true, gait: 'waddle', fav: '🍓' },
+    '🐲': { body: '#22c55e', belly: '#fef08a', ear: 'dragon',  tail: 'dragon',   nose: '#15803d', cheek: '#fca5a5', dragon: true, gait: 'walk', fav: '🍎' },
+    '🐥': { body: '#fde047', belly: '#fef9c3', ear: 'chick',   tail: 'stub',     nose: '#f97316', chick: true, gait: 'waddle', fav: '🌽' },
+    '🐘': { body: '#94a3b8', belly: '#e2e8f0', ear: 'elephant', tail: 'wag',     nose: '#64748b', elephant: true, gait: 'walk', fav: '🍌' },
+    '🦉': { body: '#9a5828', belly: '#fef3c7', ear: 'owl',     tail: 'stub',     nose: '#f59e0b', owl: true, gait: 'waddle', fav: '🍓' },
+    '🦌': { body: '#d97706', belly: '#fef3c7', ear: 'deer',    tail: 'puff',     nose: '#3f220f', deer: true, gait: 'hop', fav: '🥕' },
   };
 
   const TIER_META = [
@@ -148,6 +153,12 @@ const PARK_ANIMALS_ART = (() => {
         ctx.strokeStyle = rc; ctx.lineWidth = 3; ctx.lineCap = 'round';
         ctx.beginPath(); ctx.moveTo(-14, 1 + i * 2); ctx.quadraticCurveTo(-24, 3 + tailWag * 3 + i * 2, -26, 9 + i); ctx.stroke();
       });
+    } else if (sp.tail === 'dragon') {
+      ctx.save(); ctx.translate(-15, 4); ctx.rotate(-0.3 + tailWag * 0.3);
+      ctx.strokeStyle = '#16a34a'; ctx.lineWidth = 4.5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-12, -5); ctx.stroke();
+      ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.moveTo(-12, -8); ctx.lineTo(-17, -5); ctx.lineTo(-12, -2); ctx.closePath(); ctx.fill();
+      ctx.restore();
     }
 
     // 2b. 3~5 阶贴身披风与 4~5 阶扇动小翅膀
@@ -180,7 +191,7 @@ const PARK_ANIMALS_ART = (() => {
       rRect(ctx, -11, 7, 6.5, 10, 3, legCol, INK, 1.8);
     } else if (!isSwim) {
       const l1 = stride * 5.2, l2 = -stride * 5.2;
-      if (sp.penguin || sp.duck) {
+      if (sp.penguin || sp.duck || sp.chick || sp.owl) {
         ell(ctx, -5 + l1 * 0.6, 14, 5, 3, '#f97316', INK, 1.6);
         ell(ctx, 5 + l2 * 0.6, 14, 5, 3, '#f97316', INK, 1.6);
       } else {
@@ -191,12 +202,12 @@ const PARK_ANIMALS_ART = (() => {
 
     // 2d. 躯干 + 柔软肚皮
     const bodyRy = isSleep ? 9 : 11;
-    if (sp.penguin) {
-      ell(ctx, 0, isSleep ? 4 : 1, 13, isSleep ? 11 : 15, sp.body, INK, 2.2);
-      ell(ctx, 2, isSleep ? 5 : 3, 8.5, isSleep ? 7.5 : 11, sp.belly, '', 0);
+    if (sp.penguin || sp.owl || sp.chick) {
+      ell(ctx, 0, isSleep ? 4 : 1, sp.chick ? 12 : 13, isSleep ? 10 : (sp.chick ? 12 : 15), sp.body, INK, 2.2);
+      ell(ctx, 2, isSleep ? 5 : 3, 8, isSleep ? 6.5 : (sp.chick ? 8 : 11), sp.belly, '', 0);
       ctx.save(); ctx.translate(-8, 0);
       ctx.rotate(isWave ? -1.8 + Math.sin(nowSec * 14) * 0.4 : isCheer ? -2.2 : 0.3 + stride * 0.25);
-      ell(ctx, -3, 3, 4, 8, '#1e293b', INK, 1.6);
+      ell(ctx, -3, 3, 4, 7.5, sp.owl ? '#7c4a21' : sp.chick ? '#facc15' : '#1e293b', INK, 1.6);
       ctx.restore();
     } else if (sp.giraffe) {
       ell(ctx, -2, 4, 15, bodyRy, sp.body, INK, 2.1);
@@ -209,6 +220,15 @@ const PARK_ANIMALS_ART = (() => {
         ctx.strokeStyle = sp.stripes; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(-6, -5); ctx.lineTo(-4, 0); ctx.moveTo(0, -6); ctx.lineTo(1, -1); ctx.stroke();
       }
+      if (sp.deer) {
+        circ(ctx, -7, 0, 2.2, '#fef9c3'); circ(ctx, -1, -2, 2.2, '#fef9c3'); circ(ctx, 4, 1, 2, '#fef9c3');
+      }
+      if (sp.dragon) {
+        // 小龙背部金色棘刺与萌萌小翼
+        for (const sx of [-9, -3, 3]) {
+          ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.moveTo(sx - 2.5, -5); ctx.lineTo(sx, -11); ctx.lineTo(sx + 2.5, -5); ctx.closePath(); ctx.fill();
+        }
+      }
     }
 
     // 2e. 近侧腿 & 专属前爪动作（挥手 / 划水 / 捧食物 / 欢呼举爪 / 走路！）
@@ -219,7 +239,6 @@ const PARK_ANIMALS_ART = (() => {
       ctx.restore();
     } else if (isWave) {
       rRect(ctx, -7, 8, 6.5, 10.5, 3, legCol, INK, 1.8);
-      // 右前爪高高举起左右摆动打招呼！
       ctx.save(); ctx.translate(10, 0); ctx.rotate(-2.25 + Math.sin(nowSec * 15 + s.phase) * 0.45);
       rRect(ctx, -3, 0, 6.2, 12, 3, legCol, INK, 1.8);
       ctx.restore();
@@ -230,13 +249,12 @@ const PARK_ANIMALS_ART = (() => {
       ctx.restore();
     } else if (isEat) {
       rRect(ctx, -7, 8, 6.5, 10.5, 3, legCol, INK, 1.8);
-      // 前爪捧着点心送到嘴边！
       const chew = Math.sin(nowSec * 12 + s.phase) * 1.8;
       ctx.save(); ctx.translate(10, 2); ctx.rotate(-1.25);
       rRect(ctx, -3, 0, 6, 10, 3, legCol, INK, 1.7);
       ctx.restore();
       txt(ctx, s.snack || sp.fav || '🍓', 20, -1 + chew, 13, '#fff', '');
-    } else if (!isSleep && !sp.penguin && !sp.duck) {
+    } else if (!isSleep && !sp.penguin && !sp.duck && !sp.chick && !sp.owl) {
       const l1 = stride * 5.2, l2 = -stride * 5.2;
       rRect(ctx, -7 + l1, 8, 6.5, 10.5, 3, legCol, INK, 1.8);
       rRect(ctx, 8 + l2, 8, 6.5, 10.5, 3, legCol, INK, 1.8);
@@ -249,9 +267,9 @@ const PARK_ANIMALS_ART = (() => {
     }
 
     // 2f. 头部与表情（走路眨眼 / 打招呼&欢呼弯弯笑眼 / 打盹闭眼 / 吃东西张嘴咀嚼！）
-    const hx = sp.penguin ? 1 : sp.giraffe ? 9 : 11;
-    const hy = (sp.penguin ? -10 : sp.giraffe ? -20 : -7) + (isSleep ? 5 : 0) + (isEat ? Math.sin(nowSec * 12) * 1.2 : 0);
-    const hr = sp.penguin ? 10.5 : sp.giraffe ? 9.5 : 11.5;
+    const hx = (sp.penguin || sp.owl || sp.chick) ? 1 : sp.giraffe ? 9 : 11;
+    const hy = ((sp.penguin || sp.owl || sp.chick) ? -10 : sp.giraffe ? -20 : -7) + (isSleep ? 5 : 0) + (isEat ? Math.sin(nowSec * 12) * 1.2 : 0);
+    const hr = (sp.penguin || sp.owl || sp.chick) ? 10.5 : sp.giraffe ? 9.5 : 11.5;
 
     if (sp.lion) {
       for (let i = 0; i < 10; i++) {
@@ -290,6 +308,26 @@ const PARK_ANIMALS_ART = (() => {
       ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(hx - 3, hy - 8); ctx.lineTo(hx - 4, hy - 15); ctx.moveTo(hx + 3, hy - 8); ctx.lineTo(hx + 4, hy - 15); ctx.stroke();
       circ(ctx, hx - 4, hy - 16, 2.2, '#7c2d12'); circ(ctx, hx + 4, hy - 16, 2.2, '#7c2d12');
+    } else if (sp.ear === 'elephant') {
+      ell(ctx, hx - 10, hy, 7.5, 10, '#cbd5e1', INK, 1.8);
+      ell(ctx, hx - 10, hy, 4.2, 6, '#f9a8d4', '', 0);
+    } else if (sp.ear === 'dragon') {
+      ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(hx - 4, hy - 8); ctx.lineTo(hx - 8, hy - 17); ctx.moveTo(hx + 3, hy - 8); ctx.lineTo(hx + 6, hy - 17); ctx.stroke();
+    } else if (sp.ear === 'deer') {
+      ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(hx - 3, hy - 8); ctx.lineTo(hx - 7, hy - 18); ctx.moveTo(hx - 5, hy - 14); ctx.lineTo(hx - 10, hy - 16);
+      ctx.moveTo(hx + 4, hy - 8); ctx.lineTo(hx + 8, hy - 18); ctx.moveTo(hx + 6, hy - 14); ctx.lineTo(hx + 11, hy - 16);
+      ctx.stroke();
+    } else if (sp.ear === 'owl') {
+      for (const ox of [-7, 7]) {
+        ctx.fillStyle = '#7c4a21'; ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(hx + ox - 3, hy - 7); ctx.lineTo(hx + ox, hy - 15); ctx.lineTo(hx + ox + 3, hy - 7); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+    } else if (sp.ear === 'chick') {
+      circ(ctx, hx - 1, hy - 11, 3, '#ef4444', INK, 1.3);
+      circ(ctx, hx + 3, hy - 12, 3.2, '#ef4444', INK, 1.3);
     }
     ctx.restore();
 
@@ -347,7 +385,12 @@ const PARK_ANIMALS_ART = (() => {
     if (sp.pig) {
       ell(ctx, hx + 5, hy + 3, 5.2, 3.8, '#f472b6', INK, 1.5);
       circ(ctx, hx + 3.5, hy + 3, 1.1, '#7c2d12'); circ(ctx, hx + 6.5, hy + 3, 1.1, '#7c2d12');
-    } else if (sp.penguin || sp.duck) {
+    } else if (sp.elephant) {
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 5.5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(hx + 8, hy + 2); ctx.quadraticCurveTo(hx + 18, hy + 6, hx + 16, hy - 2); ctx.stroke();
+      ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(hx + 8, hy + 5); ctx.quadraticCurveTo(hx + 19, hy + 8, hx + 17, hy - 2); ctx.stroke();
+    } else if (sp.penguin || sp.duck || sp.chick || sp.owl) {
       ctx.fillStyle = '#f97316'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(hx + 6, hy + 1); ctx.lineTo(hx + 14, hy + 3.5); ctx.lineTo(hx + 6, hy + 6); ctx.closePath(); ctx.fill(); ctx.stroke();
     } else if (sp.bigNose) {
@@ -386,11 +429,13 @@ const PARK_ANIMALS_ART = (() => {
       txt(ctx, '✨', s.x + 20, baseY - 18, 12, '#fde047', '');
     }
 
-    // 4. 头顶清爽「5 档专属图案 + 数字」（无大圆圈）
-    const tm = TIER_META[lv];
-    const badgeY = baseY - (sp.giraffe ? 42 : 30) * sc;
-    rRect(ctx, s.x - 19, badgeY - 9, 38, 18, 9, tm.bg, tm.edge, 1.8);
-    txt(ctx, `${tm.sym}${tm.num}`, s.x, badgeY + 0.5, 11.5, tm.col, '');
+    // 4. 头顶清爽「5 档专属图案 + 数字」（无大圆圈；图鉴立绘可传 hideBadge 隐藏）
+    if (!opts.hideBadge) {
+      const tm = TIER_META[lv];
+      const badgeY = baseY - (sp.giraffe ? 42 : 30) * sc;
+      rRect(ctx, s.x - 19, badgeY - 9, 38, 18, 9, tm.bg, tm.edge, 1.8);
+      txt(ctx, `${tm.sym}${tm.num}`, s.x, badgeY + 0.5, 11.5, tm.col, '');
+    }
 
     if (s.demoTag) {
       rRect(ctx, s.x - 38, s.y + 26, 76, 20, 10, '#fffdf6', INK, 1.8);
@@ -400,3 +445,4 @@ const PARK_ANIMALS_ART = (() => {
 
   return { drawFullBodyAnimal, resolvePose, SPECIES, TIER_META };
 })();
+if (typeof module !== 'undefined') module.exports = PARK_ANIMALS_ART;

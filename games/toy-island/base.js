@@ -1451,30 +1451,50 @@ const BASE_PARK = (() => {
       if (tab === 'animals') {
         const tip = document.createElement('p');
         tip.className = 'codex-tip';
-        tip.textContent = '成长路线：🐾 宝宝(喂食/游玩满3次或3合1) → ⭐ 星星队长(满5次或3合1) → 👑 皇冠大明星(自动升星吐真钱)！';
+        tip.textContent = '成长路线：3只同级在祭坛手动合体升级（不自动合并）：🌱1 → ⭐2 → 💎3(吐1角) → 👑4(吐5角) → 🌈5(吐1元)！';
         panel.append(tip);
 
         const grid = document.createElement('div'); grid.className = 'codex-grid';
+        const tierSyms = ['🌱', '⭐', '💎', '👑', '🌈'];
         for (const item of animalList) {
           const card = document.createElement('div');
-          card.className = 'codex-card' + (item.totalRescued === 0 ? ' locked' : item.maxLv >= 3 ? ' crown' : '');
-          const s1 = item.maxLv >= 1 ? 'done' : '';
-          const s2 = item.maxLv >= 2 ? 'done' : '';
-          const s3 = item.maxLv >= 3 ? 'done' : '';
-          const expTxt = item.maxLv >= 3
-            ? `👑 ★${item.maxStars} · 吐${money(item.coinVal)}`
-            : item.maxLv > 0
-              ? `成长 ${item.exp}/${item.expNeed}`
-              : (item.isRare ? '🕹️ 抓娃娃解锁' : '⛺ 营救解锁');
-          card.innerHTML = `
-            <div class="codex-ico">${item.icon}</div>
+          card.className = 'codex-card' + (item.totalRescued === 0 ? ' locked' : item.maxLv >= 4 ? ' crown' : '');
+          const routeHtml = tierSyms
+            .map((sym, idx) => `<span class="${item.maxLv >= idx + 1 ? 'done' : ''}">${sym}</span>`)
+            .join('<i>→</i>');
+          const expTxt = item.maxLv >= 5
+            ? `🌈 5阶满级 · 吐${money(item.coinVal)}`
+            : item.maxLv >= 3
+              ? `${tierSyms[item.maxLv - 1]} ${item.maxLv}阶 · 吐${money(item.coinVal)}`
+              : item.maxLv > 0
+                ? `${tierSyms[item.maxLv - 1]} ${item.maxLv}阶 · 成长 ${item.exp}/${item.expNeed}`
+                : (item.isRare ? '🕹️ 抓娃娃解锁' : '⛺ 营救解锁');
+
+          // 用新版全身绘本小动物引擎直接画图鉴立绘，和草地长一模一样！
+          const portrait = document.createElement('canvas');
+          portrait.className = 'codex-portrait';
+          portrait.width = 156;
+          portrait.height = 128;
+          const pg = portrait.getContext('2d');
+          pg.setTransform(2, 0, 0, 2, 0, 0);
+          PARK_ANIMALS_ART.drawFullBodyAnimal(pg, {
+            icon: item.icon,
+            lv: Math.max(1, item.maxLv || 1),
+            x: 36,
+            y: item.icon === '🦒' ? 48 : 42,
+            dir: 1,
+            wait: 1,
+            phase: 0,
+            pose: item.maxLv >= 4 ? 'wave' : 'idle',
+          }, 0.4, { hideBadge: item.totalRescued === 0 });
+
+          card.append(portrait);
+          card.insertAdjacentHTML('beforeend', `
             <b class="codex-name">${item.name}</b>
-            <div class="evo-route" aria-label="成长路线">
-              <span class="${s1}">🐾</span><i>→</i><span class="${s2}">⭐</span><i>→</i><span class="${s3}">👑</span>
-            </div>
+            <div class="evo-route evo-route-5" aria-label="5阶成长路线">${routeHtml}</div>
             <small class="codex-coin">${expTxt}</small>
             <small class="codex-count">累计 ${item.totalRescued} 只</small>
-          `;
+          `);
           grid.append(card);
         }
         panel.append(grid);

@@ -38,8 +38,9 @@ const BASE_PARK = (() => {
   let parkFx = [];
   let decorFx = {};            // 🎡 12 处海岛场景设施的互动动画状态（按 uid 独立支持同款重复摆放！）
   let placingDecor = null;     // 📍 刚买好待自选位置摆放的装饰 { id, icon, name, price }
-  let removeDecorMode = false; // ✏️ 布置/拆除一体模式（拖本体挪位置 + 点红标半价退钱）
-  let dragDecor = null;        // ✋ 正在拖拽挪位置的已摆装饰 { item, origX, origY, ox, oy, valid }
+  let removeDecorMode = false; // 🖐️ 整理装饰模式（图标摇晃提示可拖 + 拖拽弹出底部大回收桶，绝不误删！）
+  let selectedDecorUid = null; // 整理模式下短点选中的单个装饰（仅它头顶弹出 🗑️ 回收钮）
+  let dragDecor = null;        // ✋ 正在拖拽的已摆装饰 { item, origX, origY, ox, oy, valid, moved, overTrash }
   let holdTimer = 0;           // 平时长按 0.35s 拎起已摆装饰计时器
   let decorUidSeq = 1;
   let wishTreeCd = 0;          // 许愿树掉落幸运星冷却，防原地无限刷钱
@@ -523,31 +524,105 @@ const BASE_PARK = (() => {
       txt(ctx, '✨ 许愿树', d.x, d.y + 42, 11.5, '#fff', '#4f2a10');
     }
 
-    if (removeDecorMode) {
+    if (removeDecorMode && selectedDecorUid === fxKey && !dragDecor) {
       const refund = decorRefundAmount(id);
       const pulse = Math.sin(nowSec * 8) * 2;
-      rRect(ctx, d.x - 46, d.y - 54 + pulse, 92, 24, 12, '#dc2626', '#fffdf6', 2.2);
-      txt(ctx, `♻️ 拆 +${money(refund)}`, d.x, d.y - 42 + pulse, 11.5, '#fff', '');
+      rRect(ctx, d.x - 52, d.y - 58 + pulse, 104, 26, 13, '#dc2626', '#fffdf6', 2.4);
+      txt(ctx, `🗑️ 回收 +${money(refund)}`, d.x, d.y - 45 + pulse, 11.5, '#fff', '');
     }
+  }
+
+  function recycleDecorByUid(uid) {
+    const list = ensurePlacedDecors();
+    const idx = list.findIndex((it) => it.uid === uid);
+    if (idx < 0) return false;
+    const removed = list.splice(idx, 1)[0];
+    const refund = decorRefundAmount(removed.id);
+    save.placedDecors = list;
+    save.cash += refund;
+    if (selectedDecorUid === uid) selectedDecorUid = null;
+    store();
+    AUDIO.playCoinSlot();
+    spawnConfetti(removed.x, removed.y, 22);
+    spawnGlyph(removed.x, removed.y - 16, `♻️ 回收 +${money(refund)}`);
+    notify(`🗑️ 已回收装饰，半价退回 ${money(refund)}！`);
+    if (list.length === 0) removeDecorMode = false;
+    updateBaseHeader();
+    hud();
+    return true;
   }
 
   function drawParkDecors(ctx, nowSec) {
     const list = ensurePlacedDecors();
-    for (const item of list) {
-      if (dragDecor && dragDecor.item === item) continue;
-      drawSingleDecor(ctx, item, item.uid, nowSec);
-    }
+    list.forEach((item, idx) => {
+      if (dragDecor && dragDecor.item === item) return;
+      if (removeDecorMode) {
+        // 像 iPad 桌面整理一样微微左右摇晃 + 淡黄虚线框，一眼看懂能抓住拖动！
+        const wig = Math.sin(nowSec * 13 + idx * 1.7) * 0.055;
+        ctx.save();
+        ctx.translate(item.x, item.y);
+        ctx.rotate(wig);
+        ctx.translate(-item.x, -item.y);
+        ctx.save();
+        ctx.setLineDash([6, 5]);
+        circ(ctx, item.x, item.y + 4, 46, 'rgba(254, 240, 138, 0.14)', selectedDecorUid === item.uid ? '#f59e0b' : 'rgba(255,253,245,0.85)', 2.4);
+        ctx.restore();
+        drawSingleDecor(ctx, item, item.uid, nowSec);
+        ctx.restore();
+      } else {
+        drawSingleDecor(ctx, item, item.uid, nowSec);
+      }
+    });
     if (dragDecor) {
       const it = dragDecor.item;
       const ok = dragDecor.valid;
-      // 拎起拖拽时的实时绿/红落点圈 + 浮空阴影
-      circ(ctx, it.x, it.y + 8, 52, ok ? 'rgba(34, 197, 94, 0.24)' : 'rgba(239, 68, 68, 0.26)', ok ? '#16a34a' : '#dc2626', 3.5);
+      if (!dragDecor.overTrash) {
+        circ(ctx, it.x, it.y + 8, 52, ok ? 'rgba(34, 197, 94, 0.24)' : 'rgba(239, 68, 68, 0.26)', ok ? '#16a34a' : '#dc2626', 3.5);
+      }
       ctx.save();
-      ctx.translate(0, -10);
+      ctx.translate(0, -12);
+      if (dragDecor.overTrash) { ctx.globalAlpha = 0.82; }
       drawSingleDecor(ctx, it, it.uid, nowSec);
       ctx.restore();
-      txt(ctx, ok ? '✅ 松手放这里' : (it.id === 'duckboat' ? '🦆 请拖进天鹅湖' : '🚫 避开建筑与湖面'), it.x, it.y + 62, 13, '#fff', ok ? '#166534' : '#991b1b');
+      if (!dragDecor.overTrash) {
+        txt(ctx, ok ? '✅ 松手放这里' : (it.id === 'duckboat' ? '🦆 请拖进天鹅湖' : '🚫 避开建筑与湖面'), it.x, it.y + 62, 13, '#fff', ok ? '#166534' : '#991b1b');
+      }
     }
+  }
+
+  // 🗑️ 拖拽装饰时自动在底部正中弹出的「开盖大回收桶」（拖进去松手即半价退钱！）
+  function drawTrashBin(ctx, nowSec) {
+    if (!dragDecor) return;
+    const refund = decorRefundAmount(dragDecor.item.id);
+    const hot = Boolean(dragDecor.overTrash);
+    const cx = VW / 2, cy = VH - 66;
+    const sc = hot ? 1.12 : 1.0;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(sc, sc);
+    // 底座醒目圆角胶囊
+    rRect(ctx, -138, -44, 276, 86, 26, hot ? '#dc2626f2' : '#7c2d12eb', hot ? '#fef08a' : '#ffdf49', hot ? 4 : 3);
+    // 左侧可爱实体带盖垃圾回收桶（拖近时盖子自动弹开！）
+    ctx.save();
+    ctx.translate(-88, 4);
+    rRect(ctx, -18, -12, 36, 32, 6, hot ? '#fef08a' : '#f8fafc', '#4f2a10', 2.4);
+    for (const gx of [-8, 0, 8]) {
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(gx, -5); ctx.lineTo(gx, 13); ctx.stroke();
+    }
+    // 桶盖（hot 时向上弹开！）
+    ctx.save();
+    ctx.translate(-18, -14);
+    ctx.rotate(hot ? -0.58 : Math.sin(nowSec * 6) * 0.04);
+    rRect(ctx, -3, -6, 42, 8, 4, hot ? '#fde047' : '#e2e8f0', '#4f2a10', 2.2);
+    rRect(ctx, 12, -12, 12, 6, 3, '#f59e0b', '#4f2a10', 1.8);
+    ctx.restore();
+    ctx.restore();
+
+    txt(ctx, hot ? '✨ 松手回收退钱！' : '拖到这里回收', 26, -10, 16, '#fffdf6', '');
+    txt(ctx, `💰 半价退 +${money(refund)}`, 26, 16, 14.5, '#fef08a', '');
+    ctx.restore();
   }
 
   // 🎡 点击任意已装扮的海岛场景设施 -> 立刻触发专属互动游玩效果 + 真人欢呼语音！
@@ -1259,8 +1334,8 @@ const BASE_PARK = (() => {
       const hint = placingDecor.id === 'duckboat' ? '点天鹅湖水面摆放' : '拖动找空地，点一下放';
       txt(ctx, `📍 ${hint}【${placingDecor.icon}${placingDecor.name}】 · ✨点此自动落位`, VW / 2, 36, 14.5, '#7c2d12', '');
     } else if (removeDecorMode) {
-      rRect(ctx, VW / 2 - 285, 14, 570, 44, 22, '#fee2e2f5', '#dc2626', 3.2);
-      txt(ctx, '✏️ 布置/拆除：拖装饰换位置 · 点红标半价退钱 · ✕退出', VW / 2, 36, 14, '#991b1b', '');
+      rRect(ctx, VW / 2 - 275, 14, 550, 44, 22, '#fef3c7f5', '#d97706', 3.2);
+      txt(ctx, '🖐️ 按住摇晃的装饰随便拖 · 拖到底部大回收桶半价退钱 · ✅退出', VW / 2, 36, 13.5, '#7c2d12', '');
     } else if (bubbleRound && bubbles.length) {
       rRect(ctx, VW / 2 - 220, 14, 440, 42, 21, '#fdf6e3f5', '#4f2a10', 3);
       txt(ctx, `🫧 ${bubbleRound.challenge.label} · 剩 ${bubbleRound.remaining} 个 · 🔊`, VW / 2, 36, 16, '#3f220f', '');
@@ -1269,6 +1344,7 @@ const BASE_PARK = (() => {
       rRect(ctx, VW / 2 - 275, 14, 550, 42, 21, '#fff8dbf5', '#4f2a10', 3);
       txt(ctx, `🐾 正牵着 ${ledSprite.icon}${ledSprite.name} ${wishTxt} · ✕松手`, VW / 2, 36, 14.5, '#3f220f', '');
     }
+    drawTrashBin(ctx, nowSec);
   }
 
   function dropOffAnimals() {
@@ -1401,11 +1477,12 @@ const BASE_PARK = (() => {
       const actions = document.createElement('div');
       actions.className = 'dialog-actions';
       if (placed.length > 0) {
-        btn(actions, `✏️ 布置/拆除（拖位置或半价退钱 · 现有${placed.length}处）`, () => {
+        btn(actions, `🖐️ 整理装饰（拖动换位 / 拖进回收桶退半价）`, () => {
           placingDecor = null;
           removeDecorMode = true;
+          selectedDecorUid = null;
           open(backFn, -1);
-          notify('✏️ 拖装饰本体换位置，点红标半价拆除退钱！');
+          notify('🖐️ 按住摇晃的装饰直接拖！拖进底部大回收桶半价退钱！');
         });
       }
       btn(actions, '⬅️ 回乐园', () => open(backFn, -1), true);
@@ -1600,33 +1677,31 @@ const BASE_PARK = (() => {
       return;
     }
 
-    // 0.4 ✏️ 布置/拆除模式：点顶部退出，点装饰头顶红标立刻半价拆除退钱！
+    // 0.4 🖐️ 整理装饰模式：短点装饰只选中（绝不误删！），仅点明确「🗑️ 回收」红钮或拖进底部回收桶才半价退钱！
     if (removeDecorMode) {
-      if (Math.abs(vx - VW / 2) < 290 && vy < 64) {
+      if (Math.abs(vx - VW / 2) < 280 && vy < 64) {
         removeDecorMode = false;
+        selectedDecorUid = null;
         AUDIO.playSfx('sfx-select', 0.5);
         return;
       }
       const wx = vx + camX, wy = vy + camY;
       const list = ensurePlacedDecors();
-      // 点头顶红标 (d.x±50, d.y-68..d.y-24) 或点装饰本身均可触发半价拆除
-      const idx = list.findIndex((it) =>
-        (Math.abs(wx - it.x) <= 52 && wy >= it.y - 68 && wy <= it.y - 22)
-        || Math.hypot(wx - it.x, wy - it.y) < 58
-      );
-      if (idx >= 0) {
-        const removed = list.splice(idx, 1)[0];
-        const refund = decorRefundAmount(removed.id);
-        save.placedDecors = list;
-        save.cash += refund;
-        store();
-        AUDIO.playCoinSlot();
-        spawnConfetti(removed.x, removed.y, 18);
-        spawnGlyph(removed.x, removed.y - 16, `♻️ 半价回收 +${money(refund)}`);
-        notify(`♻️ 已拆除装饰，半价退回 ${money(refund)}！`);
-        if (list.length === 0) removeDecorMode = false;
-        updateBaseHeader();
-        hud();
+      // 1) 若当前已选中某装饰，且点中了它头顶的「🗑️ 回收 +X元」明确按钮 -> 半价回收！
+      if (selectedDecorUid) {
+        const sel = list.find((it) => it.uid === selectedDecorUid);
+        if (sel && Math.abs(wx - sel.x) <= 56 && wy >= sel.y - 72 && wy <= sel.y - 24) {
+          recycleDecorByUid(sel.uid);
+          return;
+        }
+      }
+      // 2) 短点某装饰 -> 切换选中它（浮出头顶回收钮，绝不直接误删！）
+      const hit = list.find((it) => Math.hypot(wx - it.x, wy - it.y) < 58);
+      if (hit) {
+        selectedDecorUid = selectedDecorUid === hit.uid ? null : hit.uid;
+        AUDIO.playSfx('sfx-select', 0.55);
+      } else {
+        selectedDecorUid = null;
       }
       return;
     }
@@ -1847,6 +1922,7 @@ const BASE_PARK = (() => {
         oy: item.y - wy,
         valid: true,
         moved: false,
+        overTrash: false,
       };
       dragging = false;
       AUDIO.playSfx('sfx-select', 0.72);
@@ -1859,11 +1935,12 @@ const BASE_PARK = (() => {
       const { vx, vy } = toView(e);
       const wx = vx + camX, wy = vy + camY;
 
-      // ✏️ 布置/拆除模式下：按住装饰本体（避开头顶红标删除热区）可直接拖走挪位置！
+      // 🖐️ 整理装饰模式下：避开选中项头顶的「🗑️ 回收」红钮，按住任意装饰本体直接拖走！
       if (removeDecorMode) {
         const list = ensurePlacedDecors();
-        const hitRedBadge = list.some((it) => Math.abs(wx - it.x) <= 52 && wy >= it.y - 68 && wy <= it.y - 22);
-        if (!hitRedBadge) {
+        const sel = selectedDecorUid ? list.find((it) => it.uid === selectedDecorUid) : null;
+        const hitTrashPill = sel && Math.abs(wx - sel.x) <= 56 && wy >= sel.y - 72 && wy <= sel.y - 24;
+        if (!hitTrashPill) {
           const hit = list.find((it) => Math.hypot(wx - it.x, wy - it.y) < 58);
           if (hit) {
             startDragDecor(hit, wx, wy);
@@ -1871,7 +1948,7 @@ const BASE_PARK = (() => {
           }
         }
       } else if (!placingDecor) {
-        // 平时逛乐园：长按 0.35 秒任意已摆花圃/设施，直接拎起拖去换位置！
+        // 平时逛乐园：长按 0.35 秒任意已摆花圃/设施，直接拎起拖去换位或拖进底部回收桶！
         const hit = ensurePlacedDecors().find((it) => Math.hypot(wx - it.x, wy - it.y) < 58);
         if (hit) {
           holdTimer = setTimeout(() => {
@@ -1898,6 +1975,7 @@ const BASE_PARK = (() => {
         if (Math.hypot(nx - dragDecor.origX, ny - dragDecor.origY) > 6) dragDecor.moved = true;
         dragDecor.item.x = Math.round(nx);
         dragDecor.item.y = Math.round(ny);
+        dragDecor.overTrash = Math.abs(vx - VW / 2) < 145 && vy > VH - 122;
         dragDecor.valid = isValidDecorSpot(dragDecor.item.id, dragDecor.item.x, dragDecor.item.y, BASE_BUILDINGS, Object.values(PROPS));
         return;
       }
@@ -1922,13 +2000,18 @@ const BASE_PARK = (() => {
       if (dragDecor) {
         const dd = dragDecor;
         dragDecor = null;
+        if (dd.overTrash) {
+          recycleDecorByUid(dd.item.uid);
+          return;
+        }
         if (!dd.moved && removeDecorMode) {
-          // 布置/拆除模式下短点本体（未拖动）仍按删除半价处理
-          const { vx, vy } = toView(e);
-          handleParkTap(vx, vy);
+          // 整理模式下短点装饰：只选中弹出头顶回收钮，绝不直接误删！
+          selectedDecorUid = selectedDecorUid === dd.item.uid ? null : dd.item.uid;
+          AUDIO.playSfx('sfx-select', 0.55);
           return;
         }
         if (dd.valid) {
+          selectedDecorUid = null;
           store();
           spawnConfetti(dd.item.x, dd.item.y, 18);
           spawnGlyph(dd.item.x, dd.item.y - 20, '✨ 摆好啦!');
@@ -2023,12 +2106,13 @@ const BASE_PARK = (() => {
       const rmBtn = document.createElement('button');
       rmBtn.type = 'button';
       rmBtn.className = 'park-close-btn';
-      rmBtn.style.background = removeDecorMode ? '#dc2626' : '#b45309';
-      rmBtn.textContent = removeDecorMode ? '✓ 完成布置' : '✏️ 布置/拆除';
+      rmBtn.style.background = removeDecorMode ? '#16a34a' : '#d97706';
+      rmBtn.textContent = removeDecorMode ? '✅ 整理好了' : '🖐️ 整理装饰';
       rmBtn.onclick = () => {
         removeDecorMode = !removeDecorMode;
-        rmBtn.style.background = removeDecorMode ? '#dc2626' : '#b45309';
-        rmBtn.textContent = removeDecorMode ? '✓ 完成布置' : '✏️ 布置/拆除';
+        selectedDecorUid = null;
+        rmBtn.style.background = removeDecorMode ? '#16a34a' : '#d97706';
+        rmBtn.textContent = removeDecorMode ? '✅ 整理好了' : '🖐️ 整理装饰';
         AUDIO.playSfx('sfx-select', 0.6);
       };
       rightBtns.append(rmBtn);

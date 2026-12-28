@@ -1127,95 +1127,82 @@ function normalizeParkAnimal(a) {
 }
 
 function clampLv(v) {
-  return Math.max(1, Math.min(3, Math.floor(v || 1)));
+  return Math.max(1, Math.min(5, Math.floor(v || 1)));
 }
 
-// 👑 皇冠大明星按人气星级吐真钱：★1 吐 1角，★2 吐 5角，★3 及以上吐 1元
-function crownCoinValue(stars = 1) {
-  const s = Math.max(1, Math.floor(Number(stars) || 1));
+// 💰 高阶动物吐真钱：Lv.3 吐 1角，Lv.4 吐 5角，Lv.5 传说满级吐 1元（兼容旧星级调用）
+function crownCoinValue(starsOrTier = 1) {
+  const s = Math.max(1, Math.floor(Number(starsOrTier) || 1));
   if (s >= 3) return 100;
   if (s === 2) return 50;
   return 10;
 }
 
-// 合并同种重复的满级皇冠大明星（防止旧存档或多次升级堆积）
-function consolidateParkAnimals(list) {
-  const out = [];
-  const crownByIcon = new Map();
-  for (const raw of list || []) {
-    const a = normalizeParkAnimal(raw);
-    if (a.lv >= 3) {
-      const existing = crownByIcon.get(a.icon);
-      if (existing) {
-        existing.stars += a.stars;
-      } else {
-        crownByIcon.set(a.icon, a);
-        out.push(a);
-      }
-    } else {
-      out.push(a);
-    }
-  }
-  return out;
+function animalCoinValue(a) {
+  const lv = clampLv(a?.lv || 1);
+  if (lv >= 5) return 100;
+  if (lv === 4) return 50;
+  if (lv === 3) return 10;
+  return 0;
 }
 
-// 新动物入园：若同种已有 👑Lv.3 大明星，则不再占草地名额，直接汇聚提升人气星级！
+// 规范化乐园动物列表（不再自动合并！所有救回来的动物先放进乐园，集齐3只同级由玩家主动去祭坛合成！）
+function consolidateParkAnimals(list) {
+  return (list || []).map((raw) => normalizeParkAnimal(raw));
+}
+
+// 新动物入园：直接作为实体放入乐园草地，不自动吞并，让小朋友清清楚楚看到每只救回来的小动物！
 function addAnimalToPark(list, rawAnimal) {
   const next = consolidateParkAnimals(list);
   const incoming = normalizeParkAnimal(rawAnimal);
-  const existingCrown = next.find((a) => a.icon === incoming.icon && a.lv >= 3);
-  if (existingCrown) {
-    existingCrown.stars += incoming.lv >= 3 ? incoming.stars : 1;
-    return { list: next, mergedIntoCrown: true, target: existingCrown };
-  }
   next.push(incoming);
   return { list: next, mergedIntoCrown: false, target: incoming };
 }
 
-// 查找可进行 3 合 1 进化的同种同级动物（lv < 3）
+// 查找可进行 3 合 1 进化的同种同级动物（1→2→3→4→5 阶，优先提示低阶先合成）
 function findEvolvableGroup(list) {
   const counts = new Map();
   for (const raw of list || []) {
     const a = normalizeParkAnimal(raw);
-    if (a.lv >= 3) continue;
+    if (a.lv >= 5) continue;
     const key = `${a.icon}:${a.lv}`;
     const entry = counts.get(key) || { icon: a.icon, name: a.name, lv: a.lv, count: 0 };
     entry.count++;
     counts.set(key, entry);
   }
-  for (const entry of counts.values()) {
-    if (entry.count >= 3) return entry;
-  }
-  return null;
+  const ready = [...counts.values()].filter((e) => e.count >= 3).sort((a, b) => a.lv - b.lv);
+  return ready[0] || null;
 }
 
-// 执行 3 合 1 进化：移除 3 只 (icon, lv)，新增或汇聚升星 (icon, lv + 1)
+// 执行手动 3 合 1 进化：移除 3 只 (icon, lv)，在祭坛原地诞生 1 只 (icon, lv + 1)（最高 5 级）
 function evolveGroup(list, icon, lv) {
-  if (lv >= 3) return null;
+  if (lv >= 5) return null;
   const arr = consolidateParkAnimals(list);
   let removed = 0;
   let name = '小动物';
+  let inheritedHat = '';
   const rest = [];
   for (const a of arr) {
     if (removed < 3 && a.icon === icon && a.lv === lv) {
       removed++;
       name = a.name;
+      if (!inheritedHat && a.hat) inheritedHat = a.hat;
     } else {
       rest.push(a);
     }
   }
   if (removed < 3) return null;
-  const evolved = { icon, name, lv: lv + 1, exp: 0, stars: 1 };
-  const merged = addAnimalToPark(rest, evolved);
-  return { list: merged.list, evolved: merged.target, mergedIntoCrown: merged.mergedIntoCrown };
+  const evolved = { icon, name, lv: lv + 1, exp: 0, stars: 1, hat: inheritedHat };
+  rest.push(evolved);
+  return { list: rest, evolved, mergedIntoCrown: false };
 }
 
-// 喂食成长：每喂饱一次 exp + 1，lv1 满 3 次升 lv2，lv2 满 5 次升 lv3
+// 喂食/陪玩成长：最高可成长至 5 阶满级
 function growAnimal(a, gain = 1) {
   const cur = normalizeParkAnimal(a);
-  if (cur.lv >= 3) return { animal: cur, leveledUp: false };
+  if (cur.lv >= 5) return { animal: cur, leveledUp: false };
   cur.exp += gain;
-  const need = cur.lv === 1 ? 3 : 5;
+  const need = [0, 3, 5, 7, 9][cur.lv] || 9;
   if (cur.exp >= need) {
     cur.lv += 1;
     cur.exp = 0;
@@ -1224,28 +1211,25 @@ function growAnimal(a, gain = 1) {
   return { animal: cur, leveledUp: false };
 }
 
-// 选取活跃展示在乐园草地上的动物（上限 12 只，高阶高星优先）
+// 选取活跃展示在乐园草地上的动物（上限 12 只，高阶优先，满 5 级也稳稳留在草地！）
 function visibleParkAnimals(list, cap = PARK_MAX_VISIBLE) {
   const sorted = consolidateParkAnimals(list)
     .map((a, idx) => ({ ...a, _idx: idx }))
-    .sort((a, b) => b.lv - a.lv || b.stars - a.stars || a._idx - b._idx);
+    .sort((a, b) => b.lv - a.lv || a._idx - b._idx);
   return sorted.slice(0, cap);
 }
 
-// 构建 16 种小动物《绘本大百科》收藏与清晰成长路线统计（8基础营救 + 3奇趣营救 + 5抓娃娃珍稀）
+// 构建 16 种小动物《绘本大百科》收藏与 5 阶成长路线统计
 function buildAnimalCodex(parkList, savedCounts = {}) {
   const park = consolidateParkAnimals(parkList);
   const catalog = [...waveAnimals, ...CLAW_RARE_PETS];
   return catalog.map((sp) => {
     const mine = park.filter((a) => a.icon === sp.icon);
     const maxLv = mine.reduce((m, a) => Math.max(m, a.lv), 0);
-    const best = mine.sort((a, b) => b.lv - a.lv || b.stars - a.stars || b.exp - a.exp)[0] || null;
-    const crown = mine.find((a) => a.lv >= 3);
-    const maxStars = crown ? crown.stars : 0;
+    const best = mine.sort((a, b) => b.lv - a.lv || b.exp - a.exp)[0] || null;
     const exp = best ? best.exp : 0;
-    const expNeed = maxLv === 1 ? 3 : maxLv === 2 ? 5 : 0;
-    const derived = mine.reduce((s, a) => s + (a.lv >= 3 ? Math.max(1, a.stars) : 1), 0);
-    const totalRescued = Math.max(Number(savedCounts?.[sp.icon]) || 0, derived);
+    const expNeed = [0, 3, 5, 7, 9, 0][maxLv] || 0;
+    const totalRescued = Math.max(Number(savedCounts?.[sp.icon]) || 0, mine.length);
     const isRare = CLAW_RARE_PETS.some((r) => r.icon === sp.icon);
     return {
       icon: sp.icon,
@@ -1253,11 +1237,11 @@ function buildAnimalCodex(parkList, savedCounts = {}) {
       isRare,
       countInPark: mine.length,
       maxLv,
-      maxStars,
+      maxStars: maxLv >= 3 ? maxLv - 2 : 0,
       exp,
       expNeed,
       totalRescued,
-      coinVal: crown ? crownCoinValue(crown.stars) : 0,
+      coinVal: best ? animalCoinValue(best) : 0,
     };
   });
 }
@@ -1875,6 +1859,7 @@ if (typeof module !== 'undefined') {
     PARK_MAX_VISIBLE,
     normalizeParkAnimal,
     crownCoinValue,
+    animalCoinValue,
     consolidateParkAnimals,
     addAnimalToPark,
     buildAnimalCodex,

@@ -219,30 +219,34 @@ const BASE_PARK = (() => {
     save.codexCounts[icon] = (save.codexCounts[icon] || 0) + 1;
   }
 
-  function syncSprites() {
+  function syncSprites(evolvedAnchor = null) {
     normalizeAllParkAnimals();
     const shown = visibleParkAnimals(save.parkAnimals, PARK_MAX_VISIBLE);
     const next = [];
+    let anchored = false;
     for (let i = 0; i < shown.length; i++) {
       const a = shown[i];
       const existing = sprites[i];
-      if (existing && existing.icon === a.icon && existing.lv === a.lv) {
+      const isNewEvolved = evolvedAnchor && !anchored && a.icon === evolvedAnchor.icon && a.lv === evolvedAnchor.lv;
+      if (existing && existing.icon === a.icon && existing.lv === a.lv && !isNewEvolved) {
         existing.exp = a.exp;
         existing.stars = a.stars;
         existing.hat = a.hat || '';
         existing.parkIdx = a._idx;
         next.push(existing);
       } else {
-        const spot = pickMeadowSpot();
-        const target = pickMeadowSpot();
+        const spot = isNewEvolved ? { x: evolvedAnchor.x, y: evolvedAnchor.y } : pickMeadowSpot();
+        const target = isNewEvolved ? { x: evolvedAnchor.x, y: evolvedAnchor.y } : pickMeadowSpot();
+        if (isNewEvolved) anchored = true;
         next.push({
           icon: a.icon, name: a.name, lv: a.lv, exp: a.exp, stars: a.stars, hat: a.hat || '',
           parkIdx: a._idx,
-          x: existing ? existing.x : spot.x,
-          y: existing ? existing.y : spot.y,
+          x: isNewEvolved ? spot.x : (existing ? existing.x : spot.x),
+          y: isNewEvolved ? spot.y : (existing ? existing.y : spot.y),
           tx: target.x, ty: target.y,
-          wait: Math.random() * 1.4,
-          hop: existing ? 0.5 : 0,
+          wait: isNewEvolved ? 3.2 : Math.random() * 1.4,
+          hop: isNewEvolved ? 1.0 : (existing ? 0.5 : 0),
+          evolvePop: isNewEvolved ? 1.0 : 0,
           moodCd: 2 + Math.random() * 4,
           wish: i < 2 ? pickAnimalWish(save.homes) : null,
           wishCd: 5 + Math.random() * 7,
@@ -354,9 +358,10 @@ const BASE_PARK = (() => {
       circ(ctx, 0, 0, pulse, 'rgba(255, 223, 73, 0.34)', '#ffdf49', 4);
       circ(ctx, 0, 0, 30, 'rgba(255, 255, 255, 0.65)', '#f59e0b', 2.5);
       txt(ctx, evGrp.icon, 0, -4, 28, '#fff', '');
-      const nextBadge = evGrp.lv === 1 ? '⭐' : '👑';
-      rRect(ctx, -64, 30, 128, 24, 12, '#ff6b81', '#4f2a10', 2.2);
-      txt(ctx, `✨ 3合1→${nextBadge}`, 0, 42.5, 12.5, '#fffdf5', '');
+      const nextLv = evGrp.lv + 1;
+      const nextBadge = ['', '', '⭐2阶', '👑3阶', '🪽4阶', '🌈5阶'][nextLv] || `${nextLv}阶`;
+      rRect(ctx, -68, 30, 136, 24, 12, '#ff6b81', '#4f2a10', 2.2);
+      txt(ctx, `✨ 3合1→${nextBadge}`, 0, 42.5, 12, '#fffdf5', '');
       ctx.restore();
     }
 
@@ -954,7 +959,7 @@ const BASE_PARK = (() => {
       if (coinDropTimer <= 0) {
         coinDropTimer = 14.0;
         const giver = crowns[Math.floor(Math.random() * crowns.length)];
-        const val = crownCoinValue(giver.stars);
+        const val = animalCoinValue(giver);
         parkCoins.push({ x: clamp(giver.x + (Math.random() - 0.5) * 44, 240, PW - 240), y: clamp(giver.y + 20, 200, PH - 200), value: val, age: 0 });
         spawnGlyph(giver.x, giver.y - 12, '💰');
       }
@@ -1065,6 +1070,7 @@ const BASE_PARK = (() => {
             s.tx = nxt.x; s.ty = nxt.y;
           } else {
             const speed = s.hop > 0 ? 110 : 62;
+            if (Math.abs(dx) > 1) s.dir = dx < 0 ? -1 : 1;
             s.x += (dx / d) * speed * dt;
             s.y += (dy / d) * speed * dt;
           }
@@ -1074,57 +1080,9 @@ const BASE_PARK = (() => {
       // 坐进摩天轮吊舱时，已在摩天轮建筑内绘制，不在草地上重复画！
       if (s.activity?.kind === 'wheel') continue;
 
-      const size = s.lv >= 3 ? 38 : s.lv === 2 ? 33 : 28;
-      const isSwim = s.activity?.kind === 'swim';
-      const isBeach = s.activity?.kind === 'beach';
-      const walkBob = isSwim
-        ? Math.sin(nowSec * 5 + s.phase) * 3.5
-        : (isBeach || s.wait > 0)
-          ? Math.sin(nowSec * 3.5 + s.phase) * 2
-          : Math.abs(Math.sin(nowSec * 10 + s.phase)) * 6;
-      const joyHop = s.hop > 0 ? Math.sin((s.hop / 0.65) * Math.PI) * 26 : 0;
-      const yDraw = s.y - walkBob - joyHop;
-
-      // 沙滩躺巾（晒太阳专属）
-      if (isBeach) {
-        rRect(ctx, s.x - 28, s.y - 6, 56, 30, 8, '#ff85c0', '#4f2a10', 2);
-        rRect(ctx, s.x - 24, s.y + 4, 48, 8, 2, '#fffdf5');
-      } else if (isSwim) {
-        // 天鹅湖水波 + 粉黄条纹救生圈！
-        const rip = 22 + ((nowSec * 18 + s.phase * 10) % 14);
-        circ(ctx, s.x, s.y + 8, rip, '#0000', 'rgba(255,255,255,0.65)', 2);
-        circ(ctx, s.x, yDraw + 9, 22, '#ff6b81', '#4f2a10', 2.4);
-        circ(ctx, s.x, yDraw + 9, 13, '#48b8d6', '#ffce44', 3);
-      } else {
-        circ(ctx, s.x, s.y + 14, s.lv >= 3 ? 18 : 13, '#244e472c');
-      }
-
-      // 牵手高亮光圈
-      if (ledSprite === s) {
-        const lp = 32 + Math.sin(nowSec * 8) * 4;
-        circ(ctx, s.x, yDraw, lp, 'rgba(255, 223, 73, 0.28)', '#ffdf49', 4);
-      } else if (s.lv >= 3) {
-        circ(ctx, s.x, yDraw, 25, '#ffdf4938', '#ffce44', 2.2);
-      } else if (s.lv === 2) {
-        circ(ctx, s.x, yDraw, 20, '#60efff28', '#ffce44aa', 2);
-      }
-
-      txt(ctx, s.icon, s.x, yDraw, s.hop > 0 ? size + 5 : size, '#fff', '');
-      if (isBeach) txt(ctx, '🕶️', s.x, yDraw - 2, 18, '#fff', '');
-      else if (s.hat) {
-        const hatY = (s.hat === '🕶️' || s.hat === '🧣' || s.hat === '🦸') ? yDraw + 4 : yDraw - 16;
-        txt(ctx, s.hat, s.x, hatY, 17, '#fff', '');
-      }
-
-      if (s.lv >= 3) {
-        txt(ctx, '👑', s.x, yDraw - 25, 18, '#ffdf49', '');
-        if ((s.stars || 1) >= 2) {
-          rRect(ctx, s.x + 10, yDraw - 26, 32, 17, 8, '#7c2d12', '#ffdf49', 1.6);
-          txt(ctx, `★${s.stars}`, s.x + 26, yDraw - 17, 11, '#ffdf49', '');
-        }
-      } else if (s.lv === 2) {
-        txt(ctx, '⭐', s.x + 15, yDraw - 15, 14, '#ffdf49', '');
-      }
+      s.evolvePop = Math.max(0, (s.evolvePop || 0) - dt * 1.6);
+      const yDraw = s.y - ((s.hop || 0) > 0 ? Math.sin(Math.min(1, s.hop / 0.65) * Math.PI) * 24 : 0);
+      PARK_ANIMALS_ART.drawFullBodyAnimal(ctx, s, nowSec, { isLed: ledSprite === s });
 
       // 可爱云朵「💭 心愿气泡」（引导小朋友点它并带它完成心愿！）
       if (s.wish && !s.activity) {
@@ -1167,24 +1125,33 @@ const BASE_PARK = (() => {
     }
     bubbles = bubbles.filter((b) => !b.popped);
 
-    // 6. 3合1 彩虹进化旋涡
+    // 6. 3合1 彩虹进化旋涡（旋涡合体后直接在祭坛正中央弹出变大的大动物，绝不瞬移消失！）
     if (evolveAnim) {
       evolveAnim.age += dt;
       const k = clamp(evolveAnim.age / evolveAnim.dur, 0, 1);
       const cx = PROPS.altar.x, cy = PROPS.altar.y;
-      const radius = (1 - k) * 95;
-      circ(ctx, cx, cy, 36 + k * 46, 'rgba(255, 223, 73, 0.34)', '#ffce44', 4);
-      for (let i = 0; i < 3; i++) {
-        const a = k * Math.PI * 6 + (i * Math.PI * 2) / 3;
-        txt(ctx, evolveAnim.icon, cx + Math.cos(a) * radius, cy + Math.sin(a) * radius, 32, '#fff', '');
+      if (k < 0.72) {
+        const p1 = k / 0.72;
+        const radius = (1 - p1) * 98;
+        circ(ctx, cx, cy, 38 + p1 * 52, 'rgba(255, 223, 73, 0.36)', '#ffce44', 4);
+        for (let i = 0; i < 3; i++) {
+          const a = p1 * Math.PI * 5 + (i * Math.PI * 2) / 3;
+          txt(ctx, evolveAnim.icon, cx + Math.cos(a) * radius, cy + Math.sin(a) * radius, 32, '#fff', '');
+        }
+      } else {
+        const p2 = (k - 0.72) / 0.28;
+        const targetSz = evolveAnim.nextLv >= 3 ? 50 : 40;
+        circ(ctx, cx, cy, 40 + p2 * 24, 'rgba(255, 250, 205, 0.6)', '#fde047', 4);
+        txt(ctx, evolveAnim.icon, cx, cy, Math.round(targetSz * (0.45 + p2 * 0.65)), '#fff', '');
+        txt(ctx, evolveAnim.nextLv >= 3 ? '👑' : '⭐', cx, cy - 30 * p2, 22, '#fde047', '#4f2a10');
       }
       if (k >= 1) {
         const ev = evolveAnim;
         evolveAnim = null;
-        spawnConfetti(cx, cy, 44);
+        spawnConfetti(cx, cy, 48);
         spawnRing(cx, cy, '#ffce44');
-        spawnGlyph(cx, cy - 20, ev.nextLv >= 3 ? '👑 进化！' : '⭐ 进化！');
-        syncSprites();
+        spawnGlyph(cx, cy - 36, `✨ 进化成 ${ev.nextLv} 阶啦！`);
+        syncSprites({ icon: ev.icon, lv: ev.nextLv, x: cx, y: cy });
         updateBaseHeader();
       }
     }
@@ -1766,8 +1733,11 @@ const BASE_PARK = (() => {
       }
     }
 
-    // 7. 点到小动物 -> 牵起它的手（亮金色光圈 + 真人语音提示带它游泳/坐摩天轮/逛建筑）！
-    const hitAnimal = sprites.find((s) => s.activity?.kind !== 'wheel' && Math.hypot(x - s.x, y - s.y) < 42);
+    // 7. 点到小动物 -> 牵起它的手（按体型扩大点选半径，大体型更好点！）
+    const hitAnimal = sprites.find((s) => {
+      const hr = s.lv >= 3 ? 52 : s.lv === 2 ? 44 : 38;
+      return s.activity?.kind !== 'wheel' && Math.hypot(x - s.x, y - s.y) < hr;
+    });
     if (hitAnimal) {
       if (ledSprite === hitAnimal) {
         ledSprite = null;
@@ -2072,8 +2042,22 @@ const BASE_PARK = (() => {
     }
   }
 
+  function demoLineup() {
+    // 演示：上排 5 只小兔从 1~5 阶依次排开，下排展示 6 种真实全身走动小动物！
+    const topXs = [790, 905, 1020, 1135, 1255];
+    const botXs = [760, 865, 970, 1075, 1180, 1285];
+    const bunnies = sprites.filter((s) => s.icon === '🐰').sort((a, b) => a.lv - b.lv);
+    const others = sprites.filter((s) => s.icon !== '🐰');
+    bunnies.slice(0, 5).forEach((s, i) => {
+      s.x = topXs[i]; s.tx = topXs[i] + 180; s.y = s.ty = 570; s.wait = 0; s.dir = 1; s.activity = null; s.wish = null;
+    });
+    others.slice(0, 6).forEach((s, i) => {
+      s.x = botXs[i]; s.tx = botXs[i] + (i % 2 ? 180 : -180); s.y = s.ty = 695; s.wait = 0; s.dir = i % 2 ? 1 : -1; s.activity = null; s.wish = null;
+    });
+  }
+
   return {
-    open, stopLoop, panTo, demoActivities,
+    open, stopLoop, panTo, demoActivities, demoLineup,
     dropOffAnimals, openFeedGame, openSortGame, openBankModal, openGreenhouseModal, openClockGame, openPatternGame, openMusicGame, openClawMachine, openHatShop, openDecorShop, openCodex, openSkinModal, triggerEvolve, blowBubbles,
   };
 })();

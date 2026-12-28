@@ -1,5 +1,5 @@
 // 坦克小队 PWA 离线缓存：代码网络优先（更新即刻生效），语音与素材缓存优先（0延迟离线畅玩）
-const CACHE_NAME = 'toy-island-v3';
+const CACHE_NAME = 'toy-island-v4';
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();

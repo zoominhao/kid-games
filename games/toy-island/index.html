@@ -76,10 +76,11 @@
       <div class="poem-sub">点汉字木靶锁定，再点右下角开炮！</div>
     </div>
 
-    <!-- 📣 关底石拱门「古诗朗读声波终结技」卡拉 OK 面板（本地麦克风实时声波检测，不录音不上传，带静音兜底） -->
+    <!-- 📣 关底石拱门「盲背显字 + 巨型声波终结技」面板（语音识字 + 本地声波双引擎，带偷看与静音兜底） -->
     <div id="sonic-bar" hidden aria-label="古诗声波终结技">
       <div class="sonic-head">
-        <b id="sonic-title">📣 大声朗读《咏鹅》震碎石拱门！</b>
+        <b id="sonic-title">📣 盲背《咏鹅》发射巨型声波炮！</b>
+        <span id="sonic-heard" class="sonic-heard"></span>
         <span id="sonic-pct">0%</span>
       </div>
       <div id="sonic-poem" class="sonic-poem"></div>
@@ -88,9 +89,10 @@
         <div class="sonic-track"><div id="sonic-fill"></div></div>
       </div>
       <div class="sonic-actions">
-        <button id="sonic-mic-btn" type="button" class="sonic-btn primary">🎤 按这里开始大声朗读</button>
+        <button id="sonic-mic-btn" type="button" class="sonic-btn primary">🎤 按这里开始大声背诵</button>
+        <button id="sonic-peek-btn" type="button" class="sonic-btn">👀 偷看</button>
         <button id="sonic-listen-btn" type="button" class="sonic-btn">🔊 听范读</button>
-        <button id="sonic-blast-btn" type="button" class="sonic-btn mute">🔇 不方便出声·点我发声波</button>
+        <button id="sonic-blast-btn" type="button" class="sonic-btn mute">🔇 静音·点我发声波</button>
       </div>
     </div>
 

@@ -1462,26 +1462,71 @@ function drawPinyinSignboards() {
   }
 }
 
-// 📣 朗读古诗声波冲击波：从坦克炮口喷出一圈圈发光彩虹金色声波弧，直轰东侧石拱门！
+// 📣 夸张「龙珠级」彩虹古诗声波炮：坦克蓄能气场 + 炮口光球 + 4 层巨型霓虹声波弧 + 能量闪电束 + 飞舞汉字音符！
 function drawSonicPulses() {
-  if (typeof sonicGate === 'undefined' || !sonicGate || !sonicGate.pulses.length) return;
-  for (const pl of sonicGate.pulses) {
-    const k = clamp(pl.age / pl.dur, 0, 1);
-    const x = pl.sx + (pl.tx - pl.sx) * k;
-    const y = pl.sy + (pl.ty - pl.sy) * k;
-    const r = 22 + k * 54;
-    const alpha = clamp(1 - k * 0.72, 0.15, 1);
+  if (typeof sonicGate === 'undefined' || !sonicGate) return;
+  const sg = sonicGate;
+  const lvl = clamp((sg.voiceLevel || 0) * 6, 0, 1);
+  const gx = W - 36, gy = 420;
+  const aimA = angle(p, point(gx, gy));
+  const mx = p.x + Math.cos(aimA) * 34;
+  const my = p.y + Math.sin(aimA) * 34;
+
+  // 1) 玩家坦克四周旋转声波蓄能气场 + 炮口发光超新星核心！
+  if (!sg.done && (lvl > 0.08 || sg.pulses.length > 0)) {
+    const auraR = 46 + lvl * 34 + Math.sin(t * 22) * 5;
     c.save();
+    circle(p.x, p.y, auraR, `rgba(253, 224, 71, ${0.14 + lvl * 0.22})`, '#fde047', 3.5);
+    circle(p.x, p.y, auraR * 0.78, 'rgba(56, 189, 248, 0.14)', '#38bdf8', 2.4);
+    // 炮口炽热聚能核
+    const coreR = 13 + lvl * 14 + Math.sin(t * 32) * 3;
+    circle(mx, my, coreR * 1.5, 'rgba(253, 224, 71, 0.35)');
+    circle(mx, my, coreR, '#fffdf0', '#f59e0b', 3);
+    c.restore();
+  }
+
+  // 2) 巨型 4 层同心彩虹声波冲击波 + 能量闪电尾焰 + 飞舞汉字/音符！
+  for (const pl of sg.pulses) {
+    const k = clamp(pl.age / pl.dur, 0, 1);
+    const ease = 1 - Math.pow(1 - k, 1.5);
+    const x = pl.sx + (pl.tx - pl.sx) * ease;
+    const y = pl.sy + (pl.ty - pl.sy) * ease;
+    const baseR = (pl.mega ? 42 : 30) + ease * (pl.mega ? 120 : 90);
+    const alpha = clamp(1 - k * 0.65, 0.2, 1);
+
+    c.save();
+    c.globalAlpha = alpha;
+    // 连接炮口与冲击波的金色声波主光束 + 锯齿闪电
+    line(pl.sx, pl.sy, x, y, `hsla(${pl.hue}, 95%, 65%, ${0.42 * (1 - k * 0.5)})`, pl.mega ? 16 : 10);
+    line(pl.sx, pl.sy, x, y, `rgba(255, 253, 230, ${0.65 * (1 - k * 0.5)})`, pl.mega ? 6 : 3.5);
+
+    // 4 层同心霓虹彩虹巨型扇形声波弧！
     c.translate(x, y);
     c.rotate(pl.a);
-    c.globalAlpha = alpha;
-    for (let ring = 0; ring < 2; ring++) {
-      c.strokeStyle = ring === 0 ? `hsl(${pl.hue}, 96%, 62%)` : '#fff7cc';
-      c.lineWidth = ring === 0 ? 6.5 : 3.2;
-      c.beginPath();
-      c.arc(0, 0, Math.max(8, r - ring * 10), -0.82, 0.82);
-      c.stroke();
+    const rings = pl.mega ? 4 : 3;
+    for (let ring = 0; ring < rings; ring++) {
+      const rr = Math.max(12, baseR - ring * 18);
+      const hue = (pl.hue + ring * 48) % 360;
+      // 外发光阴影
+      c.strokeStyle = `hsla(${hue}, 98%, 62%, 0.35)`;
+      c.lineWidth = (pl.mega ? 18 : 13) - ring * 2;
+      c.beginPath(); c.arc(0, 0, rr, -1.02, 1.02); c.stroke();
+      // 高亮霓虹实线
+      c.strokeStyle = ring === 1 ? '#fffdf0' : `hsl(${hue}, 96%, 62%)`;
+      c.lineWidth = (pl.mega ? 8.5 : 6.5) - ring * 1.1;
+      c.beginPath(); c.arc(0, 0, rr, -0.98, 0.98); c.stroke();
     }
+    c.restore();
+
+    // 随声波一起轰向石拱门的金色发光背诵汉字 + 彩色跳动音符！
+    c.save();
+    c.globalAlpha = clamp(1 - k * 0.45, 0.25, 1);
+    const perpX = -Math.sin(pl.a), perpY = Math.cos(pl.a);
+    const spread = 24 + ease * 46;
+    circle(x, y, pl.mega ? 22 : 17, '#fff7cc', `hsl(${pl.hue}, 92%, 52%)`, 3);
+    text(pl.rune || '♪', x, y + 1, pl.mega ? 22 : 18, '#7c2d12', '');
+    text('♪', x + perpX * spread, y + perpY * spread, 20, `hsl(${(pl.hue + 90) % 360}, 95%, 65%)`, ink);
+    text('♫', x - perpX * spread, y - perpY * spread, 20, `hsl(${(pl.hue + 210) % 360}, 95%, 65%)`, ink);
     c.restore();
   }
 }

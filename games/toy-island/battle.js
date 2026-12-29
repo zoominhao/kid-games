@@ -264,9 +264,24 @@ function openExitGate(silentVoice = false) {
   hud();
 }
 
-// 📣 关底石拱门「古诗朗读声波终结技」：整首打完后开口朗读，炮口向石拱门发射彩虹金色声波冲击波震碎大门！
+// 📣 关底石拱门「盲背显字 + 巨型声波终结技」：默认隐藏诗句，开口背出字句立刻翻牌亮金，炮口轰出巨型彩虹声波冲击波震碎石门！
+const SONIC_HOMOPHONES = [
+  '鹅额哦俄', '曲屈去驱', '项向像象', '拨波播博', '清青轻倾', '莲连联怜', '田甜填',
+  '葵亏魁', '朝招昭', '晞希西熙', '焜昆坤', '衰摔', '敕赤斥', '勒乐', '穹穷', '庐炉芦', '见现',
+  '峤桥乔', '竿杆干', '斜鞋谐', '绦涛逃桃', '似四寺', '少哨绍', '仞认任', '羌枪腔',
+  '鹳灌观冠', '雀却确', '催吹翠', '塞赛晒', '还环换', '将酱匠', '教叫校', '柴寨债',
+  '景影井', '苔台抬', '渭卫位', '浥意艺亿', '更耕', '壶胡湖', '辛新心', '渐见建',
+];
+
+function charsSoundAlike(a, b) {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  return SONIC_HOMOPHONES.some((grp) => grp.includes(a) && grp.includes(b));
+}
+
 function startSonicGateFinale(poem, lines, reward = 200, isPractice = false) {
   if (typeof stopSonicMic === 'function') stopSonicMic();
+  poemStage = null;
   enemies = [];
   pinyinQueue = [];
   shots = [];
@@ -275,11 +290,15 @@ function startSonicGateFinale(poem, lines, reward = 200, isPractice = false) {
     poem,
     lines: lines || [],
     chars: [...fullText],
+    revealedCount: 0,
+    peekUntil: 0,
+    heardText: '',
     reward,
     isPractice,
     energy: 0,
     micState: 'idle',
     voiceLevel: 0,
+    speakAcc: 0,
     pulses: [],
     pulseCd: 0,
     abovePrev: false,
@@ -288,29 +307,89 @@ function startSonicGateFinale(poem, lines, reward = 200, isPractice = false) {
   p.a = angle(p, point(W - 36, 420));
   AUDIO.playSfx('sfx-select', 0.85);
   AUDIO.playVoice('v-sonic-start', { force: true });
-  notify(`📣 大声朗读《${poem.title}》，用声波炮震碎石拱门吧！`);
+  notify(`📣 背诵《${poem.title}》！背出诗句翻牌显字，发巨型声波震碎石门！`);
   hud();
 }
 
-function emitSonicWave(powerBoost = 0, manual = false) {
+function revealSonicChars(count = 1, mega = false) {
   if (!sonicGate || sonicGate.done) return;
+  const sg = sonicGate;
+  const prev = sg.revealedCount;
+  sg.revealedCount = clamp(sg.revealedCount + Math.max(1, count), 0, sg.chars.length);
+  sg.energy = sg.chars.length ? Math.round((sg.revealedCount / sg.chars.length) * 100) : 100;
+  const newlyChar = sg.chars[Math.max(0, sg.revealedCount - 1)] || '♪';
+  if (sg.revealedCount > prev) {
+    emitSonicWave(0, mega, newlyChar, mega || (sg.revealedCount - prev >= 2));
+  }
+  if (sg.revealedCount >= sg.chars.length) finishSonicGateBreak();
+}
+
+// 实时匹配小朋友背诵出来的语音文字（含同音字容错，允许跳读 1~3 字防童音识别漏字卡关）
+function applySonicSpeechTranscript(rawText) {
+  if (!sonicGate || sonicGate.done || !rawText) return;
+  const sg = sonicGate;
+  const clean = String(rawText).replace(/[^\u4e00-\u9fa5]/g, '');
+  if (!clean) return;
+  sg.heardText = clean.slice(-10);
+  let cursor = sg.revealedCount;
+  let matchedAny = false;
+  for (const spoken of clean) {
+    if (cursor >= sg.chars.length) break;
+    const lookAhead = Math.min(sg.chars.length, cursor + 4);
+    for (let j = cursor; j < lookAhead; j++) {
+      if (charsSoundAlike(spoken, sg.chars[j])) {
+        cursor = j + 1;
+        matchedAny = true;
+        break;
+      }
+    }
+  }
+  if (matchedAny && cursor > sg.revealedCount) {
+    revealSonicChars(cursor - sg.revealedCount, cursor - sg.revealedCount >= 3);
+    hud();
+  }
+}
+
+function emitSonicWave(powerBoost = 0, manual = false, runeChar = '♪', mega = false) {
+  if (!sonicGate || sonicGate.done) return;
+  const sg = sonicGate;
   const gx = W - 36, gy = 420;
   p.a = angle(p, point(gx, gy));
-  p.kick = 0.75;
-  sonicGate.pulses.push({
-    sx: p.x + Math.cos(p.a) * 28,
-    sy: p.y + Math.sin(p.a) * 28,
+  p.kick = mega ? 1.15 : 0.85;
+  shake = Math.max(shake, mega ? 6.5 : 3.2);
+  sg.pulses.push({
+    sx: p.x + Math.cos(p.a) * 30,
+    sy: p.y + Math.sin(p.a) * 30,
     tx: gx,
     ty: gy,
     a: p.a,
     age: 0,
-    dur: 0.52,
-    hue: (sonicGate.pulses.length * 47 + Math.floor(t * 140)) % 360,
+    dur: mega ? 0.62 : 0.5,
+    mega: Boolean(mega),
+    rune: runeChar || '♪',
+    hue: (sg.pulses.length * 53 + Math.floor(t * 160)) % 360,
     done: false,
   });
-  if (powerBoost > 0) sonicGate.energy = clamp(sonicGate.energy + powerBoost, 0, 100);
-  if (manual) AUDIO.playSfx('sfx-shoot', 0.7);
-  if (sonicGate.energy >= 100) finishSonicGateBreak();
+  // 静音手动按发声波：每次整句翻牌显字 + 发射巨型彩虹冲击波！
+  if (manual && powerBoost > 0) {
+    let charsToReveal = 5;
+    let sum = 0;
+    for (const ln of sg.lines) {
+      if (sg.revealedCount < sum + ln.length) {
+        charsToReveal = (sum + ln.length) - sg.revealedCount;
+        break;
+      }
+      sum += ln.length;
+    }
+    sg.revealedCount = clamp(sg.revealedCount + Math.max(1, charsToReveal), 0, sg.chars.length);
+    sg.energy = sg.chars.length ? Math.round((sg.revealedCount / sg.chars.length) * 100) : 100;
+    AUDIO.playSfx('sfx-shoot', 0.85);
+    if (sg.revealedCount >= sg.chars.length) finishSonicGateBreak();
+    return;
+  }
+  if (powerBoost > 0) sg.energy = clamp(sg.energy + powerBoost, 0, 100);
+  if (manual) AUDIO.playSfx('sfx-shoot', 0.8);
+  if (sg.energy >= 100) finishSonicGateBreak();
 }
 
 function finishSonicGateBreak() {
@@ -967,10 +1046,10 @@ function pressFire() {
   unlock();
   if (stageTransition || p.cd > 0) return;
 
-  // 📣 关底石拱门声波终结技：静音或未开麦时，点右下角「开炮/声波炮」或按空格也能发射手动声波冲击波！
+  // 📣 关底石拱门声波终结技：静音或未开麦时，点右下角「声波炮」或按空格直接翻开一句并轰出巨型彩虹声波！
   if (sonicGate && !sonicGate.done) {
     p.cd = 0.28;
-    emitSonicWave(26, true);
+    emitSonicWave(25, true, '♪', true);
     hud();
     return;
   }
@@ -1533,17 +1612,21 @@ function tick(dt) {
     if (typeof sampleSonicMicLevel === 'function' && sg.micState === 'listening') {
       const lvl = sampleSonicMicLevel();
       sg.voiceLevel = sg.voiceLevel * 0.65 + lvl * 0.35;
-      const speaking = lvl > 0.045;
+      const speaking = lvl > 0.042;
       if (speaking) {
-        // 持续跟读能量充能 + 音节起声额外脉冲（既防单一长音秒过，又让自然朗读 4~5 秒丝滑震碎大门！）
-        const riseBoost = (!sg.abovePrev && lvl > 0.06) ? 5.8 : 0;
-        sg.energy = clamp(sg.energy + (13.5 * dt) + riseBoost, 0, 100);
-        sg.pulseCd = (sg.pulseCd || 0) - dt;
-        if (sg.pulseCd <= 0 || riseBoost > 0) {
-          sg.pulseCd = 0.24;
-          emitSonicWave(0, false);
+        // 语音识字为主引擎；同时大声背诵的持续声波每 ~0.42s 温和翻开 1 字做童音防卡死兜底，并持续喷出巨型彩虹声波！
+        const riseBoost = (!sg.abovePrev && lvl > 0.062);
+        sg.speakAcc = (sg.speakAcc || 0) + dt + (riseBoost ? 0.14 : 0);
+        if (sg.speakAcc >= 0.42) {
+          sg.speakAcc = 0;
+          revealSonicChars(1, lvl > 0.14);
+        } else {
+          sg.pulseCd = (sg.pulseCd || 0) - dt;
+          if (sg.pulseCd <= 0 || riseBoost) {
+            sg.pulseCd = 0.2;
+            emitSonicWave(0, false, sg.chars[Math.max(0, sg.revealedCount - 1)] || '♪', lvl > 0.13);
+          }
         }
-        if (sg.energy >= 100) finishSonicGateBreak();
       }
       sg.abovePrev = speaking;
     } else {
@@ -1553,9 +1636,9 @@ function tick(dt) {
       pl.age += dt;
       if (pl.age >= pl.dur && !pl.done) {
         pl.done = true;
-        shake = Math.max(shake, 4.5);
-        burst(point(pl.tx, pl.ty), '#ffdf49', 10);
-        fx.push({ x: pl.tx, y: pl.ty, ring: true, color: `hsl(${pl.hue}, 95%, 65%)`, life: 0.45, maxLife: 0.45, a: 0, v: 0 });
+        shake = Math.max(shake, pl.mega ? 9 : 5.5);
+        ['#ff6b6b', '#fde047', '#38bdf8', '#c084fc'].forEach((col) => burst(point(pl.tx, pl.ty), col, pl.mega ? 8 : 4));
+        fx.push({ x: pl.tx, y: pl.ty, ring: true, color: `hsl(${pl.hue}, 96%, 62%)`, life: 0.55, maxLife: 0.55, a: 0, v: 0 });
       }
     }
     sg.pulses = sg.pulses.filter((pl) => !pl.done);

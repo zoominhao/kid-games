@@ -288,6 +288,16 @@ function bindControls() {
       startSonicMic();
     };
   }
+  const sonicPeekBtn = $('sonic-peek-btn');
+  if (sonicPeekBtn) {
+    sonicPeekBtn.onclick = () => {
+      unlock();
+      if (sonicGate && !sonicGate.done) {
+        sonicGate.peekUntil = t + 2.6;
+        hud();
+      }
+    };
+  }
   const sonicListenBtn = $('sonic-listen-btn');
   if (sonicListenBtn) {
     sonicListenBtn.onclick = () => {
@@ -299,7 +309,7 @@ function bindControls() {
   if (sonicBlastBtn) {
     sonicBlastBtn.onclick = () => {
       unlock();
-      emitSonicWave(26, true);
+      emitSonicWave(25, true, '♪', true);
       hud();
     };
   }
@@ -574,13 +584,18 @@ function formatTimer(sec) {
   return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
 }
 
-// 📣 纯本地 Web Audio 麦克风实时声波检测（不录音、不上传任何音频，iPad Safari 稳定兼容）
+// 📣 双引擎盲背引擎：Web Speech API 实时识字翻牌 + 纯本地 Web Audio 麦克风实时声波驱动巨型特效！
 let sonicMicStream = null;
 let sonicMicCtx = null;
 let sonicMicAnalyser = null;
 let sonicMicBuf = null;
+let sonicSpeechRec = null;
 
 function stopSonicMic() {
+  if (sonicSpeechRec) {
+    try { sonicSpeechRec.onend = null; sonicSpeechRec.stop(); } catch {}
+    sonicSpeechRec = null;
+  }
   if (sonicMicStream) {
     try { sonicMicStream.getTracks().forEach((tr) => tr.stop()); } catch {}
     sonicMicStream = null;
@@ -594,12 +609,39 @@ function stopSonicMic() {
   if (sonicGate && sonicGate.micState === 'listening') sonicGate.micState = 'idle';
 }
 
+function startSonicSpeechRec() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR || !sonicGate || sonicGate.done) return;
+  try {
+    const rec = new SR();
+    rec.lang = 'zh-CN';
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.onresult = (ev) => {
+      if (!sonicGate || sonicGate.done) return;
+      let latest = '';
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        latest += ev.results[i][0]?.transcript || '';
+      }
+      if (latest) applySonicSpeechTranscript(latest);
+    };
+    rec.onerror = () => {};
+    rec.onend = () => {
+      if (sonicGate && !sonicGate.done && sonicGate.micState === 'listening') {
+        try { rec.start(); } catch {}
+      }
+    };
+    rec.start();
+    sonicSpeechRec = rec;
+  } catch {}
+}
+
 async function startSonicMic() {
   if (!sonicGate || sonicGate.done) return;
   if (sonicGate.micState === 'listening') return;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     sonicGate.micState = 'denied';
-    notify('🔇 当前设备未开放麦克风，直接点「发声波」或右下角开炮也能破门！');
+    notify('🔇 当前设备未开放麦克风，直接点「静音·点我发声波」也能震碎石门！');
     hud();
     return;
   }
@@ -621,11 +663,12 @@ async function startSonicMic() {
     sonicMicAnalyser = analyser;
     sonicMicBuf = new Uint8Array(analyser.fftSize);
     sonicGate.micState = 'listening';
-    notify('🎤 麦克风已打开！跟着屏幕亮字大声念古诗，看炮口发声波吧！');
+    startSonicSpeechRec();
+    notify('🎤 麦克风已就绪！大声背出这首古诗，背出一句翻牌亮金发巨型声波！');
     hud();
   } catch {
     if (sonicGate) sonicGate.micState = 'denied';
-    notify('🔇 未开启麦克风权限，点「不方便出声·点我发声波」同样爽快破门！');
+    notify('🔇 未开启麦克风权限，点「静音·点我发声波」同样爽快破门！');
     hud();
   }
 }
@@ -651,21 +694,24 @@ function renderSonicBar() {
   el.hidden = false;
   const sg = sonicGate;
   const pct = Math.round(clamp(sg.energy || 0, 0, 100));
-  $('sonic-title').textContent = `📣 朗读《${sg.poem.title}》发射声波炮！`;
-  $('sonic-pct').textContent = `${pct}%`;
+  const peeking = (sg.peekUntil || 0) > t;
+  $('sonic-title').textContent = `📣 盲背《${sg.poem.title}》发巨型声波！`;
+  $('sonic-pct').textContent = `${sg.revealedCount}/${sg.chars.length}字`;
+  const heardEl = $('sonic-heard');
+  if (heardEl) heardEl.textContent = sg.heardText ? `🎙️「${sg.heardText}」` : '';
   const fill = $('sonic-fill');
   if (fill) fill.style.width = `${pct}%`;
 
-  // 卡拉 OK 逐字高亮（按能量进度同步点亮全诗每个字）
+  // 盲背翻牌格：未背出的字遮成金色符文盲盒，背出来立刻翻牌弹出亮金正字！（点👀偷看短暂显现2.6秒）
   const poemEl = $('sonic-poem');
-  const litCount = Math.floor((pct / 100) * sg.chars.length);
-  const key = `${sg.poem.id}-${litCount}`;
+  const key = `${sg.poem.id}-${sg.revealedCount}-${peeking ? 1 : 0}`;
   if (poemEl && poemEl.dataset.key !== key) {
     poemEl.dataset.key = key;
     poemEl.innerHTML = '';
     let globalIdx = 0;
-    // 长诗展示前 4 句或当前进度所在 4 句窗口，保持面板紧凑不挡视线
-    const startLine = sg.lines.length > 4 ? Math.max(0, Math.min(sg.lines.length - 4, Math.floor((pct / 100) * sg.lines.length) - 1)) : 0;
+    const startLine = sg.lines.length > 4
+      ? Math.max(0, Math.min(sg.lines.length - 4, Math.floor((sg.revealedCount / Math.max(1, sg.chars.length)) * sg.lines.length) - 1))
+      : 0;
     const shownLines = sg.lines.slice(startLine, startLine + 4);
     for (let li = 0; li < startLine; li++) globalIdx += sg.lines[li].length;
     shownLines.forEach((ln) => {
@@ -673,8 +719,19 @@ function renderSonicBar() {
       row.className = 'sonic-line';
       for (const ch of ln) {
         const sp = document.createElement('span');
-        sp.className = 'sonic-ch' + (globalIdx < litCount ? ' lit' : globalIdx === litCount ? ' cur' : '');
-        sp.textContent = ch;
+        if (globalIdx < sg.revealedCount) {
+          sp.className = 'sonic-ch revealed';
+          sp.textContent = ch;
+        } else if (peeking) {
+          sp.className = 'sonic-ch peeked';
+          sp.textContent = ch;
+        } else if (globalIdx === sg.revealedCount) {
+          sp.className = 'sonic-ch next-blind';
+          sp.textContent = '？';
+        } else {
+          sp.className = 'sonic-ch blind';
+          sp.textContent = '·';
+        }
         row.append(sp);
         globalIdx++;
       }
@@ -682,19 +739,19 @@ function renderSonicBar() {
     });
   }
 
-  // 实时彩虹声波条（10 根柱子随麦克风音量起伏！）
+  // 实时彩虹声波条（10 根柱子随麦克风音量夸张起伏！）
   const eq = $('sonic-eq');
   if (eq) {
     if (!eq.children.length) {
       for (let i = 0; i < 10; i++) {
         const bar = document.createElement('i');
-        bar.style.background = `hsl(${i * 32 + 12}, 92%, 58%)`;
+        bar.style.background = `hsl(${i * 32 + 12}, 94%, 58%)`;
         eq.append(bar);
       }
     }
-    const lvl = sg.micState === 'listening' ? clamp((sg.voiceLevel || 0) * 6.5, 0.08, 1) : 0.12;
+    const lvl = sg.micState === 'listening' ? clamp((sg.voiceLevel || 0) * 7.5, 0.08, 1) : 0.14;
     for (let i = 0; i < eq.children.length; i++) {
-      const waveH = 20 + Math.round(lvl * 78 * (0.45 + 0.55 * Math.abs(Math.sin(t * 11 + i * 0.9))));
+      const waveH = 20 + Math.round(lvl * 80 * (0.45 + 0.55 * Math.abs(Math.sin(t * 14 + i * 0.9))));
       eq.children[i].style.height = `${clamp(waveH, 16, 100)}%`;
     }
   }
@@ -702,10 +759,10 @@ function renderSonicBar() {
   const micBtn = $('sonic-mic-btn');
   if (micBtn) {
     micBtn.textContent = sg.micState === 'listening'
-      ? '🎙️ 正在听你大声朗读…'
+      ? '🎙️ 正在听你大声背诵…'
       : sg.micState === 'denied'
         ? '🎤 重新开启麦克风'
-        : '🎤 按这里开始大声朗读';
+        : '🎤 按这里开始大声背诵';
     micBtn.classList.toggle('listening', sg.micState === 'listening');
   }
 }

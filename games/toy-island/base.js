@@ -104,13 +104,18 @@ const BASE_PARK = (() => {
   let lastNow = 0;
   let coinDropTimer = 10.0;
 
-  // 平滑拖动探索镜头状态
+  // 平滑拖动探索镜头状态 + 📸 实景自由取景器（特写/标准/三岛全景航拍 3 档变焦）
   let camX = 550, camY = 500;
   let velX = 0, velY = 0;
   let dragging = false;
   let dragStartX = 0, dragStartY = 0;
   let dragOriginCamX = 0, dragOriginCamY = 0;
   let dragMoved = false;
+  let photoMode = false;
+  let photoZoom = 1.0;        // 1.38 特写 | 1.0 标准 | 0.34 三岛全景航拍
+  let photoCleanShot = false; // 快门瞬间纯风景渲染标记（隐藏取景框与小地图！）
+  let photoBarEl = null;
+  let dragTipEl = null;
 
   const clouds = [
     { x: 240, y: 120, s: 1.25, spd: 16 },
@@ -127,9 +132,14 @@ const BASE_PARK = (() => {
   ];
   const moodGlyphs = ['🎵', '❤️', '⭐', '🍦', '✨'];
 
+  function activeZoom() {
+    return photoMode ? photoZoom : 1.0;
+  }
+
   function clampCam() {
-    camX = clamp(camX, 0, PW - VW);
-    camY = clamp(camY, 0, PH - VH);
+    const z = activeZoom();
+    camX = clamp(camX, 0, Math.max(0, PW - VW / z));
+    camY = clamp(camY, 0, Math.max(0, PH - VH / z));
   }
 
   // 三岛陆地与跨海彩虹桥面物理边界（严禁小动物踏进海面或睡在海里！）
@@ -1519,8 +1529,10 @@ const BASE_PARK = (() => {
     rafId = requestAnimationFrame(renderPark);
     const dt = Math.min(0.05, lastNow ? (now - lastNow) / 1000 : 0.016);
     lastNow = now;
-    const nowSec = now / 1000;
-    const ctx = pctx;
+    drawParkFrame(pctx, dt, now / 1000);
+  }
+
+  function drawParkFrame(ctx, dt, nowSec) {
 
     // ⛵ 更新跨海轮渡航行与镜头自动跟拍 + 🌉 大桥滑行镜头
     if (ferry.sailing) {
@@ -1573,7 +1585,17 @@ const BASE_PARK = (() => {
     ctx.save();
     ctx.fillStyle = '#39aecb';
     ctx.fillRect(0, 0, VW, VH);
-    ctx.translate(-camX, -camY);
+    const z = activeZoom();
+    if (z < 0.5) {
+      // 🚁 三岛全景航拍视角：高空居中一览整片 3200×1560 群岛、大桥、游艇、观光火车与所有奇观！
+      const ox = (VW - PW * z) / 2;
+      const oy = (VH - PH * z) / 2;
+      ctx.translate(ox, oy);
+      ctx.scale(z, z);
+    } else {
+      ctx.scale(z, z);
+      ctx.translate(-camX, -camY);
+    }
 
     // 1. 碧海波光 + 三座独立海岛（主岛 + 东糖果拼音岛 + 东南竹林古诗仙岛）
     for (let i = 0; i < 85; i++) {
@@ -2024,8 +2046,27 @@ const BASE_PARK = (() => {
     parkFx = parkFx.filter((f) => f.life > 0);
     ctx.restore();
 
-    // 视口固定 UI：10 种全岛天气效果 + 右上角小地图 + 摆放/拆除/泡泡/牵手横幅
+    // 视口固定 UI：10 种全岛天气效果 +（非纯净快门时）小地图 / 相机取景框 / 顶部提示横幅
     drawParkWeather(ctx, nowSec);
+    if (photoCleanShot) return;
+    if (photoMode) {
+      // 📸 实时相机取景器：柔和三分构图虚线 + 四角发光黄金取景括号！
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 253, 245, 0.32)'; ctx.lineWidth = 1.4; ctx.setLineDash([8, 8]);
+      for (const gx of [VW / 3, (VW * 2) / 3]) { ctx.beginPath(); ctx.moveTo(gx, 24); ctx.lineTo(gx, VH - 24); ctx.stroke(); }
+      for (const gy of [VH / 3, (VH * 2) / 3]) { ctx.beginPath(); ctx.moveTo(24, gy); ctx.lineTo(VW - 24, gy); ctx.stroke(); }
+      ctx.setLineDash([]);
+      ctx.strokeStyle = '#fde047'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+      const m = 26, len = 34;
+      for (const [cx, cy, sx, sy] of [[m, m, 1, 1], [VW - m, m, -1, 1], [m, VH - m, 1, -1], [VW - m, VH - m, -1, -1]]) {
+        ctx.beginPath(); ctx.moveTo(cx, cy + sy * len); ctx.lineTo(cx, cy); ctx.lineTo(cx + sx * len, cy); ctx.stroke();
+      }
+      const modeLbl = photoZoom < 0.5 ? '🚁 三岛全景航拍' : photoZoom > 1.15 ? '🔍 特写镜头 · 拖动微调构图' : '📷 标准取景 · 拖动选你最爱的风景';
+      rRect(ctx, VW / 2 - 190, 16, 380, 36, 18, 'rgba(30, 41, 59, 0.82)', '#fde047', 2.4);
+      txt(ctx, modeLbl, VW / 2, 34.5, 13.5, '#fef08a', '');
+      ctx.restore();
+      return;
+    }
     drawMinimap(ctx);
     if (placingDecor) {
       rRect(ctx, VW / 2 - 285, 14, 570, 44, 22, '#fef08af5', '#4f2a10', 3.2);
@@ -2233,11 +2274,69 @@ const BASE_PARK = (() => {
     panel.append(actions);
   }
 
-  // 📸 梦幻照相馆：将你装扮的三岛美景 + 天气 + 小动物 + 传奇碑合成为高清《玩具岛园长明信片》PNG！
-  function openPostcardModal() {
-    // 趁画布仍开着立刻截下当前三岛实时画面！
+  // 📸 实景自由取景器入口 + 纯净快门抓拍 + 明信片冲印台（支持特写 / 标准 / 三岛全景航拍 + 🔄重拍！）
+  function setPhotoZoom(z) {
+    const prevZ = activeZoom();
+    const cx = prevZ < 0.5 ? PW / 2 : (camX + (VW / prevZ) / 2);
+    const cy = prevZ < 0.5 ? PH / 2 : (camY + (VH / prevZ) / 2);
+    photoZoom = z;
+    if (z >= 0.5) {
+      camX = cx - (VW / z) / 2;
+      camY = cy - (VH / z) / 2;
+      clampCam();
+    }
+    velX = velY = 0;
+    syncPhotoBarUi();
+  }
+
+  function syncPhotoBarUi() {
+    if (!photoBarEl) return;
+    photoBarEl.style.display = photoMode ? 'flex' : 'none';
+    if (dragTipEl) dragTipEl.style.display = photoMode ? 'none' : '';
+    photoBarEl.querySelectorAll('[data-zoom]').forEach((b) => {
+      const bz = Number(b.dataset.zoom);
+      b.style.background = Math.abs(photoZoom - bz) < 0.05 ? '#f59e0b' : '#1e293be6';
+      b.style.color = Math.abs(photoZoom - bz) < 0.05 ? '#3f220f' : '#fffdf6';
+    });
+  }
+
+  function enterPhotoMode(initialZoom = 1.0) {
+    placingDecor = null;
+    removeDecorMode = false;
+    photoMode = true;
+    setPhotoZoom(initialZoom);
+    AUDIO.playSfx('sfx-select', 0.7);
+    notify('📸 拖动画面选景或切换【特写 / 标准 / 三岛全景】，点大快门咔嚓出片！');
+  }
+
+  function exitPhotoMode() {
+    photoMode = false;
+    photoZoom = 1.0;
+    clampCam();
+    syncPhotoBarUi();
+  }
+
+  function captureCleanPhoto() {
     let snapDataUrl = '';
-    try { if (parkCanvas) snapDataUrl = parkCanvas.toDataURL('image/png'); } catch {}
+    if (parkCanvas && pctx) {
+      photoCleanShot = true;
+      drawParkFrame(pctx, 0, performance.now() / 1000);
+      try { snapDataUrl = parkCanvas.toDataURL('image/png'); } catch {}
+      photoCleanShot = false;
+    }
+    AUDIO.playSfx('sfx-coin', 0.9);
+    openPostcardModal(snapDataUrl);
+  }
+
+  function openPostcardModal(providedSnap = '') {
+    let snapDataUrl = providedSnap;
+    if (!snapDataUrl && parkCanvas && pctx) {
+      photoCleanShot = true;
+      drawParkFrame(pctx, 0, performance.now() / 1000);
+      try { snapDataUrl = parkCanvas.toDataURL('image/png'); } catch {}
+      photoCleanShot = false;
+    }
+    const lastZoom = photoZoom;
     stopLoop();
     let frameId = 'sunny';
     const snapImg = new Image();
@@ -2316,7 +2415,8 @@ const BASE_PARK = (() => {
           notify('📸 请长按上方明信片图片即可直接存进相册哦！');
         }
       }, true);
-      btn(actions, '⬅️ 回乐园', () => open(backFn, -1));
+      btn(actions, '🔄 重拍选景', () => { open(backFn, -1); enterPhotoMode(lastZoom); });
+      btn(actions, '⬅️ 回乐园', () => { photoMode = false; photoZoom = 1.0; open(backFn, -1); });
       panel.append(actions);
     };
     redraw();
@@ -2676,6 +2776,7 @@ const BASE_PARK = (() => {
   }
 
   function handleParkTap(vx, vy) {
+    if (photoMode) return; // 实景拍照取景期间只拖屏选景，绝不误触建筑或小动物！
     // 0. 点右上角小地图 -> 瞬间把镜头平滑滑向所点岛屿位置！
     const mw = 178, mh = 90, mx = VW - mw - 14, my = 12;
     if (vx >= mx && vx <= mx + mw && vy >= my && vy <= my + mh) {
@@ -2865,7 +2966,7 @@ const BASE_PARK = (() => {
       return;
     }
     if (Math.hypot(x - PROPS.station.x, y - PROPS.station.y) < PROPS.station.r) { openTourTrainModal(); return; }
-    if (Math.hypot(x - PROPS.photo.x, y - PROPS.photo.y) < PROPS.photo.r) { openPostcardModal(); return; }
+    if (Math.hypot(x - PROPS.photo.x, y - PROPS.photo.y) < PROPS.photo.r) { enterPhotoMode(1.0); return; }
     if (save.tourTrain?.unlocked && Math.hypot(x - tourLocoPos.x, y - tourLocoPos.y) < 56) {
       AUDIO.playTrainWhistle();
       spawnConfetti(tourLocoPos.x, tourLocoPos.y - 14, 18);
@@ -3088,8 +3189,10 @@ const BASE_PARK = (() => {
         clearHold();
       }
       if (dragMoved) {
-        const nextX = clamp(dragOriginCamX - dx, 0, PW - VW);
-        const nextY = clamp(dragOriginCamY - dy, 0, PH - VH);
+        const z = activeZoom();
+        if (z < 0.5) return; // 三岛全景航拍已收全貌，无需拖动
+        const nextX = clamp(dragOriginCamX - dx / z, 0, Math.max(0, PW - VW / z));
+        const nextY = clamp(dragOriginCamY - dy / z, 0, Math.max(0, PH - VH / z));
         velX = (nextX - camX) * 0.7;
         velY = (nextY - camY) * 0.7;
         camX = nextX;
@@ -3223,7 +3326,7 @@ const BASE_PARK = (() => {
     closeBtn.type = 'button';
     closeBtn.className = 'park-close-btn';
     closeBtn.textContent = '✕ 回战场';
-    closeBtn.onclick = () => { placingDecor = null; removeDecorMode = false; stopLoop(); AUDIO.setBgmMode('battle'); backFn(); };
+    closeBtn.onclick = () => { placingDecor = null; removeDecorMode = false; photoMode = false; photoZoom = 1.0; stopLoop(); AUDIO.setBgmMode('battle'); backFn(); };
     rightBtns.append(closeBtn);
     head.append(left, rightBtns);
     panel.append(head);
@@ -3242,7 +3345,33 @@ const BASE_PARK = (() => {
     const dragTip = document.createElement('div');
     dragTip.className = 'park-drag-tip';
     dragTip.textContent = '🐾 点小动物牵手去游泳/坐摩天轮/逛建筑 · 拖动看全岛';
+    dragTipEl = dragTip;
     canvasWrap.append(dragTip);
+
+    // 📸 实景自由取景底部控制条（仅进入照相馆取景模式时浮现，抓拍时自动隐藏零入镜！）
+    const pBar = document.createElement('div');
+    pBar.style.cssText = 'position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:none;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;background:rgba(15,23,42,0.88);border:2.5px solid #fde047;z-index:20;box-shadow:0 8px 20px rgba(0,0,0,0.4);';
+    const mkCamBtn = (txtLbl, zVal, fn, primary = false) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = txtLbl;
+      if (zVal !== null) b.dataset.zoom = String(zVal);
+      b.style.cssText = primary
+        ? 'padding:8px 16px;border-radius:999px;border:2.5px solid #fffdf6;background:linear-gradient(180deg,#fde047,#f59e0b);color:#3f220f;font-weight:900;font-size:14px;cursor:pointer;white-space:nowrap;'
+        : 'padding:6px 12px;border-radius:999px;border:2px solid #94a3b8;background:#1e293be6;color:#fffdf6;font-weight:800;font-size:12.5px;cursor:pointer;white-space:nowrap;';
+      b.onclick = fn;
+      return b;
+    };
+    pBar.append(
+      mkCamBtn('🔍 特写', 1.38, () => { AUDIO.playSfx('sfx-select', 0.6); setPhotoZoom(1.38); }),
+      mkCamBtn('📷 标准', 1.0,  () => { AUDIO.playSfx('sfx-select', 0.6); setPhotoZoom(1.0); }),
+      mkCamBtn('🚁 三岛全景', 0.34, () => { AUDIO.playSfx('sfx-select', 0.6); setPhotoZoom(0.34); }),
+      mkCamBtn('📸 咔嚓拍照', null, () => captureCleanPhoto(), true),
+      mkCamBtn('✕ 退出', null, () => { AUDIO.playSfx('sfx-select', 0.5); exitPhotoMode(); }),
+    );
+    photoBarEl = pBar;
+    canvasWrap.append(pBar);
+    syncPhotoBarUi();
     panel.append(canvasWrap);
 
     updateBaseHeader();
@@ -3347,6 +3476,6 @@ const BASE_PARK = (() => {
 
   return {
     open, stopLoop, panTo, launchFerryVoyage, demoActivities, demoLineup, demoSixActions, demoHeadExpressions,
-    dropOffAnimals, openFeedGame, openSortGame, openBankModal, openGreenhouseModal, openClockGame, openPatternGame, openMusicGame, openEnglishGame, openPinyinLabGame, openPoemTeaGame, openClawMachine, openHatShop, openDecorShop, openPartyModal, openWeatherWandModal, openTourTrainModal, openPostcardModal, openCodex, openSkinModal, triggerEvolve, blowBubbles,
+    dropOffAnimals, openFeedGame, openSortGame, openBankModal, openGreenhouseModal, openClockGame, openPatternGame, openMusicGame, openEnglishGame, openPinyinLabGame, openPoemTeaGame, openClawMachine, openHatShop, openDecorShop, openPartyModal, openWeatherWandModal, openTourTrainModal, openPostcardModal, enterPhotoMode, setPhotoZoom, captureCleanPhoto, openCodex, openSkinModal, triggerEvolve, blowBubbles,
   };
 })();

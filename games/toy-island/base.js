@@ -223,6 +223,7 @@ const BASE_PARK = (() => {
   }
 
   function makeRewardBanner(rw, prefix = '🎉 奖励到手') {
+    const safePrefix = typeof prefix === 'string' && prefix ? prefix : '🎉 奖励到手';
     const wrap = document.createElement('div');
     wrap.className = 'park-reward-banner';
     const billsHtml = splitToBills(rw.cash)
@@ -231,7 +232,7 @@ const BASE_PARK = (() => {
       .join('');
     const sh = SHELL_TYPES[rw.shellPower] || SHELL_TYPES[5];
     wrap.innerHTML = `
-      <b>${prefix}：+${money(rw.cash)}</b>
+      <b>${safePrefix}：+${money(rw.cash)}</b>
       ${billsHtml}
       <span class="reward-shell-pill">
         <span class="reward-shell-orb" style="background:${sh.color}">+${rw.shellPower}</span>
@@ -1771,10 +1772,8 @@ const BASE_PARK = (() => {
       onBack: () => open(backFn, -1),
       onWin: () => {
         const rw = grantParkReward(gameKey);
-        const pet = getCompanion();
-        const wishRes = rewardPetActivity(sprites.find((s) => s.icon === pet.icon && s.lv === pet.lv) || pet, gameKey, false);
         show(`🎉 ${label}过关！`);
-        panel.append(makeRewardBanner(rw, wishRes));
+        panel.append(makeRewardBanner(rw, rw.wishFulfilled ? '💖 心愿达成大奖' : '🎉 游学过关奖励'));
         const actions = document.createElement('div');
         actions.className = 'dialog-actions';
         btn(actions, '🎲 再来一局', () => openAcademyGame(gameKey, label, opener), true);

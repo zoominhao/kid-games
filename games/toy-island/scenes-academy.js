@@ -6,12 +6,17 @@
 const PARK_SCENES_ACADEMY = (() => {
   let activeRaf = 0;
   let timers = [];
+  let teaMicCleanup = null;
 
   function stopScene() {
     if (activeRaf) cancelAnimationFrame(activeRaf);
     activeRaf = 0;
     for (const id of timers) clearTimeout(id);
     timers = [];
+    if (teaMicCleanup) {
+      try { teaMicCleanup(); } catch {}
+      teaMicCleanup = null;
+    }
   }
 
   function startLoop(fn) {
@@ -742,237 +747,485 @@ const PARK_SCENES_ACADEMY = (() => {
     });
   }
 
-  // 绘制团扇内部实时动态微型水墨画景！
-  function drawLivingFanArt(g, key, x, y, r, now) {
-    g.save();
-    g.beginPath(); g.arc(x, y, r - 4, 0, Math.PI * 2); g.clip();
-    // 宣纸底色与远山
-    const sky = g.createLinearGradient(x, y - r, x, y + r);
-    if (key === 'tower' || key === 'frontier') { sky.addColorStop(0, '#fed7aa'); sky.addColorStop(1, '#fef3c7'); }
-    else if (key === 'deer' || key === 'willow' || key === 'prairie') { sky.addColorStop(0, '#dcfce7'); sky.addColorStop(1, '#f0fdf4'); }
-    else { sky.addColorStop(0, '#e0f2fe'); sky.addColorStop(1, '#fffbeb'); }
-    g.fillStyle = sky; g.fillRect(x - r, y - r, r * 2, r * 2);
+  // 🏮 绘本东方意境：随当前古诗动态渲染溪畔风物 + 红柱飞檐茶亭 + 亭中执笔挥毫的唐代小诗人！
+  function drawPoetPavilionScene(g, poemTitle, petIcon, now, brushAnim, cheerAnim, voiceLvl) {
+    // 1. 晨雾青黛山水天空与流动碧溪（左侧意境画幅 0..272）
+    const sky = g.createLinearGradient(0, 0, 0, 425);
+    const isSunset = poemTitle.includes('鹳雀楼') || poemTitle.includes('出塞') || poemTitle.includes('凉州词');
+    sky.addColorStop(0, isSunset ? '#fed7aa' : '#bae6fd');
+    sky.addColorStop(0.52, isSunset ? '#fef3c7' : '#ecfdf5');
+    sky.addColorStop(1, '#bbf7d0');
+    rRect(g, 0, 0, 680, 425, 0, sky);
 
-    // 淡墨远山
-    g.fillStyle = 'rgba(15, 118, 110, 0.25)';
-    g.beginPath(); g.moveTo(x - r, y + 12); g.quadraticCurveTo(x - 16, y - 22, x + 6, y + 8); g.quadraticCurveTo(x + 28, y - 16, x + r, y + 14); g.lineTo(x + r, y + r); g.lineTo(x - r, y + r); g.closePath(); g.fill();
-
-    if (key === 'goose' || key === 'lotus') {
-      // 碧波荡漾 + 游动白鹅/莲叶小鱼
-      g.fillStyle = '#38bdf866'; g.fillRect(x - r, y + 4, r * 2, r);
-      const sw = Math.sin(now * 2.2) * 10;
-      txt(g, key === 'goose' ? '🦢' : '🪷', x + sw, y + 2, 26, '#fff', '');
-      if (key === 'lotus') txt(g, '🐟', x - sw * 1.2, y + 22, 16, '#fff', '');
-    } else if (key === 'prairie') {
-      g.fillStyle = '#4ade8088'; g.fillRect(x - r, y + 6, r * 2, r);
-      txt(g, '☁️', x + Math.sin(now) * 10, y - 20, 18, '#fff', '');
-      txt(g, '🐄🐑', x, y + 10, 20, '#fff', '');
-    } else if (key === 'tower') {
-      circ(g, x + 16, y - 14 + Math.sin(now * 1.4) * 4, 11, '#fb923c');
-      txt(g, '🏯', x - 14, y + 4, 24, '#fff', '');
-    } else if (key === 'frontier') {
-      circ(g, x + 16, y - 20, 10, '#fef08a');
-      txt(g, '🐎', x - 10 + Math.sin(now * 3) * 6, y + 10, 22, '#fff', '');
+    // 天边红日或明月
+    if (poemTitle.includes('出塞') || poemTitle.includes('凉州词')) {
+      circ(g, 74, 62, 26, '#fef08a', '#fde04766', 8);
     } else {
-      const bob = Math.sin(now * 2.5 + x) * 4;
-      txt(g, key === 'spring' ? '🌸🐦' : key === 'deer' ? '🌲🦌' : key === 'farewell' ? '🍷🌿' : key === 'willow' ? '🌿🌬️' : '🎋🍃', x, y + bob, 22, '#fff', '');
+      circ(g, 66, 62, 24, isSunset ? '#fb923c' : '#fde047', 'rgba(253, 224, 71, 0.35)', 8);
     }
+
+    // 层叠青黛淡墨远山
+    g.fillStyle = 'rgba(15, 118, 110, 0.22)';
+    g.beginPath();
+    g.moveTo(0, 235); g.quadraticCurveTo(95, 115, 195, 190);
+    g.quadraticCurveTo(285, 125, 385, 215); g.lineTo(385, 425); g.lineTo(0, 425); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(20, 184, 166, 0.16)';
+    g.beginPath();
+    g.moveTo(0, 280); g.quadraticCurveTo(130, 185, 260, 255);
+    g.lineTo(290, 425); g.lineTo(0, 425); g.closePath(); g.fill();
+
+    // 蜿蜒流淌的溪水与绿岸
+    g.fillStyle = '#38bdf866';
+    g.beginPath();
+    g.moveTo(0, 330); g.quadraticCurveTo(140, 312, 290, 344);
+    g.lineTo(290, 425); g.lineTo(0, 425); g.closePath(); g.fill();
+    for (let wi = 0; wi < 4; wi++) {
+      const wx = ((wi * 74 + now * 26) % 255) + 12;
+      rRect(g, wx, 346 + (wi % 2) * 18, 28, 3.5, 2, 'rgba(255,255,255,0.68)');
+    }
+
+    // 随当前古诗自动变化的溪畔/山间动态风物！
+    if (poemTitle.includes('咏鹅')) {
+      txt(g, '🦢', 88 + Math.sin(now * 1.8) * 16, 362, 28, '#fff', '');
+      txt(g, '🦢', 162 - Math.sin(now * 1.5) * 14, 378, 22, '#fff', '');
+    } else if (poemTitle.includes('江南') || poemTitle.includes('小池') || poemTitle.includes('池上')) {
+      txt(g, '🪷', 72, 356, 26, '#fff', '');
+      txt(g, '🪷', 175, 366, 22, '#fff', '');
+      txt(g, '🐟', 124 + Math.sin(now * 2.6) * 24, 382, 18, '#fff', '');
+    } else if (poemTitle.includes('敕勒歌')) {
+      txt(g, '🐄', 72 + Math.sin(now * 0.9) * 8, 354, 24, '#fff', '');
+      txt(g, '🐑', 142 - Math.sin(now * 1.1) * 8, 362, 22, '#fff', '');
+    } else if (poemTitle.includes('鹿柴')) {
+      txt(g, '🦌', 98 + Math.sin(now * 1.2) * 10, 356, 26, '#fff', '');
+      txt(g, '🌲', 42, 344, 24, '#fff', '');
+    } else if (poemTitle.includes('送元二') || poemTitle.includes('芙蓉楼') || poemTitle.includes('赠汪伦')) {
+      txt(g, '⛵', 112 + Math.sin(now * 1.6) * 22, 362, 26, '#fff', '');
+    } else {
+      txt(g, '🌸', 76, 356, 20, '#fff', '');
+      txt(g, '🐦', 160 + Math.sin(now * 2.5) * 14, 88 + Math.cos(now * 3) * 6, 18, '#fff', '');
+    }
+
+    // 摇曳翠竹林（亭左右护竹）
+    for (const [bx, h0] of [[24, 350], [44, 330], [238, 335]]) {
+      const sw = Math.sin(now * 1.8 + bx) * 5;
+      g.strokeStyle = '#15803d'; g.lineWidth = 6;
+      g.beginPath(); g.moveTo(bx, h0); g.quadraticCurveTo(bx + sw, h0 - 120, bx + sw * 1.6, 52); g.stroke();
+      for (let ly = 110; ly < 260; ly += 48) {
+        g.fillStyle = '#22c55e';
+        g.beginPath(); g.ellipse(bx + sw + 10, ly, 11, 4, -0.35, 0, Math.PI * 2); g.fill();
+      }
+    }
+
+    // 2. 溪畔红柱青瓦观景茶亭（x 中心约 142）
+    const px = 142, py = 238;
+    // 石砌亭台底座与台阶
+    rRect(g, px - 102, py + 76, 204, 22, 7, '#cbd5e1', '#4f2a10', 2.8);
+    rRect(g, px - 86, py + 62, 172, 18, 6, '#e2e8f0', '#4f2a10', 2.4);
+    // 左右红木立柱与栏杆
+    for (const cx of [px - 74, px + 74]) rRect(g, cx - 7, py - 56, 14, 122, 4, '#b91c1c', '#4f2a10', 2.6);
+    rRect(g, px - 80, py + 32, 160, 8, 3, '#9a3412', '#4f2a10', 2);
+    // 青瓦翘角双层飞檐亭顶 + 金色宝顶
+    g.fillStyle = '#0f766e'; g.strokeStyle = '#4f2a10'; g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(px - 108, py - 46); g.quadraticCurveTo(px - 56, py - 68, px, py - 108);
+    g.quadraticCurveTo(px + 56, py - 68, px + 108, py - 46);
+    g.quadraticCurveTo(px, py - 56, px - 108, py - 46); g.closePath();
+    g.fill(); g.stroke();
+    circ(g, px, py - 110, 8, '#fde047', '#4f2a10', 2.2);
+    // 亭匾「诗意亭」
+    rRect(g, px - 34, py - 60, 68, 22, 6, '#7c2d12', '#fde047', 2);
+    txt(g, '诗意亭', px, py - 49, 12, '#fef08a', '');
+    // 亭檐摇曳红灯笼（写对/背诵时金光大亮！）
+    const lanternGlow = brushAnim > 0 || voiceLvl > 0.05;
+    for (const lx of [px - 88, px + 88]) {
+      const sway = Math.sin(now * 3.2 + lx) * 3;
+      if (lanternGlow) circ(g, lx + sway, py - 24, 20, 'rgba(253, 224, 71, 0.35)');
+      circ(g, lx + sway, py - 24, 11, '#ef4444', '#fde047', 2);
+      txt(g, '诗', lx + sway, py - 23, 10, '#fef08a', '');
+    }
+
+    // 3. 亭中端坐挥毫的唐代小诗人！（青白汉服 + 黑纱诗冠 + 动感执笔挥毫！）
+    const breath = Math.sin(now * 3) * 1.8;
+    const wave = brushAnim > 0 ? Math.sin(now * 28) * 0.45 : Math.sin(now * 2.5) * 0.08 + voiceLvl * 0.5;
+    g.save();
+    g.translate(px - 8, py + 12 + breath);
+    // 青白交领汉服衣身
+    g.fillStyle = '#e0f2fe'; g.strokeStyle = '#1e3a5f'; g.lineWidth = 2.6;
+    g.beginPath(); g.moveTo(-28, 36); g.quadraticCurveTo(-24, -4, 0, -8); g.quadraticCurveTo(24, -4, 28, 36); g.closePath(); g.fill(); g.stroke();
+    // 蓝色交叉衣领与玉带
+    g.strokeStyle = '#0284c7'; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(-10, -4); g.lineTo(6, 18); g.moveTo(10, -4); g.lineTo(-4, 14); g.stroke();
+    rRect(g, -22, 18, 44, 7, 3, '#0284c7', '#1e3a5f', 1.6);
+    circ(g, 0, 21.5, 4, '#fde047');
+    // 圆润笑脸 + 诗冠黑发髻
+    circ(g, 0, -24, 18, '#ffedd5', '#4f2a10', 2.4);
+    g.fillStyle = '#1e293b';
+    g.beginPath(); g.arc(0, -28, 17, Math.PI * 1.06, Math.PI * 1.94); g.fill();
+    rRect(g, -9, -48, 18, 11, 4, '#1e293b', '#fde047', 1.6); // 儒雅小诗冠
+    // 开心眉眼与微笑
+    circ(g, -6, -24, 2.2, '#29170a'); circ(g, 6, -24, 2.2, '#29170a');
+    circ(g, -10, -19, 3, '#fda4af88'); circ(g, 10, -19, 3, '#fda4af88');
+    g.strokeStyle = '#7c2d12'; g.lineWidth = 2;
+    g.beginPath(); g.arc(0, -20, 4.5, 0.15, Math.PI - 0.15); g.stroke();
+    // 挥毫右手 + 狼毫毛笔（写字或背诵时舞动金墨弧光！）
+    g.save();
+    g.translate(18, 6);
+    g.rotate(-0.6 + wave);
+    rRect(g, -4, -4, 24, 10, 5, '#bae6fd', '#1e3a5f', 2);
+    g.strokeStyle = '#7c4a26'; g.lineWidth = 3.5;
+    g.beginPath(); g.moveTo(16, -2); g.lineTo(36, -18); g.stroke();
+    circ(g, 38, -20, 4.5, '#1e293b');
+    if (brushAnim > 0) circ(g, 40, -22, 10 + Math.sin(now * 24) * 3, 'rgba(253, 224, 71, 0.45)', '#f59e0b', 2);
     g.restore();
+    g.restore();
+
+    // 亭内胡桃木诗案 + 冒热气青瓷茶壶 + 砚台
+    rRect(g, px - 56, py + 40, 112, 18, 5, '#92400e', '#4f2a10', 2.6);
+    rRect(g, px - 46, py + 56, 10, 16, 2, '#7c4a26'); rRect(g, px + 36, py + 56, 10, 16, 2, '#7c4a26');
+    // 青瓷茶壶与袅袅茶烟
+    circ(g, px + 30, py + 34, 10, '#5eead4', '#0f766e', 2);
+    for (let st = 0; st < 2; st++) {
+      const sy = py + 18 - ((now * 18 + st * 11) % 20);
+      circ(g, px + 30 + Math.sin(now * 4 + st) * 3, sy, 3.5, 'rgba(255,255,255,0.65)');
+    }
+    // 墨砚
+    rRect(g, px - 36, py + 33, 20, 8, 3, '#334155', '#0f172a', 1.6);
+
+    // 陪伴小动物坐在亭前草地一起听诗鼓掌！
+    const petHop = cheerAnim > 0 ? Math.abs(Math.sin(now * 18)) * 12 : Math.sin(now * 3) * 2;
+    circ(g, px + 76, py + 84 - petHop, 18, '#fffdf5ee', '#4f2a10', 2.2);
+    txt(g, petIcon, px + 76, py + 85 - petHop, 23, '#fff', '');
+    if (cheerAnim > 0) txt(g, '❤️', px + 92, py + 62 - petHop, 14, '#fff', '');
   }
 
   // =========================================================================
-  // 3) 🏮 3D 竹林古诗茶亭（青黛山水 + 冒热气青瓷茶壶 + 拎起盖朱砂大印 / 动态水墨画扇！）
+  // 3) 🏮 诗意观景茶亭（亭中动态唐代诗人 + 整首全诗逐句写满 & 盲背显墨字双模式！）
   // =========================================================================
   function openPoemTeaHouse(ctx) {
     const { show, panel, btn, makePetHostBar, onBack, onWin, deductWrong, roundIdx } = ctx;
     const pool = typeof getActivePoemPool === 'function' ? getActivePoemPool(save) : POEM_CATALOG;
-    const round = generatePoemTeaRound(pool, roundIdx);
-    if (!round) { onBack(); return; }
-    const isFan = round.mode === 'fan';
-    show(isFan ? `🏮 竹林古诗茶亭 · 动态水墨画扇《${round.poem.title}》` : `🏮 竹林古诗茶亭 · 拎印盖朱砂《${round.poem.title}》`);
-    panel.append(makePetHostBar(isFan
-      ? '听完诗句，挑出画着相配动态风景的那把丝绸团扇吧！'
-      : '按住下方 3D 红木大印拖到红框盖章（也可直点），对出下句诗！'));
+    const poem = pool[((roundIdx % pool.length) + pool.length) % pool.length];
+    const pack = buildFullPoemFillSteps(poem, Math.floor(Math.abs(roundIdx) / Math.max(1, pool.length)));
+    if (!pack) { onBack(); return; }
 
-    const { cv, g, w, h } = makeStageCanvas(660, 400);
+    const petIcon = (typeof save !== 'undefined' && save.parkAnimals?.[0]?.icon) || '🐰';
+    const fullChars = [...pack.lines.join('')];
+    let mode = 'write'; // 'write' 写全整首诗 | 'recite' 盲背整首显墨字
+    let stepIdx = 0;
+    let solved = false;
+    let poetBrush = 0;
+    let petCheer = 0;
+    let sparks = [];
+    let feedback = `请逐句补全《${poem.title}》整首诗，也可随时点下方「🎤 盲背整首」！`;
+    let peekUntil = 0;
+    let revealedCount = 0;
+    let heardText = '';
+    let micState = 'idle'; // 'idle' | 'listening' | 'denied'
+    let voiceLvl = 0;
+    let speakAcc = 0;
+    let abovePrev = false;
+
+    // 独立本地麦克风 + Web Speech 盲背识字（离开场景自动彻底释放！）
+    let micStream = null, micCtx = null, micAnalyser = null, micBuf = null, speechRec = null;
+    const stopTeaMic = () => {
+      if (speechRec) { try { speechRec.onend = null; speechRec.stop(); } catch {} speechRec = null; }
+      if (micStream) { try { micStream.getTracks().forEach((tr) => tr.stop()); } catch {} micStream = null; }
+      if (micCtx) { try { micCtx.close(); } catch {} micCtx = null; }
+      micAnalyser = null; micBuf = null;
+      if (micState === 'listening') micState = 'idle';
+    };
+    teaMicCleanup = stopTeaMic;
+
+    const homophones = typeof SONIC_HOMOPHONES !== 'undefined' ? SONIC_HOMOPHONES : [];
+    const sameSound = (a, b) => a === b || homophones.some((grp) => grp.includes(a) && grp.includes(b));
+
+    const celebrateAll = (msg) => {
+      if (solved) return;
+      solved = true;
+      stopTeaMic();
+      poetBrush = 1.6;
+      petCheer = 1.8;
+      for (let i = 0; i < 36; i++) {
+        const a = Math.random() * Math.PI * 2;
+        sparks.push({ x: 470, y: 170, vx: Math.cos(a) * 160, vy: Math.sin(a) * 140 - 40, col: ['#dc2626', '#fbbf24', '#f472b6', '#34d399'][i % 4], life: 1.0 });
+      }
+      AUDIO.playSfx('sfx-win', 0.92);
+      AUDIO.playVoice('v-acad-poem-win', { force: true });
+      feedback = msg;
+      timers.push(setTimeout(() => { stopScene(); onWin(); }, 1450));
+    };
+
+    const advanceRecite = (n = 1) => {
+      if (solved || mode !== 'recite') return;
+      revealedCount = clamp(revealedCount + Math.max(1, n), 0, fullChars.length);
+      poetBrush = 0.7;
+      petCheer = 0.6;
+      AUDIO.playSfx('sfx-coin', 0.65);
+      if (revealedCount >= fullChars.length) {
+        celebrateAll(`🎤 太棒啦！整首《${poem.title}》一字不差背下来啦！`);
+      }
+    };
+
+    const startTeaMic = async () => {
+      if (solved || micState === 'listening') return;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        micState = 'denied';
+        feedback = '🔇 未开放麦克风，可点「✍️ 写全整首」完成挑战！';
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const AC = window.AudioContext || window.webkitAudioContext;
+        const ac = new AC();
+        if (ac.state === 'suspended') await ac.resume();
+        const src = ac.createMediaStreamSource(stream);
+        const an = ac.createAnalyser();
+        an.fftSize = 512;
+        src.connect(an);
+        micStream = stream; micCtx = ac; micAnalyser = an; micBuf = new Uint8Array(an.fftSize);
+        micState = 'listening';
+        feedback = `🎙️ 正在听你背诵《${poem.title}》… 背出诗句就会显出墨字！`;
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (SR) {
+          try {
+            const rec = new SR();
+            rec.lang = 'zh-CN'; rec.continuous = true; rec.interimResults = true;
+            rec.onresult = (ev) => {
+              if (solved || mode !== 'recite') return;
+              let txtSpoken = '';
+              for (let i = ev.resultIndex; i < ev.results.length; i++) txtSpoken += ev.results[i][0]?.transcript || '';
+              const clean = txtSpoken.replace(/[^\u4e00-\u9fa5]/g, '');
+              if (!clean) return;
+              heardText = clean.slice(-8);
+              let cursor = revealedCount;
+              for (const ch of clean) {
+                if (cursor >= fullChars.length) break;
+                const lim = Math.min(fullChars.length, cursor + 4);
+                for (let j = cursor; j < lim; j++) {
+                  if (sameSound(ch, fullChars[j])) { cursor = j + 1; break; }
+                }
+              }
+              if (cursor > revealedCount) advanceRecite(cursor - revealedCount);
+            };
+            rec.onerror = () => {};
+            rec.onend = () => { if (!solved && mode === 'recite' && micState === 'listening') { try { rec.start(); } catch {} } };
+            rec.start();
+            speechRec = rec;
+          } catch {}
+        }
+      } catch {
+        micState = 'denied';
+        feedback = '🔇 未授权麦克风，可点「✍️ 写全整首」继续写诗！';
+      }
+    };
+
+    const partTag = pack.totalParts > 1 ? (pack.part === 0 ? '（上阕）' : '（下阕）') : '';
+    show(`🏮 诗意茶亭 · 《${poem.title}》${partTag}`);
+    panel.append(makePetHostBar(`亭中诗人正等你一起把《${poem.title}》整首写满，也可以直接开口盲背给诗人听！`));
+
+    const { cv, g, w, h } = makeStageCanvas(680, 425);
     panel.append(cv);
 
     const actions = document.createElement('div');
     actions.className = 'dialog-actions';
-    btn(actions, '🔊 重听全诗', () => AUDIO.speakPoem(round.poem), true);
+    const modeBtn = btn(actions, '🎤 切换盲背整首', () => {
+      if (solved) return;
+      if (mode === 'write') {
+        mode = 'recite';
+        revealedCount = 0;
+        heardText = '';
+        modeBtn.textContent = '✍️ 切回写全诗';
+        feedback = `🎤 点「开始背诵」开口背《${poem.title}》，诗人会挥毫显出墨字！`;
+        startTeaMic();
+      } else {
+        stopTeaMic();
+        mode = 'write';
+        modeBtn.textContent = '🎤 切换盲背整首';
+        feedback = `✍️ 逐句选下方红木印章，把《${poem.title}》整首写完！`;
+      }
+    }, true);
+    btn(actions, '👀 偷看', () => { peekUntil = performance.now() / 1000 + 2.6; });
+    btn(actions, '🔊 听范读', () => AUDIO.speakPoem(poem));
     btn(actions, '⬅️ 回乐园', () => { stopScene(); onBack(); });
     panel.append(actions);
 
-    let solved = false;
-    let stampThud = 0;
-    let dragSeal = null;
-    let sparks = [];
-    let feedback = '';
-    const petals = Array.from({ length: 12 }, (_, i) => ({ x: i * 58, y: (i * 41) % 360, sp: 18 + (i % 4) * 8 }));
+    const petals = Array.from({ length: 14 }, (_, i) => ({ x: i * 52, y: (i * 37) % 410, sp: 16 + (i % 4) * 7 }));
+    const sealSlots = [0, 1, 2].map((i) => ({ x: 342 + i * 126, y: 346, wobble: 0 }));
 
-    const options = isFan
-      ? round.fans.map((f, i) => ({ ...f, homeX: 135 + i * 195, homeY: 282, x: 135 + i * 195, y: 282, wobble: 0, lift: 0 }))
-      : round.stamps.map((s, i) => ({ ...s, homeX: 135 + i * 195, homeY: 298, x: 135 + i * 195, y: 298, wobble: 0 }));
-
-    const stampTarget = { x: 330, y: 150 };
-    AUDIO.speakPoem(round.poem, 'v-acad-poem-intro');
-
-    const triggerWin = (opt) => {
-      solved = true;
-      stampThud = 1.0;
-      if (isFan) opt.lift = 1;
-      for (let i = 0; i < 34; i++) {
-        const a = Math.random() * Math.PI * 2;
-        sparks.push({ x: stampTarget.x, y: stampTarget.y, vx: Math.cos(a) * 160, vy: Math.sin(a) * 140 - 40, col: ['#dc2626', '#fbbf24', '#f472b6', '#34d399'][i % 4], life: 0.95 });
-      }
-      AUDIO.playSfx('sfx-win', 0.9);
-      AUDIO.playVoice('v-acad-poem-win', { force: true });
-      feedback = `🏮 「${round.promptLine}，${round.answerLine}」诗意满分！`;
-      timers.push(setTimeout(() => { stopScene(); onWin(); }, 1400));
-    };
-
-    const triggerWrong = (opt) => {
-      opt.wobble = 0.55;
-      const pen = deductWrong();
-      AUDIO.playSfx('sfx-bounce', 0.72);
-      AUDIO.speakPoem(round.poem, 'v-acad-wrong');
-      feedback = pen ? `再听一遍诗句想想哦！(-${money(pen)})` : '再听一遍诗句想想看！';
-    };
+    AUDIO.speakPoem(poem, 'v-acad-poem-intro');
 
     cv.onpointerdown = (e) => {
       e.preventDefault();
       if (solved) return;
       const pt = toLogical(cv, w, h, e);
-      if (Math.hypot(pt.x - 585, pt.y - 66) < 34) { AUDIO.speakPoem(round.poem); return; }
-      for (const opt of options) {
-        if (Math.abs(pt.x - opt.x) < 88 && Math.abs(pt.y - opt.y) < 58) {
-          if (isFan) {
-            if (opt.correct) triggerWin(opt); else triggerWrong(opt);
-          } else {
-            dragSeal = opt;
-            cv.setPointerCapture?.(e.pointerId);
-            AUDIO.playSfx('sfx-select', 0.65);
+      // 盲背模式点右侧底部绿钮开始/手动推进一句
+      if (mode === 'recite') {
+        if (pt.x >= 300 && pt.x <= 495 && pt.y >= 318 && pt.y <= 372) {
+          startTeaMic();
+          return;
+        }
+        if (pt.x > 505 && pt.x <= 655 && pt.y >= 318 && pt.y <= 372) {
+          // 静音环境兜底：点一下由诗人代笔写出一句
+          let rem = 5, sum = 0;
+          for (const ln of pack.lines) {
+            if (revealedCount < sum + ln.length) { rem = (sum + ln.length) - revealedCount; break; }
+            sum += ln.length;
           }
+          advanceRecite(rem);
           return;
         }
+        return;
       }
-    };
-    cv.onpointermove = (e) => {
-      if (!dragSeal || solved) return;
-      const pt = toLogical(cv, w, h, e);
-      dragSeal.x = pt.x; dragSeal.y = pt.y;
-    };
-    const endSeal = () => {
-      if (!dragSeal) return;
-      const opt = dragSeal; dragSeal = null;
-      const moved = Math.hypot(opt.x - opt.homeX, opt.y - opt.homeY);
-      const onScroll = Math.hypot(opt.x - stampTarget.x, opt.y - stampTarget.y) < 125 || moved < 14;
-      if (onScroll) {
-        if (opt.correct) {
-          opt.x = opt.homeX; opt.y = opt.homeY;
-          triggerWin(opt);
-          return;
+      // 写全诗模式：点击 3 枚红木刻字印章之一，逐句补完整个立轴！
+      const curStep = pack.steps[stepIdx];
+      if (!curStep) return;
+      sealSlots.forEach((sl, idx) => {
+        if (Math.abs(pt.x - sl.x) < 58 && Math.abs(pt.y - sl.y) < 34) {
+          const ch = curStep.choices[idx];
+          if (!ch) return;
+          if (ch.correct) {
+            poetBrush = 0.85;
+            petCheer = 0.7;
+            for (let i = 0; i < 18; i++) {
+              const a = Math.random() * Math.PI * 2;
+              sparks.push({ x: 470, y: 120 + stepIdx * 34, vx: Math.cos(a) * 110, vy: Math.sin(a) * 90 - 20, col: ['#dc2626', '#fbbf24', '#f472b6'][i % 3], life: 0.75 });
+            }
+            AUDIO.playSfx('sfx-coin', 0.85);
+            stepIdx++;
+            if (stepIdx >= pack.steps.length) {
+              celebrateAll(`🏮 《${poem.title}》整首墨宝写就，真是个小小大诗人！`);
+            } else {
+              feedback = `✨ 写好第 ${stepIdx}/${pack.steps.length} 句！继续补全下一句！`;
+            }
+          } else {
+            sl.wobble = 0.55;
+            const pen = deductWrong();
+            AUDIO.playSfx('sfx-bounce', 0.72);
+            AUDIO.speakPoem(poem, 'v-acad-wrong');
+            feedback = pen ? `字不对哦，听一遍全诗再选！(-${money(pen)})` : '听一遍全诗，再挑正确的木印吧！';
+          }
         }
-        triggerWrong(opt);
-      }
-      opt.x = opt.homeX; opt.y = opt.homeY;
+      });
     };
-    cv.onpointerup = endSeal;
-    cv.onpointercancel = endSeal;
 
     startLoop((dt, now) => {
-      stampThud = Math.max(0, stampThud - dt * 2.2);
-      for (const o of options) o.wobble = Math.max(0, o.wobble - dt);
-      for (const sp of sparks) { sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.vy += 200 * dt; sp.life -= dt; }
+      poetBrush = Math.max(0, poetBrush - dt);
+      petCheer = Math.max(0, petCheer - dt);
+      for (const sl of sealSlots) sl.wobble = Math.max(0, sl.wobble - dt);
+      for (const sp of sparks) { sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.vy += 170 * dt; sp.life -= dt; }
       sparks = sparks.filter((s) => s.life > 0);
-      for (const pt of petals) { pt.y += pt.sp * dt; pt.x += Math.sin(now * 2 + pt.y * 0.03) * 18 * dt; if (pt.y > h) { pt.y = -10; pt.x = Math.random() * w; } }
+      for (const pt of petals) { pt.y += pt.sp * dt; pt.x += Math.sin(now * 2 + pt.y * 0.03) * 16 * dt; if (pt.y > h) { pt.y = -10; pt.x = Math.random() * w; } }
+
+      // 盲背模式本地麦克风实时声波检测（与 Web Speech 互补，防童音卡关！）
+      if (mode === 'recite' && !solved && micState === 'listening' && micAnalyser && micBuf) {
+        micAnalyser.getByteTimeDomainData(micBuf);
+        let sq = 0;
+        for (let i = 0; i < micBuf.length; i++) { const v = (micBuf[i] - 128) / 128; sq += v * v; }
+        const lvl = Math.sqrt(sq / micBuf.length);
+        voiceLvl = voiceLvl * 0.65 + lvl * 0.35;
+        const speaking = lvl > 0.044;
+        if (speaking) {
+          speakAcc += dt + (!abovePrev && lvl > 0.062 ? 0.14 : 0);
+          if (speakAcc >= 0.48) { speakAcc = 0; advanceRecite(1); }
+        }
+        abovePrev = speaking;
+      } else {
+        voiceLvl = Math.max(0, voiceLvl - dt * 2.5);
+      }
 
       g.clearRect(0, 0, w, h);
-      // 青黛水墨远山背景 + 摇曳竹影
-      const bg = g.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, '#d1fae5'); bg.addColorStop(0.55, '#ecfdf5'); bg.addColorStop(1, '#fef3c7');
-      rRect(g, 0, 0, w, h, 0, bg);
-      g.fillStyle = 'rgba(15, 118, 110, 0.14)';
-      g.beginPath(); g.moveTo(0, 260); g.quadraticCurveTo(160, 120, 340, 210); g.quadraticCurveTo(500, 110, w, 240); g.lineTo(w, h); g.lineTo(0, h); g.closePath(); g.fill();
-      for (const bx of [28, 62, 600, 632]) {
-        const sw = Math.sin(now * 1.6 + bx) * 5;
-        g.strokeStyle = '#15803d66'; g.lineWidth = 10;
-        g.beginPath(); g.moveTo(bx, h); g.quadraticCurveTo(bx + sw, h / 2, bx + sw * 1.6, 0); g.stroke();
-      }
-      // 飘落桃花瓣
+      // 左侧：观景亭水墨山水 + 执笔唐代小诗人 + 陪伴小动物
+      drawPoetPavilionScene(g, poem.title, petIcon, now, poetBrush, petCheer, voiceLvl);
+
+      // 飘落粉色桃花瓣
       for (const pt of petals) {
         g.save(); g.translate(pt.x, pt.y); g.rotate(now + pt.x);
         g.fillStyle = '#f9a8d4cc'; g.beginPath(); g.ellipse(0, 0, 5, 3, 0, 0, Math.PI * 2); g.fill();
         g.restore();
       }
 
-      // 冒热气的青瓷小茶壶（桌面右上点缀）
-      g.save(); g.translate(585, 200);
-      circ(g, 0, 8, 18, '#5eead4', '#0f766e', 2.4);
-      rRect(g, -10, -14, 20, 7, 3, '#99f6e4', '#0f766e', 2);
-      for (let st = 0; st < 2; st++) {
-        const sy = -22 - ((now * 22 + st * 14) % 24);
-        circ(g, Math.sin(now * 4 + st) * 4, sy, 4.5, 'rgba(255,255,255,0.65)');
-      }
-      g.restore();
+      // 右侧：整首全诗宣纸立轴（x: 282..662, y: 18..296）
+      rRect(g, 282, 22, 380, 274, 14, '#fffbeb', '#7c4a26', 3.4);
+      rRect(g, 274, 14, 396, 14, 6, '#92400e', '#4f2a10', 2.4);
+      rRect(g, 274, 288, 396, 14, 6, '#92400e', '#4f2a10', 2.4);
+      txt(g, `《${poem.title}》${partTag} · ${poem.author}`, 472, 47, 16.5, '#92400e', '');
 
-      // 立体宣纸卷轴（含盖章震动！）
-      const thudY = stampThud > 0 ? Math.sin(stampThud * Math.PI * 3) * 5 : 0;
-      g.save(); g.translate(0, thudY);
-      rRect(g, 74, 22, w - 148, 174, 16, '#fffbeb', '#7c4a26', 3.5);
-      rRect(g, 56, 16, 22, 186, 9, '#92400e', '#4f2a10', 2.6);
-      rRect(g, w - 78, 16, 22, 186, 9, '#92400e', '#4f2a10', 2.6);
-      txt(g, `《${round.poem.title}》 · ${round.poem.author}`, 330, 50, 17, '#92400e', '');
-      txt(g, round.promptLine, 330, 94, 27, '#29170a', '');
-      if (!isFan) {
-        const hover = dragSeal && Math.hypot(dragSeal.x - stampTarget.x, dragSeal.y - stampTarget.y) < 125;
-        rRect(g, 186, 124, 288, 50, 12, solved ? '#fee2e2' : hover ? '#fef08a' : '#fffdf5', '#dc2626', solved || hover ? 3.8 : 2.5);
-        txt(g, solved ? round.answerLine : '🧧 拎起下方红木印章盖在这里', 330, 150, solved ? 24 : 15, solved ? '#b91c1c' : '#dc2626', '');
-        if (solved) {
-          rRect(g, 434, 130, 32, 32, 6, '#dc2626', '#fef08a', 2);
-          txt(g, '印', 450, 146, 16, '#fffdf5', '');
+      const lineCount = pack.lines.length;
+      const lineStep = lineCount <= 4 ? 46 : lineCount === 5 ? 39 : 30;
+      const startY = 82 + (lineCount <= 4 ? 14 : 4);
+      const peeking = peekUntil > now;
+
+      if (mode === 'write') {
+        pack.steps.forEach((st, li) => {
+          const ly = startY + li * lineStep;
+          const fontSz = lineCount >= 6 ? 19 : (st.line.length >= 7 ? 21 : 24);
+          if (li < stepIdx || solved) {
+            txt(g, st.line, 472, ly, fontSz, '#1e293b', '');
+            circ(g, 636, ly, 8, '#dc2626');
+            txt(g, '✓', 636, ly + 0.5, 10, '#fff', '');
+          } else if (li === stepIdx) {
+            rRect(g, 304, ly - 17, 336, 34, 9, '#fef3c7', '#f59e0b', 2.2);
+            const shown = peeking
+              ? `${st.prefix}[${st.blank}]${st.suffix}`
+              : `${st.prefix}${'□'.repeat(st.blank.length)}${st.suffix}`;
+            txt(g, shown, 472, ly + 1, fontSz, peeking ? '#0369a1' : '#b45309', '');
+          } else {
+            const dim = `${st.prefix}${'□'.repeat(st.blank.length)}${st.suffix}`;
+            txt(g, dim, 472, ly, fontSz - 1, '#94a3b8', '');
+          }
+        });
+
+        // 下方 3 枚红木刻字印章
+        const curStep = pack.steps[stepIdx];
+        if (curStep && !solved) {
+          curStep.choices.forEach((ch, idx) => {
+            const sl = sealSlots[idx];
+            const wob = sl.wobble > 0 ? Math.sin(now * 52) * 7 : 0;
+            rRect(g, sl.x - 56 + wob, sl.y - 26, 112, 54, 14, '#9a3412', '#4f2a10', 3);
+            rRect(g, sl.x - 49 + wob, sl.y - 20, 98, 42, 9, '#fffdf5', '#dc2626', 2);
+            txt(g, ch.text, sl.x + wob, sl.y + 1, 21, '#991b1b', '');
+          });
         }
       } else {
-        txt(g, round.answerLine, 330, 144, 25, '#0f766e', '');
-      }
-      circ(g, 585, 66, 22, '#fbbf24', '#4f2a10', 2.5);
-      txt(g, '🔊', 585, 67, 18, '#fff', '');
-      g.restore();
+        // 🎤 盲背整首显墨字模式：每个字初始藏在宣纸盲格中，开口背出逐字晕染墨香显现！
+        let cursor = 0;
+        pack.lines.forEach((ln, li) => {
+          const ly = startY + li * lineStep;
+          const cellW = ln.length >= 7 ? 38 : 44;
+          const rowW = ln.length * cellW;
+          const x0 = 472 - rowW / 2 + cellW / 2;
+          for (const ch of ln) {
+            const cx = x0 + (cursor - pack.lines.slice(0, li).reduce((a, b) => a + b.length, 0)) * cellW;
+            if (cursor < revealedCount || solved) {
+              rRect(g, cx - 15, ly - 15, 30, 30, 7, '#fef08a', '#b45309', 1.8);
+              txt(g, ch, cx, ly + 1, 20, '#1e293b', '');
+            } else if (peeking) {
+              rRect(g, cx - 15, ly - 15, 30, 30, 7, '#e0f2fe', '#0284c7', 1.6);
+              txt(g, ch, cx, ly + 1, 19, '#0369a1', '');
+            } else {
+              rRect(g, cx - 15, ly - 15, 30, 30, 7, '#f5ebd1', cursor === revealedCount ? '#f59e0b' : '#d6bc8b', cursor === revealedCount ? 2.4 : 1.4);
+              txt(g, cursor === revealedCount ? '？' : '·', cx, ly + 1, 16, '#b45309', '');
+            }
+            cursor++;
+          }
+        });
 
-      // 选项：动态水墨团扇 或 3D 拎起红木大印（带红流苏！）
-      for (const opt of options) {
-        const wob = opt.wobble > 0 ? Math.sin(now * 52) * 7 : 0;
-        const isDrag = dragSeal === opt;
-        const ox = opt.x + wob, oy = opt.y - (opt.lift ? 14 + Math.sin(now * 8) * 5 : 0);
-        if (isFan) {
-          rRect(g, ox - 5, oy + 28, 10, 44, 4, '#92400e', '#4f2a10', 2);
-          circ(g, ox, oy - 4, 58, '#fffdf5', solved && opt.correct ? '#dc2626' : '#0f766e', 3.8);
-          drawLivingFanArt(g, opt.key, ox, oy - 4, 54, now);
-          rRect(g, ox - 50, oy + 32, 100, 22, 9, '#fffbebee', '#4f2a10', 2);
-          txt(g, opt.label, ox, oy + 43, 12.5, '#3f220f', '');
-        } else {
-          // 拎起时下方影子分离更有 3D 立体感！
-          rRect(g, ox - 82, oy - 24 + (isDrag ? 18 : 6), 164, 68, 16, 'rgba(79,42,16,0.25)');
-          g.save();
-          g.translate(ox, oy + (isDrag ? -10 : 0));
-          if (isDrag) g.scale(1.07, 1.07);
-          // 顶雕印钮 + 摆动红流苏
-          rRect(g, -22, -48, 44, 18, 7, '#7c2d12', '#4f2a10', 2.4);
-          const tas = Math.sin(now * 5 + ox) * 4;
-          g.strokeStyle = '#dc2626'; g.lineWidth = 3;
-          g.beginPath(); g.moveTo(22, -38); g.quadraticCurveTo(34 + tas, -24, 30 + tas, -12); g.stroke();
-          // 红木厚实印身 + 宣纸印文
-          rRect(g, -84, -34, 168, 72, 16, solved && opt.correct ? '#dc2626' : '#9a3412', '#4f2a10', 3.2);
-          rRect(g, -76, -26, 152, 54, 11, '#fffdf5', '#dc2626', 2);
-          txt(g, opt.text, 0, 1, opt.text.length >= 7 ? 17 : 20, '#991b1b', '');
-          g.restore();
-        }
+        // 底部麦克风背诵声波栏 + 静音代笔按钮
+        const micCol = micState === 'listening' ? '#16a34a' : '#f59e0b';
+        rRect(g, 300, 320, 194, 46, 14, micCol, '#4f2a10', 2.8);
+        txt(g, micState === 'listening' ? `🎙️ 背诵中 ${revealedCount}/${fullChars.length}` : '🎤 点我开口背诵', 397, 344, 15, '#fff', '');
+        rRect(g, 506, 320, 148, 46, 14, '#e0f2fe', '#0369a1', 2.6);
+        txt(g, '🖌️ 静音·写一句', 580, 344, 14, '#0c4a6e', '');
+        if (heardText) txt(g, `听见：「${heardText}」`, 472, 310, 12, '#0369a1', '');
       }
 
-      if (feedback) {
-        rRect(g, 100, 366, 460, 26, 11, '#fef3c7', '#b45309', 2);
-        txt(g, feedback, 330, 379, 13.5, '#7c2d12', '');
+      if (solved) {
+        rRect(g, 608, 232, 42, 42, 8, '#dc2626', '#fde047', 2.6);
+        txt(g, '诗仙', 629, 253, 14, '#fffdf5', '');
       }
+
+      rRect(g, 282, 386, 380, 28, 11, 'rgba(255, 251, 235, 0.95)', '#b45309', 2);
+      txt(g, feedback, 472, 400, 12.5, '#7c2d12', '');
       for (const sp of sparks) circ(g, sp.x, sp.y, 5.5, sp.col);
     });
   }

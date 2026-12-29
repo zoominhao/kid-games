@@ -2072,6 +2072,56 @@ function generatePoemTeaRound(pool = [], idx = 0) {
   return { mode: 'couplet', poem: target, promptLine, answerLine, stamps };
 }
 
+// 🏮 整首古诗逐句书写补全规则（把整首诗从第 1 句到末句全部写出来；超 7 句长诗如《长歌行》自动分上下阕各 5 句）
+function buildFullPoemFillSteps(poem, partIdx = 0) {
+  if (!poem) return null;
+  const allLines = (Array.isArray(poem.fullLines) && poem.fullLines.length >= 2) ? poem.fullLines : (poem.lines || []);
+  const needSplit = allLines.length > 7;
+  const half = needSplit ? Math.ceil(allLines.length / 2) : allLines.length;
+  const part = needSplit ? (Math.abs(partIdx) % 2) : 0;
+  const lines = needSplit ? (part === 0 ? allLines.slice(0, half) : allLines.slice(half)) : allLines.slice();
+  const distractorPool = [
+    '春风', '明月', '白云', '青山', '流水', '花落', '杨柳', '江南',
+    '黄牛', '深林', '青苔', '玉门', '故人', '清波', '红掌', '牛羊',
+    '天地', '星辰', '长河', '归去', '斜阳', '孤城', '霜叶', '碧水',
+  ];
+  const singlePool = ['风', '月', '山', '水', '花', '春', '云', '鸟', '林', '雪', '天', '日'];
+  const steps = lines.map((line, li) => {
+    const chars = [...line];
+    const blankLen = chars.length <= 4 ? 1 : 2;
+    const startIdx = chars.length <= 4
+      ? Math.max(0, chars.length - 1)
+      : (li % 2 === 0 ? Math.max(1, chars.length - 2) : Math.min(2, chars.length - 2));
+    const answer = chars.slice(startIdx, startIdx + blankLen).join('');
+    const pool = (blankLen === 1 ? [...(poem.distractors || []), ...singlePool] : distractorPool)
+      .filter((x) => x !== answer && !line.includes(x));
+    const wrongs = [];
+    for (let k = 0; wrongs.length < 2 && k < pool.length; k++) {
+      const pick = pool[(li * 5 + k * 3 + (poem.id || 0)) % pool.length];
+      if (!wrongs.includes(pick)) wrongs.push(pick);
+    }
+    const choices = [
+      { text: answer, correct: true },
+      ...wrongs.map((t) => ({ text: t, correct: false })),
+    ].sort(() => Math.random() - 0.5);
+    return {
+      lineIdx: li,
+      line,
+      prefix: chars.slice(0, startIdx).join(''),
+      blank: answer,
+      suffix: chars.slice(startIdx + blankLen).join(''),
+      choices,
+    };
+  });
+  return {
+    poem,
+    lines,
+    part,
+    totalParts: needSplit ? 2 : 1,
+    steps,
+  };
+}
+
 function pay(cash, price, given) {
   if (given > cash || given < price) return null;
   return cash - price;
@@ -2215,6 +2265,7 @@ if (typeof module !== 'undefined') {
     generatePinyinAdvRound,
     POEM_FAN_SCENES,
     generatePoemTeaRound,
+    buildFullPoemFillSteps,
     pay,
     stage,
   };

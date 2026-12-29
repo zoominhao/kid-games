@@ -474,35 +474,39 @@ function drawArchGates() {
       const bob = Math.sin(t * 8) * 5;
       rect(-86 + bob, -16, 74, 32, 10, '#ffdf49', '#4f2a10', 2.5);
       text('下一关 ▶', -49 + bob, 1, 13.5, '#3f220f', '');
-    } else if (poemStage && !poemStage.done) {
-      // 📜 仪式感诗文封印：旋转古风金色双层法阵 + 锁门符文链 + 破封晶石进度点！
+    } else if (poemStage && poemStage.mode !== 'pillar' && !poemStage.done) {
+      // 📜 双层仪式感诗文封印：外层蓝金法阵 + 内层赤金法阵，第1层震碎后仅剩内层加速旋转！
       rect(-14, -44, 32, 88, 4, '#6b3b16', '#4f2a10', 2.5);
       for (let gy = -32; gy <= 32; gy += 16) line(-14, gy, 18, gy, '#4f2a10', 3);
-      // 能量锁链斜交叉
-      line(-16, -42, 18, 42, '#ffce44cc', 3.5);
-      line(-16, 42, 18, -42, '#ffce44cc', 3.5);
-      // 旋转金色古风法阵（围绕门前）
-      const pulse = 0.65 + 0.35 * Math.sin(t * 5);
+      const isLayer2 = poemStage.totalLayers === 2 && poemStage.layer === 2;
+      const chainCol = isLayer2 ? '#fb7185cc' : '#ffce44cc';
+      line(-16, -42, 18, 42, chainCol, 3.5);
+      line(-16, 42, 18, -42, chainCol, 3.5);
+      const pulse = 0.65 + 0.35 * Math.sin(t * (isLayer2 ? 8 : 5));
       c.save();
       c.translate(-22, 0);
-      circle(0, 0, 48 + pulse * 4, `rgba(255, 223, 73, ${0.18 * pulse})`, '#ffdf49cc', 2.5);
-      c.rotate(t * 0.9);
-      c.strokeStyle = '#ffce44dd';
-      c.lineWidth = 2;
+      // 外层蓝金封印环（仅第 1 层未破时显示）
+      if (poemStage.totalLayers === 2 && poemStage.layer === 1) {
+        circle(0, 0, 56 + pulse * 4, `rgba(56, 189, 248, ${0.14 * pulse})`, '#38bdf8dd', 2.8);
+      }
+      circle(0, 0, 44 + pulse * 4, isLayer2 ? `rgba(251, 113, 133, ${0.22 * pulse})` : `rgba(255, 223, 73, ${0.18 * pulse})`, isLayer2 ? '#fb7185ee' : '#ffdf49cc', 2.5);
+      c.rotate(t * (isLayer2 ? 1.8 : 0.9));
+      c.strokeStyle = isLayer2 ? '#fda4afee' : '#ffce44dd';
+      c.lineWidth = 2.2;
       c.setLineDash([10, 8]);
-      c.beginPath(); c.arc(0, 0, 38, 0, TAU); c.stroke();
+      c.beginPath(); c.arc(0, 0, 35, 0, TAU); c.stroke();
       c.setLineDash([]);
       for (let k = 0; k < 6; k++) {
         const a = (k * TAU) / 6;
-        circle(Math.cos(a) * 38, Math.sin(a) * 38, 4, '#fff7cc', '#b45309', 1.4);
+        circle(Math.cos(a) * 35, Math.sin(a) * 35, 4, isLayer2 ? '#ffe4e6' : '#fff7cc', isLayer2 ? '#be123c' : '#b45309', 1.4);
       }
       c.restore();
-      // 破封能量进度条（显示还剩几字震碎封印）
       const hitN = poemStage.hitChars || 0;
       const totN = poemStage.totalChars || 10;
-      rect(-86, -18, 72, 36, 11, '#fff8db', '#b45309', 2.4);
-      text('📜 封印', -50, -5, 12.5, '#9a241b', '');
-      text(`${hitN}/${totN}`, -50, 10, 11.5, '#b45309', '');
+      rect(-92, -20, 78, 40, 11, isLayer2 ? '#fff1f2' : '#fff8db', isLayer2 ? '#be123c' : '#b45309', 2.4);
+      const layerTag = poemStage.totalLayers === 2 ? (isLayer2 ? '🔥 2/2层' : '📜 1/2层') : '📜 封印';
+      text(layerTag, -53, -6, 12, isLayer2 ? '#be123c' : '#9a241b', '');
+      text(`${hitN}/${totN}`, -53, 11, 11.5, isLayer2 ? '#e11d48' : '#b45309', '');
     } else {
       // 战斗未结束时，木制铁栅栏紧闭
       rect(-14, -44, 32, 88, 4, '#8c5223', '#4f2a10', 2.5);
@@ -512,12 +516,26 @@ function drawArchGates() {
   });
 }
 
-// 📜 古诗靶场：木质支架汉字靶子渲染（置顶草丛之上 + 弹出动画 + 连错2次金色指引光圈）
+// 📜 古诗靶场 / 第 1 波古诗阵地护盾石柱渲染（置顶草丛之上 + 能量链接光束 + 连错2次金色指引光圈）
 function drawPoemTargets() {
   if (!poemStage || poemStage.done) return;
-  const verse = poemStage.poem.lines[poemStage.lineIdx] || '';
+  const stageLines = poemStage.lines || poemStage.poem.lines || [];
+  const verse = stageLines[poemStage.lineIdx] || '';
   const expectedChar = verse[poemStage.charIdx];
   const showGuide = (poemStage.wrongStreak || 0) >= 2;
+  const isPillar = poemStage.mode === 'pillar';
+
+  // 🛡️ 第 1 波古诗护盾石柱：先画石柱射向被保护敌车的蓝金能量光束！
+  if (isPillar) {
+    const shielded = enemies.filter((e) => e.hp > 0 && e.poemShielded);
+    for (const tg of poemStage.targets) {
+      if (tg.hit) continue;
+      for (const e of shielded) {
+        line(tg.x, tg.y - 6, e.x, e.y, 'rgba(56, 189, 248, 0.36)', 4 + Math.sin(t * 10 + tg.x) * 1.2);
+        line(tg.x, tg.y - 6, e.x, e.y, 'rgba(254, 240, 138, 0.55)', 1.6);
+      }
+    }
+  }
 
   for (const tg of poemStage.targets) {
     if (tg.hit) continue;
@@ -529,16 +547,28 @@ function drawPoemTargets() {
 
     local(point(tg.x + wob, tg.y), 0, () => {
       c.scale(sc, sc);
-      // 柔和金色阵法底座 + 地面影子
-      circle(0, 24, 30, isGuided ? 'rgba(255, 223, 73, 0.45)' : 'rgba(255, 232, 160, 0.28)', isGuided ? '#ffdf49' : '', 2.5);
-      line(-18, 8, -26, 32, '#7c4a26', 6);
-      line(18, 8, 26, 32, '#7c4a26', 6);
-      line(0, 12, 0, 34, '#6b3b16', 5);
-      // 靶盘外圈（胡桃木框 + 奶油靶纸）
-      circle(0, 0, 35, '#b5743a', '#4f2a10', 3.2);
-      circle(0, 0, 29, isGuided ? '#fff3a1' : isLocked ? '#fff9d6' : '#fdf6e3', isGuided ? '#d97706' : isLocked ? '#d9483b' : '#d6a449', 2.8);
-      // 大号粗体汉字（一眼看清！）
-      text(tg.char, 0, 2, 33, '#3f220f', '');
+      if (isPillar) {
+        // 🏛️ 敌军古诗护盾石柱：青金符文方碑 + 悬浮晶冠
+        circle(0, 26, 30, isGuided ? 'rgba(255, 223, 73, 0.45)' : 'rgba(56, 189, 248, 0.28)', isGuided ? '#ffdf49' : '#38bdf8', 2.4);
+        rect(-26, 18, 52, 14, 5, '#475569', '#1e293b', 2.4);
+        rect(-22, -30, 44, 52, 9, '#cbd5e1', '#1e293b', 2.8);
+        rect(-17, -25, 34, 42, 6, isGuided ? '#fef08a' : isLocked ? '#e0f2fe' : '#f8fafc', isGuided ? '#d97706' : '#0284c7', 2.2);
+        // 顶冠能量晶石
+        const bob = Math.sin(t * 6 + tg.x) * 2.5;
+        circle(0, -37 + bob, 8, '#38bdf8', '#fffce8', 2);
+        text(tg.char, 0, -2, 31, '#0f172a', '');
+      } else {
+        // 柔和金色阵法底座 + 地面影子
+        circle(0, 24, 30, isGuided ? 'rgba(255, 223, 73, 0.45)' : 'rgba(255, 232, 160, 0.28)', isGuided ? '#ffdf49' : '', 2.5);
+        line(-18, 8, -26, 32, '#7c4a26', 6);
+        line(18, 8, 26, 32, '#7c4a26', 6);
+        line(0, 12, 0, 34, '#6b3b16', 5);
+        // 靶盘外圈（胡桃木框 + 奶油靶纸）
+        circle(0, 0, 35, '#b5743a', '#4f2a10', 3.2);
+        circle(0, 0, 29, isGuided ? '#fff3a1' : isLocked ? '#fff9d6' : '#fdf6e3', isGuided ? '#d97706' : isLocked ? '#d9483b' : '#d6a449', 2.8);
+        // 大号粗体汉字（一眼看清！）
+        text(tg.char, 0, 2, 33, '#3f220f', '');
+      }
 
       // 连错 2 次自动解围：给下一个正确汉字靶子套上金色跳动光圈 + 提示箭头！
       if (isGuided) {
@@ -884,6 +914,21 @@ function tank(o) {
       const shCol = o.parityShield === 'even' ? '#38bdf8' : '#f59e0b';
       circle(0, 0, 35 + Math.sin(t * 6) * 2, shCol + '28', shCol, 3.5);
     }
+    if (!me && o.poemShielded) {
+      circle(0, 0, 36 + Math.sin(t * 7) * 2, 'rgba(56, 189, 248, 0.24)', '#38bdf8', 3.2);
+      circle(0, 0, 31, 'rgba(254, 240, 138, 0.14)', '#fde047', 1.8);
+    }
+    if (!me && o.boss && o.bossShield) {
+      const rp = 38 + Math.sin(t * 8) * 2.5;
+      circle(0, 0, rp, 'rgba(253, 224, 71, 0.26)', '#fde047', 4);
+      for (let k = 0; k < 6; k++) {
+        const a = t * 1.8 + (k * TAU) / 6;
+        circle(Math.cos(a) * rp, Math.sin(a) * rp, 3.5, '#fff7cc', '#d97706', 1.2);
+      }
+    }
+    if (!me && o.boss && o.bossRage && !o.bossShield) {
+      circle(0, 0, 35 + Math.sin(t * 14) * 3, 'rgba(239, 68, 68, 0.22)', '#ef4444', 3.2);
+    }
     if (!me && o.stun > 0) {
       text('💫', Math.cos(t * 7) * 14, -26, 16, '#fde047');
     }
@@ -915,9 +960,58 @@ function tank(o) {
 
     rect(-22, -13, 49, 40, 12, '#11293746');
 
-    // 车体（11种敌车各有鲜明外形 + Boss专属配件）
+    // 车体（11种敌车 + 5种多形态拼音战车 + Boss专属配件）
     local(point(0, 0), o.body, () => {
-      if (!me && !boss && o.type === 7) {
+      if (!me && !boss && o.pinyin) {
+        // 🔤 5 种趣味多形态拼音战车（形态完全随机，不绑定声母/韵母/整体认读！）
+        const form = o.pinyin.form || 'beetle';
+        if (form === 'beetle') {
+          // 🐞 发条甲虫车（亮橘圆壳 + 转动黄铜发条钥匙 + 触角）
+          for (const wy of [-16, 16]) { rect(-14, wy - 4, 12, 8, 4, '#1e293b', ink, 1.8); rect(4, wy - 4, 12, 8, 4, '#1e293b', ink, 1.8); }
+          circle(0, 0, 19, '#f97316', ink, 2.8);
+          circle(2, 0, 13, '#fdba74');
+          for (const dy of [-6, 6]) { circle(-3, dy, 3, '#4f2a10'); circle(7, dy, 2.4, '#4f2a10'); }
+          line(16, -6, 24, -12, ink, 2.2); line(16, 6, 24, 12, ink, 2.2);
+          circle(24, -12, 3, '#fde047', ink, 1.5); circle(24, 12, 3, '#fde047', ink, 1.5);
+          // 背后转动发条
+          local(point(-21, 0), t * 9, () => { rect(-3, -7, 6, 14, 3, '#facc15', ink, 1.8); });
+        } else if (form === 'blimp') {
+          // 🎈 螺旋桨彩条飞艇车
+          c.fillStyle = '#ec4899'; c.strokeStyle = ink; c.lineWidth = 2.8;
+          c.beginPath(); c.ellipse(0, 0, 24, 15, 0, 0, TAU); c.fill(); c.stroke();
+          rect(-8, -14, 16, 28, 4, '#fbcfe8', ink, 1.6);
+          // 尾翼 + 旋转螺旋桨
+          rect(-26, -10, 8, 20, 3, '#facc15', ink, 1.8);
+          local(point(-28, 0), t * 22, () => { line(0, -10, 0, 10, '#38bdf8', 3.2); });
+          circle(11, 0, 5.5, '#e0f2fe', ink, 1.8);
+        } else if (form === 'steam') {
+          // 🚂 双烟囱蒸汽小车
+          for (const wx of [-14, 0, 14]) for (const wy of [-17, 17]) circle(wx, wy, 5.5, '#f59e0b', ink, 2);
+          rect(-22, -14, 44, 28, 7, '#0d9488', ink, 2.8);
+          rect(-18, -11, 18, 22, 4, '#5eead4', ink, 1.6);
+          circle(9, -6, 5, '#1e293b', ink, 1.8);
+          circle(9, 6, 5, '#1e293b', ink, 1.8);
+          // 烟囱白烟
+          circle(9 + Math.sin(t * 7) * 2, -6 - ((t * 16) % 10), 4, 'rgba(255,255,255,0.65)');
+        } else if (form === 'rocket') {
+          // 🚀 复古火箭履带车
+          for (const y of [-16, 16]) rect(-20, y - 4, 40, 8, 3, '#334155', ink, 2);
+          c.fillStyle = '#6366f1'; c.strokeStyle = ink; c.lineWidth = 2.8;
+          c.beginPath(); c.moveTo(26, 0); c.lineTo(6, -14); c.lineTo(-20, -13); c.lineTo(-20, 13); c.lineTo(6, 14); c.closePath(); c.fill(); c.stroke();
+          circle(4, 0, 6.5, '#fef08a', ink, 1.8);
+          // 尾部喷焰
+          const fl = 8 + Math.sin(t * 28) * 4;
+          c.fillStyle = '#fb923c';
+          c.beginPath(); c.moveTo(-20, -6); c.lineTo(-20 - fl, 0); c.lineTo(-20, 6); c.closePath(); c.fill();
+        } else {
+          // 🎪 弹簧小丑星光装甲车
+          for (const y of [-17, 17]) rect(-21, y - 5, 42, 10, 4, '#4c1d95', ink, 2);
+          rect(-20, -15, 40, 30, 10, '#eab308', ink, 2.8);
+          rect(-14, -10, 28, 20, 7, '#ef4444', ink, 1.8);
+          circle(0, 0, 7, '#fef08a', ink, 1.8);
+          text('★', 0, 1, 11, '#b91c1c', '');
+        }
+      } else if (!me && !boss && o.type === 7) {
         // 7: 🚁 奇偶护盾四旋翼无人机（四臂高速旋转桨叶）
         for (const [rx, ry] of [[-18, -16], [18, -16], [-18, 16], [18, 16]]) {
           line(0, 0, rx, ry, '#475569', 3.5);
@@ -1095,7 +1189,9 @@ function tank(o) {
   c.restore();
 
   if (!me) {
+    if (o.pinyin) return; // 四线三格拼音牌置顶在草丛之上由 drawPinyinSignboards() 统一渲染，绝不被树丛遮挡！
     const y = o.y - (boss ? 76 : 48);
+
     const bw = boss ? 108 : 84;
     const bh = 26;
     const borderCol = o.bounceFlash > 0 ? '#ff5252' : isAimed ? '#ffdf49' : '#fffce8';
@@ -1106,8 +1202,14 @@ function tank(o) {
     }
     const badgeText = o.progress > 0 ? `${o.progress} / ${o.max}` : `目标 ${o.max}`;
     text(badgeText, o.x, y + 1, boss ? 18 : 16, '#fffce8', ink);
-    // 🚁 奇偶护盾无人机：头顶清晰标注「双数盾」/「单数盾」
-    if (o.parityShield) {
+    // 👑 Boss 无敌罩 / 🛡️ 古诗护盾 / 🚁 奇偶护盾无人机提示牌
+    if (o.boss && o.bossShield) {
+      rect(o.x - 66, y - 36, 132, 21, 10, '#d97706', '#fef08a', 2.2);
+      text('🛡️ 无敌罩 · 灭拼音护卫', o.x, y - 25, 11, '#fff', '');
+    } else if (o.poemShielded) {
+      rect(o.x - 56, y - 34, 112, 19, 9, '#0284c7', '#e0f2fe', 2);
+      text('🛡️ 古诗护盾 · 碎石柱', o.x, y - 24, 10.5, '#fff', '');
+    } else if (o.parityShield) {
       const shCol = o.parityShield === 'even' ? '#0284c7' : '#d97706';
       rect(o.x - 34, y - 34, 68, 19, 9, shCol, '#fffce8', 2);
       text(o.parityShield === 'even' ? '双数盾' : '单数盾', o.x, y - 24, 11.5, '#fff', '');
@@ -1311,6 +1413,37 @@ function drawWeatherOverlay(vw, vh) {
   c.restore();
 }
 
+function drawPinyinSignboards() {
+  for (const o of enemies) {
+    if (!o.pinyin || o.hp <= 0) continue;
+    const isAimed = o === aimedEnemy;
+    const y = o.y - 48;
+    const py = o.pinyin.text || '';
+    const bw = Math.max(78, py.length * 18 + 36);
+    const bh = 36;
+    const borderCol = o.bounceFlash > 0 ? '#ff5252' : isAimed ? '#ffdf49' : '#8c5223';
+    rect(o.x - bw / 2, y - bh / 2 - 4, bw, bh, 11, '#fffdf5', borderCol, isAimed ? 3.8 : 2.8);
+    const topY = y - bh / 2 + 4;
+    const step = 7.5;
+    for (let gi = 0; gi < 4; gi++) {
+      const ly = topY + gi * step;
+      c.save();
+      c.strokeStyle = (gi === 1 || gi === 2) ? 'rgba(239, 68, 68, 0.34)' : 'rgba(56, 189, 248, 0.36)';
+      c.lineWidth = 1.2;
+      if (gi === 1 || gi === 2) c.setLineDash([4, 3]);
+      c.beginPath(); c.moveTo(o.x - bw / 2 + 8, ly); c.lineTo(o.x + bw / 2 - 8, ly); c.stroke();
+      c.restore();
+    }
+    c.save();
+    c.font = '800 24px "Nunito", "Arial Rounded MT Bold", "Helvetica Neue", Arial, sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = '#29170a';
+    c.fillText(py, o.x, y - 3);
+    c.restore();
+  }
+}
+
 function draw() {
   const { vw, vh } = viewportSize();
   const w = vw / cam.s;
@@ -1354,7 +1487,8 @@ function draw() {
   tank(p);
   drawTankPassengers();
   drawRustlingBushes();
-  // 汉字木靶与符文流星渲染在草丛之上，永远 100% 清晰不被绿叶遮挡！
+  // 汉字木靶、四线三格拼音牌与符文流星渲染在草丛之上，永远 100% 清晰不被绿叶遮挡！
+  drawPinyinSignboards();
   drawPoemTargets();
   drawRuneOrbs();
   drawRescueAnims();
@@ -1366,7 +1500,8 @@ function draw() {
       circle(b.x, b.y, 8, '#ff443b', cream, 2);
     } else {
       circle(b.x, b.y, 13, b.color, cream, 2.5);
-      text(String(b.power), b.x, b.y + 1, 13, '#15304a', '');
+      const bTxt = b.pinyinShell ? (PINYIN_SHELLS[b.pinyinShell]?.badge || '拼') : String(b.power);
+      text(bTxt, b.x, b.y + 1, 13, b.pinyinShell ? '#fff' : '#15304a', '');
     }
   }
 

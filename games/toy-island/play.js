@@ -101,6 +101,43 @@ function drag(e) {
 function renderRack() {
   if (!rack || !info) return;
   rack.replaceChildren();
+  if (typeof isPinyinMode === 'function' && isPinyinMode()) {
+    rack.classList.add('pinyin-rack');
+    ['sm', 'ym', 'zt'].forEach((key, idx) => {
+      const spec = PINYIN_SHELLS[key];
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.py = key;
+      b.className = 'shell-btn py-shell-btn'
+        + (selectedPinyinShell === key ? ' active' : '')
+        + (pinyinHintKey === key ? ' hint-glow' : '');
+      b.setAttribute('aria-label', `${spec.name}，免费无限`);
+
+      const keyTag = document.createElement('span');
+      keyTag.className = 'shell-key';
+      keyTag.textContent = String(idx + 1);
+
+      const orb = document.createElement('span');
+      orb.className = 'shell-orb py-shell-orb';
+      orb.style.background = spec.bg;
+      orb.style.borderColor = spec.border;
+      orb.textContent = spec.short;
+
+      const stockTag = document.createElement('span');
+      stockTag.className = 'shell-stock';
+      stockTag.textContent = pinyinHintKey === key ? '👇 选我!' : '∞ 免费';
+
+      b.append(keyTag, orb, stockTag);
+      b.onclick = () => {
+        unlock();
+        selectPinyinShell(key);
+      };
+      rack.append(b);
+    });
+    updateCooldownUi();
+    return;
+  }
+  rack.classList.remove('pinyin-rack');
   info.deck.forEach((power, idx) => {
     const spec = SHELL_TYPES[power];
     const stock = getStock(power);
@@ -138,6 +175,13 @@ function renderRack() {
 }
 
 function updateCooldownUi() {
+  const fireBtn = $('fire');
+  const fireVal = $('fire-val');
+  if (typeof isPinyinMode === 'function' && isPinyinMode()) {
+    if (fireBtn) fireBtn.classList.remove('cooling');
+    if (fireVal) fireVal.textContent = PINYIN_SHELLS[selectedPinyinShell]?.short || '拼音炮';
+    return;
+  }
   const oneBtn = rack?.querySelector('[data-power="1"]');
   const cdTotal = shellCooldown(1);
   if (oneBtn) {
@@ -148,8 +192,6 @@ function updateCooldownUi() {
     if (mask) mask.style.height = cooling ? `${Math.min(100, (oneCd / cdTotal) * 100)}%` : '0%';
     if (stockTag) stockTag.textContent = cooling ? `⏳ ${oneCd.toFixed(1)}s` : '∞ 免费';
   }
-  const fireBtn = $('fire');
-  const fireVal = $('fire-val');
   const blockedByOneCd = selectedShell === 1 && oneCd > 0.02;
   if (fireBtn) fireBtn.classList.toggle('cooling', blockedByOneCd);
   if (fireVal) fireVal.textContent = blockedByOneCd ? `⏳ ${oneCd.toFixed(1)}s` : `+${selectedShell}`;
@@ -266,6 +308,15 @@ function bindControls() {
     }
     if (['1', '2', '3', '4', '5', '6'].includes(e.key)) {
       const idx = Number(e.key) - 1;
+      if (typeof isPinyinMode === 'function' && isPinyinMode()) {
+        const pyKeys = ['sm', 'ym', 'zt'];
+        if (pyKeys[idx]) {
+          e.preventDefault();
+          unlock();
+          selectPinyinShell(pyKeys[idx]);
+        }
+        return;
+      }
       if (info.deck[idx] !== undefined) {
         e.preventDefault();
         unlock();
@@ -493,11 +544,16 @@ function renderPoemScroll() {
     return;
   }
   el.hidden = false;
-  const line = poemStage.poem.lines[poemStage.lineIdx] || '';
+  const stageLines = poemStage.lines || getPoemSealLines(poemStage.poem);
+  const line = stageLines[poemStage.lineIdx] || '';
   const peeking = (poemStage.peekUntil || 0) > t;
-  $('poem-title').textContent = `📜 破封印《${poemStage.poem.title}》(${poemStage.lineIdx + 1}/2)`;
+  const isPillar = poemStage.mode === 'pillar';
+  const layerPrefix = poemStage.totalLayers === 2 ? `第${poemStage.layer}/2层封印` : '全诗破封印';
+  $('poem-title').textContent = isPillar
+    ? `🛡️ 破古诗护盾《${poemStage.poem.title}》`
+    : `📜 ${layerPrefix}《${poemStage.poem.title}》(${poemStage.lineIdx + 1}/${stageLines.length})`;
   const slotsEl = $('poem-slots');
-  const key = `${poemStage.poem.id}-${poemStage.lineIdx}-${poemStage.charIdx}-${peeking ? 1 : 0}`;
+  const key = `${poemStage.mode}-${poemStage.poem.id}-${poemStage.lineIdx}-${poemStage.charIdx}-${peeking ? 1 : 0}`;
   if (slotsEl.dataset.key === key) return;
   slotsEl.dataset.key = key;
   slotsEl.innerHTML = '';
@@ -523,7 +579,13 @@ function renderPoemScroll() {
 function hud() {
   $('hp').textContent = String(p.hp);
   $('bar').style.width = p.hp + '%';
-  $('level').textContent = poemStage ? `📜 古诗靶场` : `第${save.n}关 · ${wave}/3`;
+  const pyMode = typeof isPinyinMode === 'function' && isPinyinMode();
+  const pyLeft = pyMode ? (pinyinQueue.length + enemies.filter((e) => e.hp > 0 && e.pinyin).length) : 0;
+  $('level').textContent = poemStage
+    ? (poemStage.mode === 'pillar' ? '🛡️ 古诗护盾' : '📜 全诗破封')
+    : pyMode
+      ? `🔤 拼音战车 · 剩${pyLeft}辆`
+      : `第${save.n}关 · ${wave}/3`;
 
   const timerEl = $('timer');
   const timerTxt = $('timer-txt');
@@ -536,7 +598,7 @@ function hud() {
   const rackEl = $('rack');
   if (rackEl) rackEl.style.display = poemStage ? 'none' : '';
   const fireVal = $('fire-val');
-  if (fireVal && poemStage) fireVal.textContent = '汉字炮';
+  if (fireVal && poemStage) fireVal.textContent = poemStage.mode === 'pillar' ? '破盾炮' : '汉字炮';
 
   renderPoemScroll();
 
@@ -1016,32 +1078,93 @@ function base(back) {
 }
 
 function openPoemCatalogModal() {
-  show(`📜 小学生必背古诗 75 首（当前第 ${(save.poemIdx || 0) + 1}/75 首）`, '选一个年级，直接在当前地图升起汉字靶练习！');
-  const gradeRow = document.createElement('div');
-  gradeRow.className = 'dialog-actions';
-  for (let g = 1; g <= 6; g++) {
-    const list = POEM_CATALOG.filter((pm) => pm.grade === g);
-    btn(gradeRow, `${g}年级 (${list.length}首)`, () => {
-      const picked = rand(list);
+  const mode = save.poemPoolMode || 'auto';
+  const focusActive = isPoemFocusWindowActive();
+  const activePool = getActivePoemPool(save);
+  const modeDesc = mode === 'all'
+    ? `当前：📚 全部 ${POEM_CATALOG.length} 首循环`
+    : mode === 'custom'
+      ? `当前：✏️ 自定义勾选（${activePool.length} 首循环）`
+      : focusActive
+        ? `当前：📌 近期 ${POEM_FOCUS_CONFIG.days} 天重点 ${POEM_FOCUS_CONFIG.ids.length} 首循环（${POEM_FOCUS_CONFIG.startDate} 起）`
+        : `当前：📚 全部 ${POEM_CATALOG.length} 首循环`;
+  show('📜 古诗抽背诗单配置', modeDesc);
+
+  const modeRow = document.createElement('div');
+  modeRow.className = 'dialog-actions';
+  btn(modeRow, '📌 重点 15 首（10天默认）', () => {
+    save.poemPoolMode = 'focus';
+    save.poemIdx = 0;
+    store();
+    openPoemCatalogModal();
+  }, mode === 'focus' || (mode === 'auto' && focusActive));
+  btn(modeRow, `📚 全部 ${POEM_CATALOG.length} 首`, () => {
+    save.poemPoolMode = 'all';
+    save.poemIdx = 0;
+    store();
+    openPoemCatalogModal();
+  }, mode === 'all' || (mode === 'auto' && !focusActive));
+  panel.append(modeRow);
+
+  // 展示近期 15 首抽背清单（支持单独勾选自定义、🔊试听真人标准发音、🎯直接实景打靶）
+  const grid = document.createElement('div');
+  grid.className = 'poem-cfg-grid';
+  const customSet = new Set(Array.isArray(save.customPoemIds) && save.customPoemIds.length ? save.customPoemIds : POEM_FOCUS_CONFIG.ids);
+  const focusPoems = POEM_FOCUS_CONFIG.ids.map((id) => POEM_CATALOG.find((pm) => pm.id === id)).filter(Boolean);
+  focusPoems.forEach((pm, idx) => {
+    const row = document.createElement('div');
+    const checked = mode === 'custom' ? customSet.has(pm.id) : activePool.some((x) => x.id === pm.id);
+    row.className = 'poem-cfg-row' + (checked ? ' on' : '');
+    const chk = document.createElement('button');
+    chk.type = 'button';
+    chk.className = 'poem-cfg-toggle';
+    chk.textContent = `${checked ? '☑' : '☐'} ${idx + 1}. 《${pm.title}》${pm.author}`;
+    chk.onclick = () => {
+      if (customSet.has(pm.id)) {
+        if (customSet.size > 1) customSet.delete(pm.id);
+      } else {
+        customSet.add(pm.id);
+      }
+      save.poemPoolMode = 'custom';
+      save.customPoemIds = [...customSet];
+      save.poemIdx = 0;
+      store();
+      openPoemCatalogModal();
+    };
+    const spk = document.createElement('button');
+    spk.type = 'button';
+    spk.className = 'poem-cfg-mini';
+    spk.textContent = '🔊';
+    spk.title = '试听精准真人朗读';
+    spk.onclick = () => AUDIO.speakPoem(pm);
+    const go = document.createElement('button');
+    go.type = 'button';
+    go.className = 'poem-cfg-mini';
+    go.textContent = '🎯';
+    go.title = '立刻整首打靶';
+    go.onclick = () => {
       resume();
       ready = true;
-      startGatePoemSeal(picked, true);
-    });
-  }
-  panel.append(gradeRow);
+      startGatePoemSeal(pm, true);
+    };
+    row.append(chk, spk, go);
+    grid.append(row);
+  });
+  panel.append(grid);
+
   const actions = document.createElement('div');
   actions.className = 'dialog-actions';
-  btn(actions, '🎲 随机一首马上打靶', () => {
+  btn(actions, '🎲 随机抽一首马上打靶', () => {
     resume();
     ready = true;
-    startGatePoemSeal(rand(POEM_CATALOG), true);
+    startGatePoemSeal(rand(activePool), true);
   }, true);
   btn(actions, '⬅️ 返回', pauseGame);
   panel.append(actions);
 }
 
 function pauseGame() {
-  show(poemStage ? `📜 破封印 · 《${poemStage.poem.title}》` : `🪖 第 ${save.n} 关 · ${info.name}`);
+  show(poemStage ? `📜 古诗靶场 · 《${poemStage.poem.title}》` : `🪖 第 ${save.n} 关 · ${info.name}`);
   AUDIO.playVoice('v-pause-open', { cooldownMs: 3000 });
   panel.append(makeWalletStrip());
   const actions = document.createElement('div');
@@ -1060,6 +1183,7 @@ function pauseGame() {
     store();
     pauseGame();
   });
+  btn(actions, '📜 抽背诗单', openPoemCatalogModal);
   btn(actions, '🛒 仓库', () => shop());
   btn(actions, '🏠 乐园', () => base(pauseGame));
   panel.append(actions);

@@ -1761,6 +1761,96 @@ function airdropShellReward(stageNum = 1) {
   return { power, qty: 2, heal: 20 };
 }
 
+// 🔤 部编版小学一年级完整 63 个标准拼音（23声母 + 24韵母 + 16整体认读音节，零重叠）
+const PINYIN_SHENGMU = ['b', 'p', 'm', 'f', 'd', 't', 'n', 'l', 'g', 'k', 'h', 'j', 'q', 'x', 'zh', 'ch', 'sh', 'r', 'z', 'c', 's', 'y', 'w'];
+const PINYIN_YUNMU = ['a', 'o', 'e', 'i', 'u', 'ü', 'ai', 'ei', 'ui', 'ao', 'ou', 'iu', 'ie', 'üe', 'er', 'an', 'en', 'in', 'un', 'ün', 'ang', 'eng', 'ing', 'ong'];
+const PINYIN_ZHENGTI = ['zhi', 'chi', 'shi', 'ri', 'zi', 'ci', 'si', 'yi', 'wu', 'yu', 'ye', 'yue', 'yuan', 'yin', 'yun', 'ying'];
+
+const PINYIN_SHELLS = {
+  sm: { key: 'sm', name: '声母炮', short: '声母', badge: '声', color: '#38bdf8', bg: '#0284c7', border: '#bae6fd', voiceWrong: 'v-py-wrong-sm' },
+  ym: { key: 'ym', name: '韵母炮', short: '韵母', badge: '韵', color: '#4ade80', bg: '#15803d', border: '#bbf7d0', voiceWrong: 'v-py-wrong-ym' },
+  zt: { key: 'zt', name: '整体认读炮', short: '整体认读', badge: '整', color: '#c084fc', bg: '#7e22ce', border: '#e9d5ff', voiceWrong: 'v-py-wrong-zt' },
+};
+
+// 5 种趣味拼音战车形态（与声母/韵母/整体认读完全随机脱钩，防止看车猜答案）
+const PINYIN_FORMS = ['beetle', 'blimp', 'steam', 'rocket', 'clown'];
+
+// 小学一年级最经典易混配对（第 4 关起刻意成对混入拼音战车波，练出真辨别力！）
+const PINYIN_CONFUSABLES = [
+  ['zh', 'zhi'], ['ch', 'chi'], ['sh', 'shi'], ['r', 'ri'],
+  ['z', 'zi'], ['c', 'ci'], ['s', 'si'], ['y', 'yi'],
+  ['w', 'wu'], ['ü', 'yu'], ['ie', 'ye'], ['üe', 'yue'],
+  ['in', 'yin'], ['un', 'yun'], ['ing', 'ying'],
+];
+
+function classifyPinyin(text) {
+  if (PINYIN_SHENGMU.includes(text)) return 'sm';
+  if (PINYIN_YUNMU.includes(text)) return 'ym';
+  if (PINYIN_ZHENGTI.includes(text)) return 'zt';
+  return null;
+}
+
+function matchesPinyinShell(item, shellKey) {
+  if (!item || !shellKey) return false;
+  return item.kind === shellKey;
+}
+
+// 每波拼音战车总数：第 1~2 关 12 辆、3~5 关 14 辆、6 关起 16 辆（一发打爆，分批增援爽快连爆！）
+function pinyinWaveCount(stageNum = 1) {
+  const n = Math.max(1, Number(stageNum) || 1);
+  if (n <= 2) return 12;
+  if (n <= 5) return 14;
+  return 16;
+}
+
+// 生成均衡洗牌的拼音战车增援队列（每项含 text / kind / form）
+function buildPinyinWaveQueue(stageNum = 1, count = null) {
+  const n = Math.max(1, Number(stageNum) || 1);
+  const total = Math.max(3, Number(count) || pinyinWaveCount(n));
+  const shuffle = (arr) => {
+    const out = arr.slice();
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  };
+  const smPool = shuffle(n <= 2 ? PINYIN_SHENGMU.slice(0, 14) : PINYIN_SHENGMU);
+  const ymPool = shuffle(n <= 2 ? PINYIN_YUNMU.slice(0, 12) : PINYIN_YUNMU);
+  const ztPool = shuffle(n <= 2 ? ['zhi', 'chi', 'shi', 'ri', 'zi', 'ci', 'si', 'yi', 'wu', 'yu'] : PINYIN_ZHENGTI);
+  const picked = [];
+  const used = new Set();
+
+  // 第 4 关起先塞入 2~3 组经典易混对（如 zh & zhi, ü & yu）
+  if (n >= 4 && total >= 6) {
+    const pairs = shuffle(PINYIN_CONFUSABLES).slice(0, Math.min(3, Math.floor(total / 4)));
+    for (const [a, b] of pairs) {
+      if (picked.length + 2 <= total && !used.has(a) && !used.has(b)) {
+        picked.push({ text: a, kind: classifyPinyin(a) });
+        picked.push({ text: b, kind: classifyPinyin(b) });
+        used.add(a); used.add(b);
+      }
+    }
+  }
+
+  const pools = { sm: smPool, ym: ymPool, zt: ztPool };
+  const order = shuffle(['sm', 'ym', 'zt']);
+  let cursor = 0;
+  while (picked.length < total) {
+    const k = order[cursor % 3];
+    cursor++;
+    const src = pools[k];
+    const nextText = src.find((t) => !used.has(t)) || src[cursor % src.length];
+    picked.push({ text: nextText, kind: k });
+    used.add(nextText);
+  }
+
+  return shuffle(picked).map((it, idx) => ({
+    ...it,
+    form: PINYIN_FORMS[(idx + Math.floor(Math.random() * PINYIN_FORMS.length)) % PINYIN_FORMS.length],
+  }));
+}
+
 function pay(cash, price, given) {
   if (given > cash || given < price) return null;
   return cash - price;
@@ -1887,6 +1977,16 @@ if (typeof module !== 'undefined') {
     matchesParityShield,
     checkTwinTargetOrder,
     airdropShellReward,
+    PINYIN_SHENGMU,
+    PINYIN_YUNMU,
+    PINYIN_ZHENGTI,
+    PINYIN_SHELLS,
+    PINYIN_FORMS,
+    PINYIN_CONFUSABLES,
+    classifyPinyin,
+    matchesPinyinShell,
+    pinyinWaveCount,
+    buildPinyinWaveQueue,
     pay,
     stage,
   };

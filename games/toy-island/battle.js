@@ -732,9 +732,9 @@ function hurt(d) {
   const frontArmor = save.tankFront || (save.tankTopper === 'bumper' ? 'bumper' : 'none');
   const scaled = enemyStageDamage(save.n, d);
   const red = 2 * has(2) + (frontArmor === 'bumper' || frontArmor === 'shark' ? 2 : 0) + playerArmorReduction(save.tankUpgrades);
-  const dmg = Math.max(4, scaled - red);
+  const dmg = Math.max(3, scaled - red);
   p.hp = Math.max(0, p.hp - dmg);
-  p.immune = 0.9;
+  p.immune = 1.15;
   p.hurtFlash = 0.28;
   shake = 9;
   burst(p, '#ff6b6b', 10);
@@ -1137,7 +1137,7 @@ function attack(e) {
   }
   if (e.type === 10) {
     // ❄️ 冰霜喷射车发射减速雪球
-    shoot(e, e.a, 175, 12, true, null, true);
+    shoot(e, e.a, 175, 9, true, null, true);
   } else if (e.type === 11) {
     // 💣 滚筒迫击炮车：在玩家当前位置画出红色地面轰炸预警圈，1.55 秒后爆炸！
     mortars.push({ x: p.x, y: p.y, r: 54, age: 0, dur: 1.55 });
@@ -1147,10 +1147,10 @@ function attack(e) {
     e.dash = 0.45;
   } else if (boss) {
     const total = z === 0 ? 6 : z === 1 ? 8 : 10;
-    for (let i = 0; i < total; i++) shoot(e, e.a + i * TAU / total, 146, 20, true);
+    for (let i = 0; i < total; i++) shoot(e, e.a + i * TAU / total, 146, 15, true);
   } else {
     const pattern = e.type === 4 ? [-0.28, 0, 0.28] : [0];
-    for (const a of pattern) shoot(e, e.a + a, e.type === 5 ? 255 : 152, e.type === 2 ? 22 : 15, true);
+    for (const a of pattern) shoot(e, e.a + a, e.type === 5 ? 255 : 152, e.type === 2 ? 15 : 11, true);
   }
   e.phase++;
   e.cd = boss ? 1.85 : e.type === 11 ? 3.4 : save.n === 1 ? 3.5 : 2.3 + Math.random();
@@ -1217,7 +1217,7 @@ function enemyStep(e, dt) {
     move(e, e.body, speed * dt);
     if (e.cd <= 0 && gap < 360 && !hiddenInGrass() && e.slow <= 0) {
       e.cd = 4.2 + Math.random() * 1.4;
-      shoot(e, e.a, 185, 8, true);
+      shoot(e, e.a, 185, 6, true);
     }
     for (const other of enemies) {
       if (e !== other && dist(e, other) < 112) move(e, angle(other, e), dt * 130);
@@ -1246,7 +1246,7 @@ function enemyStep(e, dt) {
     if (e !== other && dist(e, other) < 58) move(e, angle(other, e), dt * 80);
   }
   if (gap < (e.boss ? 58 : 40)) {
-    hurt(18);
+    hurt(12);
     move(e, angle(p, e), dt * 180);
   }
 }
@@ -1580,7 +1580,7 @@ function tick(dt) {
         burst(m, '#f97316', 18);
         fx.push({ x: m.x, y: m.y, ring: true, color: '#ef4444', life: 0.4, maxLife: 0.4, a: 0, v: 0 });
         AUDIO.playSfx('sfx-boom', 0.7);
-        if (dist(p, m) <= m.r + 12) hurt(20);
+        if (dist(p, m) <= m.r + 12) hurt(15);
       }
     }
     mortars = mortars.filter((m) => !m.done);

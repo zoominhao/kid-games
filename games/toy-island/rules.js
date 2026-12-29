@@ -424,10 +424,10 @@ function playerSpeedMult(upgrades = null) {
   return 1 + Math.min(lv, 20) * 0.05;
 }
 
-// 敌军火力随关卡递增（让后期敌人真有压迫感，坦克血量/防弹/移速无限强化才真正有用！）
-function enemyStageDamage(stageNum = 1, baseDmg = 14) {
+// 敌军火力随关卡温和递增（每关 +1.5，前期友好不挫败、后期仍有升级血量/防弹的价值）
+function enemyStageDamage(stageNum = 1, baseDmg = 11) {
   const n = Math.max(1, Math.floor(Number(stageNum) || 1));
-  return Math.round(baseDmg + (n - 1) * 3.5);
+  return Math.round(baseDmg + (n - 1) * 1.5);
 }
 
 // 🎉 乐园派对、黄金动物盲盒蛋与跨海游艇升级（可重复趣味花钱去处！）

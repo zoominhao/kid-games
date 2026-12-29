@@ -69,13 +69,20 @@ function unlock() {
   if (!ready) {
     ready = true;
     $('fire').firstElementChild.removeAttribute('data-ga-prompt');
-    AUDIO.playVoice(info?.scene?.id === 'xmas' ? 'v-xmas-welcome' : 'v-welcome', { force: true });
+    // 若开局即处于第 1 波古诗护盾石柱，直接播护盾与古诗朗读，避免旧欢迎语覆盖！
+    if (poemStage && poemStage.mode === 'pillar' && poemStage.poem) {
+      AUDIO.speakPoem(poemStage.poem, 'v-poem-pillar-in');
+    } else if (typeof isPinyinMode === 'function' && isPinyinMode()) {
+      AUDIO.playVoice('v-py-wave', { force: true });
+    } else {
+      AUDIO.playVoice(info?.scene?.id === 'xmas' ? 'v-xmas-welcome' : 'v-welcome', { force: true });
+    }
   }
 }
 
 function notify(s) {
   $('toast').textContent = s;
-  toastUntil = t + 3.0;
+  toastUntil = t + 2.1;
 }
 
 function resetControls() {
@@ -249,8 +256,12 @@ function bindControls() {
   canvas.onpointerdown = (e) => {
     e.preventDefault();
     unlock();
+    if (sonicGate && !sonicGate.done) return;
     const pos = point(e.clientX / cam.s + cam.x, e.clientY / cam.s + cam.y);
-    const picked = poemStage ? pickPoemTargetAtPoint(pos) : pickEnemyAtPoint(enemies, pos);
+    const pyMode = typeof isPinyinMode === 'function' && isPinyinMode();
+    const picked = poemStage
+      ? pickPoemTargetAtPoint(pos)
+      : pickEnemyAtPoint(pyMode ? enemies.filter((o) => o.hp > 0 && o.pinyin) : enemies, pos);
     if (!picked) return;
     if (picked === focusTarget) {
       // 再点一下已锁定的目标（敌车或古诗汉字靶），直接开炮！
@@ -259,12 +270,39 @@ function bindControls() {
       focusTarget = picked;
       aim();
       AUDIO.playSfx('sfx-select', 0.65);
-      if (!poemStage) AUDIO.playVoice('v-target-lock', { cooldownMs: 12000 });
+      // 仅对常规数字凑血敌车播放「凑满数字」语音，拼音战车 / 护盾敌车绝不误报！
+      if (!poemStage && !picked.pinyin && !picked.bossShield && !picked.poemShielded) {
+        AUDIO.playVoice('v-target-lock', { cooldownMs: 12000 });
+      }
       fx.push({ x: picked.x, y: picked.y, ring: true, color: '#ffdf49', life: 0.36, maxLife: 0.36, a: 0, v: 0 });
-      label(picked, poemStage ? `瞄准「${picked.char}」` : '锁定!', '#ffdf49');
+      label(picked, poemStage ? `瞄准「${picked.char}」` : picked.pinyin ? `瞄准「${picked.pinyin.text}」` : '锁定!', '#ffdf49');
       hud();
     }
   };
+
+  // 📣 关底声波终结技按钮绑定（开始麦克风声波检测 / 重听范读 / 静音兜底发声波）
+  const sonicMicBtn = $('sonic-mic-btn');
+  if (sonicMicBtn) {
+    sonicMicBtn.onclick = () => {
+      unlock();
+      startSonicMic();
+    };
+  }
+  const sonicListenBtn = $('sonic-listen-btn');
+  if (sonicListenBtn) {
+    sonicListenBtn.onclick = () => {
+      unlock();
+      if (sonicGate?.poem) AUDIO.speakPoem(sonicGate.poem);
+    };
+  }
+  const sonicBlastBtn = $('sonic-blast-btn');
+  if (sonicBlastBtn) {
+    sonicBlastBtn.onclick = () => {
+      unlock();
+      emitSonicWave(26, true);
+      hud();
+    };
+  }
 
   // 古诗卷轴：重听朗读 + 👀 偷看 3 秒诗句（零卡关！）
   const replayBtn = $('poem-replay-btn');
@@ -536,6 +574,142 @@ function formatTimer(sec) {
   return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
 }
 
+// 📣 纯本地 Web Audio 麦克风实时声波检测（不录音、不上传任何音频，iPad Safari 稳定兼容）
+let sonicMicStream = null;
+let sonicMicCtx = null;
+let sonicMicAnalyser = null;
+let sonicMicBuf = null;
+
+function stopSonicMic() {
+  if (sonicMicStream) {
+    try { sonicMicStream.getTracks().forEach((tr) => tr.stop()); } catch {}
+    sonicMicStream = null;
+  }
+  if (sonicMicCtx) {
+    try { sonicMicCtx.close(); } catch {}
+    sonicMicCtx = null;
+  }
+  sonicMicAnalyser = null;
+  sonicMicBuf = null;
+  if (sonicGate && sonicGate.micState === 'listening') sonicGate.micState = 'idle';
+}
+
+async function startSonicMic() {
+  if (!sonicGate || sonicGate.done) return;
+  if (sonicGate.micState === 'listening') return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    sonicGate.micState = 'denied';
+    notify('🔇 当前设备未开放麦克风，直接点「发声波」或右下角开炮也能破门！');
+    hud();
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (!sonicGate || sonicGate.done) {
+      stream.getTracks().forEach((tr) => tr.stop());
+      return;
+    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const ac = new AC();
+    if (ac.state === 'suspended') await ac.resume();
+    const src = ac.createMediaStreamSource(stream);
+    const analyser = ac.createAnalyser();
+    analyser.fftSize = 512;
+    src.connect(analyser);
+    sonicMicStream = stream;
+    sonicMicCtx = ac;
+    sonicMicAnalyser = analyser;
+    sonicMicBuf = new Uint8Array(analyser.fftSize);
+    sonicGate.micState = 'listening';
+    notify('🎤 麦克风已打开！跟着屏幕亮字大声念古诗，看炮口发声波吧！');
+    hud();
+  } catch {
+    if (sonicGate) sonicGate.micState = 'denied';
+    notify('🔇 未开启麦克风权限，点「不方便出声·点我发声波」同样爽快破门！');
+    hud();
+  }
+}
+
+function sampleSonicMicLevel() {
+  if (!sonicMicAnalyser || !sonicMicBuf) return 0;
+  sonicMicAnalyser.getByteTimeDomainData(sonicMicBuf);
+  let sum = 0;
+  for (let i = 0; i < sonicMicBuf.length; i++) {
+    const v = (sonicMicBuf[i] - 128) / 128;
+    sum += v * v;
+  }
+  return Math.sqrt(sum / sonicMicBuf.length);
+}
+
+function renderSonicBar() {
+  const el = $('sonic-bar');
+  if (!el) return;
+  if (!sonicGate || sonicGate.done) {
+    el.hidden = true;
+    return;
+  }
+  el.hidden = false;
+  const sg = sonicGate;
+  const pct = Math.round(clamp(sg.energy || 0, 0, 100));
+  $('sonic-title').textContent = `📣 朗读《${sg.poem.title}》发射声波炮！`;
+  $('sonic-pct').textContent = `${pct}%`;
+  const fill = $('sonic-fill');
+  if (fill) fill.style.width = `${pct}%`;
+
+  // 卡拉 OK 逐字高亮（按能量进度同步点亮全诗每个字）
+  const poemEl = $('sonic-poem');
+  const litCount = Math.floor((pct / 100) * sg.chars.length);
+  const key = `${sg.poem.id}-${litCount}`;
+  if (poemEl && poemEl.dataset.key !== key) {
+    poemEl.dataset.key = key;
+    poemEl.innerHTML = '';
+    let globalIdx = 0;
+    // 长诗展示前 4 句或当前进度所在 4 句窗口，保持面板紧凑不挡视线
+    const startLine = sg.lines.length > 4 ? Math.max(0, Math.min(sg.lines.length - 4, Math.floor((pct / 100) * sg.lines.length) - 1)) : 0;
+    const shownLines = sg.lines.slice(startLine, startLine + 4);
+    for (let li = 0; li < startLine; li++) globalIdx += sg.lines[li].length;
+    shownLines.forEach((ln) => {
+      const row = document.createElement('div');
+      row.className = 'sonic-line';
+      for (const ch of ln) {
+        const sp = document.createElement('span');
+        sp.className = 'sonic-ch' + (globalIdx < litCount ? ' lit' : globalIdx === litCount ? ' cur' : '');
+        sp.textContent = ch;
+        row.append(sp);
+        globalIdx++;
+      }
+      poemEl.append(row);
+    });
+  }
+
+  // 实时彩虹声波条（10 根柱子随麦克风音量起伏！）
+  const eq = $('sonic-eq');
+  if (eq) {
+    if (!eq.children.length) {
+      for (let i = 0; i < 10; i++) {
+        const bar = document.createElement('i');
+        bar.style.background = `hsl(${i * 32 + 12}, 92%, 58%)`;
+        eq.append(bar);
+      }
+    }
+    const lvl = sg.micState === 'listening' ? clamp((sg.voiceLevel || 0) * 6.5, 0.08, 1) : 0.12;
+    for (let i = 0; i < eq.children.length; i++) {
+      const waveH = 20 + Math.round(lvl * 78 * (0.45 + 0.55 * Math.abs(Math.sin(t * 11 + i * 0.9))));
+      eq.children[i].style.height = `${clamp(waveH, 16, 100)}%`;
+    }
+  }
+
+  const micBtn = $('sonic-mic-btn');
+  if (micBtn) {
+    micBtn.textContent = sg.micState === 'listening'
+      ? '🎙️ 正在听你大声朗读…'
+      : sg.micState === 'denied'
+        ? '🎤 重新开启麦克风'
+        : '🎤 按这里开始大声朗读';
+    micBtn.classList.toggle('listening', sg.micState === 'listening');
+  }
+}
+
 function renderPoemScroll() {
   const el = $('poem-scroll');
   if (!el) return;
@@ -579,30 +753,35 @@ function renderPoemScroll() {
 function hud() {
   $('hp').textContent = String(p.hp);
   $('bar').style.width = p.hp + '%';
+  const inSonic = Boolean(sonicGate && !sonicGate.done);
   const pyMode = typeof isPinyinMode === 'function' && isPinyinMode();
   const pyLeft = pyMode ? (pinyinQueue.length + enemies.filter((e) => e.hp > 0 && e.pinyin).length) : 0;
-  $('level').textContent = poemStage
-    ? (poemStage.mode === 'pillar' ? '🛡️ 古诗护盾' : '📜 全诗破封')
-    : pyMode
-      ? `🔤 拼音战车 · 剩${pyLeft}辆`
-      : `第${save.n}关 · ${wave}/3`;
+  $('level').textContent = inSonic
+    ? '📣 声波破门'
+    : poemStage
+      ? (poemStage.mode === 'pillar' ? '🛡️ 古诗护盾' : '📜 全诗破封')
+      : pyMode
+        ? `🔤 拼音战车 · 剩${pyLeft}辆`
+        : `第${save.n}关 · ${wave}/3`;
 
   const timerEl = $('timer');
   const timerTxt = $('timer-txt');
   if (timerEl && timerTxt) {
-    timerEl.style.display = poemStage ? 'none' : '';
+    timerEl.style.display = (poemStage || inSonic) ? 'none' : '';
     timerTxt.textContent = formatTimer(timeLeft);
-    timerEl.classList.toggle('urgent', !poemStage && !rescueMission && timeLeft <= 20);
+    timerEl.classList.toggle('urgent', !poemStage && !inSonic && !rescueMission && timeLeft <= 20);
   }
 
   const rackEl = $('rack');
-  if (rackEl) rackEl.style.display = poemStage ? 'none' : '';
+  if (rackEl) rackEl.style.display = (poemStage || inSonic) ? 'none' : '';
   const fireVal = $('fire-val');
-  if (fireVal && poemStage) fireVal.textContent = poemStage.mode === 'pillar' ? '破盾炮' : '汉字炮';
+  if (fireVal && inSonic) fireVal.textContent = '声波炮';
+  else if (fireVal && poemStage) fireVal.textContent = poemStage.mode === 'pillar' ? '破盾炮' : '汉字炮';
 
   renderPoemScroll();
+  renderSonicBar();
 
-  const boss = !poemStage && enemies.find((e) => e.boss && e.hp > 0);
+  const boss = !poemStage && !inSonic && enemies.find((e) => e.boss && e.hp > 0);
   const bossBar = $('bossbar');
   if (bossBar) {
     bossBar.hidden = !boss;
@@ -623,7 +802,7 @@ function hud() {
   const wBtn = $('wallet');
   const wTxt = $('wallet-txt');
   if (wTxt) wTxt.textContent = money(save.cash);
-  const lowPaidAmmo = !poemStage && info.deck.some((v) => !SHELL_TYPES[v].free && getStock(v) === 0);
+  const lowPaidAmmo = !poemStage && !inSonic && !pyMode && info.deck.some((v) => !SHELL_TYPES[v].free && getStock(v) === 0);
   wBtn.classList.toggle('pulse', lowPaidAmmo && save.cash >= 100);
 
   const sndBtn = $('snd');
@@ -631,11 +810,16 @@ function hud() {
     sndBtn.classList.toggle('muted', !save.sound);
   }
 
-  if (!poemStage) updateCooldownUi();
+  if (!poemStage && !inSonic) updateCooldownUi();
 
   // 战斗中不再显示重复的「目标 X」顶部胶囊，避免切目标闪烁；仅在开局/营救/石拱门开启/选帮手时出现
   if (!ready) {
     $('hint').innerHTML = '<b data-ga-copy="title">坦克小队</b><span data-ga-copy="subtitle">点敌车锁定，选炮弹正好凑满数字</span>';
+    return;
+  }
+  // 有声波终结技或古诗卷轴时隐藏 #hint，绝不出现双层顶部提示条重叠！
+  if (inSonic || (poemStage && !poemStage.done)) {
+    $('hint').textContent = '';
     return;
   }
   const msg = perkTime
@@ -1164,7 +1348,8 @@ function openPoemCatalogModal() {
 }
 
 function pauseGame() {
-  show(poemStage ? `📜 古诗靶场 · 《${poemStage.poem.title}》` : `🪖 第 ${save.n} 关 · ${info.name}`);
+  stopSonicMic();
+  show(sonicGate ? `📣 声波破门 · 《${sonicGate.poem.title}》` : poemStage ? `📜 古诗靶场 · 《${poemStage.poem.title}》` : `🪖 第 ${save.n} 关 · ${info.name}`);
   AUDIO.playVoice('v-pause-open', { cooldownMs: 3000 });
   panel.append(makeWalletStrip());
   const actions = document.createElement('div');

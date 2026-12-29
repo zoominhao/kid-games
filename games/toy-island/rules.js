@@ -1803,6 +1803,14 @@ function pinyinWaveCount(stageNum = 1) {
   return 16;
 }
 
+// 🔤 拼音战车波通关附加小奖（单车一次打对立刻掉 1 角；打错过击破不掉币；清波全对额外奖 5 角，错 1 次减半 → 2 角，错 2 次及以上 → 0 元！）
+function pinyinWaveReward(wrongCount = 0) {
+  const w = Math.max(0, Math.floor(Number(wrongCount) || 0));
+  if (w === 0) return 50;
+  if (w === 1) return 20;
+  return 0;
+}
+
 // 生成均衡洗牌的拼音战车增援队列（每项含 text / kind / form）
 function buildPinyinWaveQueue(stageNum = 1, count = null) {
   const n = Math.max(1, Number(stageNum) || 1);
@@ -1986,6 +1994,7 @@ if (typeof module !== 'undefined') {
     classifyPinyin,
     matchesPinyinShell,
     pinyinWaveCount,
+    pinyinWaveReward,
     buildPinyinWaveQueue,
     pay,
     stage,

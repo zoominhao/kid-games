@@ -13,7 +13,9 @@ let pinyinQueue = [];           // 待增援入场的拼音战车队列
 let pinyinTotal = 0;
 let pinyinCleared = 0;
 let pinyinCombo = 0;
+let pinyinWrongCount = 0;       // 本波拼音战车累计打错次数（用于清波附加小奖减半判定）
 let pinyinHintKey = null;       // 同辆拼音车连错2次时高亮提示的正确炮弹键名
+let sonicGate = null;           // 📣 关底石拱门「古诗朗读声波终结技」状态
 let oneCd = 0;
 let timeLeft = 120;
 let lowTimeWarned = false;
@@ -103,7 +105,10 @@ function begin(withEnterAnim = false) {
   pinyinTotal = 0;
   pinyinCleared = 0;
   pinyinCombo = 0;
+  pinyinWrongCount = 0;
   pinyinHintKey = null;
+  if (typeof stopSonicMic === 'function') stopSonicMic();
+  sonicGate = null;
   selectedPinyinShell = 'sm';
   runeOrbs = [];
   sealShatter = null;
@@ -248,15 +253,94 @@ function startPoemStage(poemObj = null) {
   startGatePoemSeal(poemObj, true);
 }
 
-function openExitGate() {
+function openExitGate(silentVoice = false) {
   if (gateOpen) return;
   gateOpen = true;
   burst(point(W - 36, 420), '#ffdf49', 26);
   fx.push({ x: W - 36, y: 420, ring: true, color: '#ffdf49', life: 0.7, maxLife: 0.7, a: 0, v: 0 });
   AUDIO.playSfx('sfx-win', 0.8);
-  AUDIO.playVoice('v-gate-open', { force: true });
+  if (!silentVoice) AUDIO.playVoice('v-gate-open', { force: true });
   notify('🏰 右侧石拱门开了！开坦克冲进去过关！');
   hud();
+}
+
+// 📣 关底石拱门「古诗朗读声波终结技」：整首打完后开口朗读，炮口向石拱门发射彩虹金色声波冲击波震碎大门！
+function startSonicGateFinale(poem, lines, reward = 200, isPractice = false) {
+  if (typeof stopSonicMic === 'function') stopSonicMic();
+  enemies = [];
+  pinyinQueue = [];
+  shots = [];
+  const fullText = (lines || []).join('');
+  sonicGate = {
+    poem,
+    lines: lines || [],
+    chars: [...fullText],
+    reward,
+    isPractice,
+    energy: 0,
+    micState: 'idle',
+    voiceLevel: 0,
+    pulses: [],
+    pulseCd: 0,
+    abovePrev: false,
+    done: false,
+  };
+  p.a = angle(p, point(W - 36, 420));
+  AUDIO.playSfx('sfx-select', 0.85);
+  AUDIO.playVoice('v-sonic-start', { force: true });
+  notify(`📣 大声朗读《${poem.title}》，用声波炮震碎石拱门吧！`);
+  hud();
+}
+
+function emitSonicWave(powerBoost = 0, manual = false) {
+  if (!sonicGate || sonicGate.done) return;
+  const gx = W - 36, gy = 420;
+  p.a = angle(p, point(gx, gy));
+  p.kick = 0.75;
+  sonicGate.pulses.push({
+    sx: p.x + Math.cos(p.a) * 28,
+    sy: p.y + Math.sin(p.a) * 28,
+    tx: gx,
+    ty: gy,
+    a: p.a,
+    age: 0,
+    dur: 0.52,
+    hue: (sonicGate.pulses.length * 47 + Math.floor(t * 140)) % 360,
+    done: false,
+  });
+  if (powerBoost > 0) sonicGate.energy = clamp(sonicGate.energy + powerBoost, 0, 100);
+  if (manual) AUDIO.playSfx('sfx-shoot', 0.7);
+  if (sonicGate.energy >= 100) finishSonicGateBreak();
+}
+
+function finishSonicGateBreak() {
+  if (!sonicGate || sonicGate.done) return;
+  const sg = sonicGate;
+  sg.done = true;
+  sg.energy = 100;
+  if (typeof stopSonicMic === 'function') stopSonicMic();
+  const rw = sg.reward || 200;
+  save.cash += rw;
+  if (!sg.isPractice) {
+    const activePool = getActivePoemPool(save);
+    save.poemIdx = ((save.poemIdx || 0) + 1) % Math.max(1, activePool.length);
+  }
+  store();
+  shake = 14;
+  sealShatter = {
+    age: 0,
+    dur: 2.2,
+    title: `📣 《${sg.poem.title}》声波破门！`,
+    couplet: `${sg.lines[0] || ''} · ${sg.lines[sg.lines.length - 1] || ''}`,
+  };
+  ['#ff6b6b', '#ffce44', '#60efff', '#7dff8a', '#c56cf0'].forEach((col) => burst(point(W - 44, 420), col, 16));
+  fx.push({ x: W - 36, y: 420, ring: true, color: '#ffdf49', life: 0.95, maxLife: 0.95, a: 0, v: 0 });
+  spawnBillBurst(point(W - 92, 420), rw);
+  AUDIO.playSfx('sfx-win', 0.95);
+  AUDIO.playVoiceSequence(['v-sonic-win', 'v-gate-open'], { force: true });
+  sonicGate = null;
+  notify(`📣 古诗声波震碎石拱门！奖 ${money(rw)}，快开进下一关！`);
+  openExitGate(true);
 }
 
 function pickPoemTargetAtPoint(pos) {
@@ -353,6 +437,7 @@ function spawnDirectionalAirdrop() {
 function spawnWave() {
   wave++;
   countdown = -1;
+  shots = [];
   rescueMission = null;
   markers = [];
   mortars = [];
@@ -361,6 +446,7 @@ function spawnWave() {
   pinyinTotal = 0;
   pinyinCleared = 0;
   pinyinCombo = 0;
+  pinyinWrongCount = 0;
   pinyinHintKey = null;
   const isBossWave = wave === 3 && info.boss;
   timeLeft = waveTimeLimit(save.n, wave, isBossWave);
@@ -601,8 +687,13 @@ function damagePinyin(e, shellKey) {
     burst(e, spec?.color || '#ffdf49', 22);
     fx.push({ x: e.x, y: e.y, ring: true, color: spec?.color || '#ffdf49', life: 0.42, maxLife: 0.42, a: 0, v: 0 });
     AUDIO.playSfx('sfx-boom', 0.8);
-    label(e, `${e.pinyin.text} · ${spec?.short || '答对'}!`, '#ffdf49');
-    drops.push({ ...point(e.x, e.y), cash: 10, age: 0 });
+    // 一次打对立刻掉 1 角硬币（即时正激励）；若这辆车之前打错过，击破不掉币防乱试白嫖！
+    if ((e.wrongHits || 0) === 0) {
+      label(e, `${e.pinyin.text} · ${spec?.short || '答对'} +1角!`, '#ffdf49');
+      drops.push({ ...point(e.x, e.y), cash: 10, age: 0 });
+    } else {
+      label(e, `${e.pinyin.text} · ${spec?.short || '答对'}!`, '#86efac');
+    }
     if (pinyinCombo > 0 && pinyinCombo % 5 === 0) {
       AUDIO.playVoice('v-py-combo', { cooldownMs: 4200 });
       label(p, `🔥 ${pinyinCombo}连击！`, '#fde047');
@@ -630,9 +721,10 @@ function damagePinyin(e, shellKey) {
     return;
   }
 
-  // 打错拼音分类：弹开不扣血、温和扣 1 角并真人语音明确纠正该用哪颗炮！
+  // 打错拼音分类：弹开不扣血、温和扣 1 角，并让本车击破无硬币 + 本波全对小奖减半！
   e.bounceFlash = 0.58;
   e.wrongHits = (e.wrongHits || 0) + 1;
+  pinyinWrongCount++;
   pinyinCombo = 0;
   const rightSpec = PINYIN_SHELLS[e.pinyin.kind];
   const pen = applyWrongPenalty(save.cash, 10);
@@ -642,8 +734,10 @@ function damagePinyin(e, shellKey) {
   AUDIO.playSfx('sfx-bounce', 0.72);
   if (rightSpec?.voiceWrong) AUDIO.playVoice(rightSpec.voiceWrong, { force: true });
   if (e.wrongHits >= 2) pinyinHintKey = e.pinyin.kind;
+  const nextWaveBonus = pinyinWaveReward(pinyinWrongCount);
+  const bonusNote = nextWaveBonus > 0 ? `（全对奖减半→${money(nextWaveBonus)}）` : '（本波附加奖已归零）';
   label(e, `「${e.pinyin.text}」是${rightSpec?.short}!${pen.deducted ? ' -1角' : ''}`, '#ffd166');
-  notify(`💡 「${e.pinyin.text}」属于【${rightSpec?.short}】，换下方「${rightSpec?.name}」打它！`);
+  notify(`💡 「${e.pinyin.text}」是【${rightSpec?.short}】，换「${rightSpec?.name}」！${bonusNote}`);
   renderRack();
   hud();
 }
@@ -836,7 +930,7 @@ function playerStep(dt) {
       fx.push({ ...shift(p, p.body, -19), a: p.body, v: 0, life: 0.55, track: true, trail: save.tankTrail || 'none', hue: Math.floor(t * 240) % 360 });
     }
   }
-  if (moved > 0.6 && !tankGoSpoken && !stageTransition) {
+  if (moved > 0.6 && !tankGoSpoken && !stageTransition && !poemStage && !isPinyinMode() && !sonicGate) {
     tankGoSpoken = true;
     AUDIO.playVoice('v-tank-go', { cooldownMs: 4000 });
   }
@@ -872,6 +966,15 @@ function aim() {
 function pressFire() {
   unlock();
   if (stageTransition || p.cd > 0) return;
+
+  // 📣 关底石拱门声波终结技：静音或未开麦时，点右下角「开炮/声波炮」或按空格也能发射手动声波冲击波！
+  if (sonicGate && !sonicGate.done) {
+    p.cd = 0.28;
+    emitSonicWave(26, true);
+    hud();
+    return;
+  }
+
   aim();
 
   // 📜 古诗靶场 / 第1波古诗护盾石柱：无限免费练习炮弹，不扣弹药、无 CD！
@@ -1200,31 +1303,18 @@ function bulletStep(b, dt) {
           } else {
             notify(`✨ 「${line}」点亮！继续第 ${poemStage.lineIdx + 1}/${stageLines.length} 句！`);
             AUDIO.playSfx('sfx-win', 0.78);
-            if (poemStage.lineIdx === 1) AUDIO.speakPoem(poemStage.poem, 'v-poem-half');
+            if (poemStage.totalLayers === 1 && poemStage.lineIdx === 1) {
+              AUDIO.speakPoem(poemStage.poem, 'v-poem-half');
+            } else {
+              AUDIO.playVoice('v-poem-hit', { cooldownMs: 2600 });
+            }
           }
         } else {
           poemStage.done = true;
+          const finishedPoem = poemStage.poem;
           const rw = poemStage.reward || 200;
-          save.cash += rw;
-          if (!poemStage.isPractice) {
-            const activePool = getActivePoemPool(save);
-            save.poemIdx = ((save.poemIdx || 0) + 1) % Math.max(1, activePool.length);
-          }
-          store();
-          shake = 12;
-          sealShatter = {
-            age: 0,
-            dur: 2.2,
-            title: `《${poemStage.poem.title}》全诗破封！`,
-            couplet: `${stageLines[0]} · ${stageLines[stageLines.length - 1]}`,
-          };
-          ['#ff6b6b', '#ffce44', '#60efff', '#7dff8a', '#c56cf0'].forEach((col) => burst(point(W - 44, 420), col, 14));
-          fx.push({ x: W - 36, y: 420, ring: true, color: '#ffdf49', life: 0.9, maxLife: 0.9, a: 0, v: 0 });
-          spawnBillBurst(point(W - 92, 420), rw);
-          AUDIO.playSfx('sfx-win', 0.95);
-          AUDIO.speakPoem(poemStage.poem, 'v-poem-win');
-          notify(`🎇 全诗封印震碎！奖 ${money(rw)}，快冲进东边石拱门！`);
-          openExitGate();
+          const isPrac = Boolean(poemStage.isPractice);
+          startSonicGateFinale(finishedPoem, stageLines, rw, isPrac);
         }
       } else if (poemStage.charIdx === 1) {
         AUDIO.playVoice('v-poem-hit', { cooldownMs: 2600 });
@@ -1268,6 +1358,24 @@ function nextGroup(dt) {
   // 清完当前波敌人 -> 先发倒计时剩余时间「⚡ 速通真钱奖」
   // 控量不膨胀：第 1、2 波清完直接选帮手进下一波；第 3 波清完触发「⛺ 方位营救（每关严格只救 1 只小动物）」-> 关底全诗破封印！
   if (!rescueMission && countdown < 0) {
+    // 第 2 波（拼音波）：已保留每辆车首击即掉 1 角激励，清波不再叠加 1 元速通大奖，改为小额「全对小奖 5角 / 错1次减半 2角 / 错2次 0元」！
+    if (wave === 2) {
+      const pyBonus = pinyinWaveReward(pinyinWrongCount);
+      if (pyBonus > 0) {
+        save.cash += pyBonus;
+        store();
+        if (typeof spawnBillBurst === 'function') spawnBillBurst(p, pyBonus);
+        const tag = pinyinWrongCount === 0 ? '🏆 拼音全对小奖' : '🔤 拼音通关奖(错1次减半)';
+        label(p, `${tag} +${money(pyBonus)}`, '#ffdf49');
+        AUDIO.playSfx('sfx-coin', 0.85);
+      }
+      countdown = 4.6;
+      offerPerks();
+      renderRack();
+      hud();
+      return;
+    }
+
     const tb = waveTimeBonus(timeLeft);
     if (tb.cash > 0) {
       save.cash += tb.cash;
@@ -1325,8 +1433,8 @@ function tick(dt) {
     return;
   }
 
-  // 每小局独立倒计时（古诗靶场 / 石拱门已开 / 营救小动物 / 选帮手期间自动冻结）
-  if (!poemStage && !gateOpen && !clearTime && !rescueMission && countdown < 0) {
+  // 每小局独立倒计时（古诗靶场 / 声波终结技 / 石拱门已开 / 营救小动物 / 选帮手期间自动冻结）
+  if (!poemStage && !sonicGate && !gateOpen && !clearTime && !rescueMission && countdown < 0) {
     timeLeft = Math.max(0, timeLeft - dt);
     if (timeLeft <= 20 && !lowTimeWarned) {
       lowTimeWarned = true;
@@ -1417,6 +1525,40 @@ function tick(dt) {
         hud();
       }
     }
+  }
+  // 📣 更新关底声波终结技：实时检测本地麦克风声波并推进彩虹金色声波冲击波！
+  if (sonicGate && !sonicGate.done) {
+    const sg = sonicGate;
+    p.a = angle(p, point(W - 36, 420));
+    if (typeof sampleSonicMicLevel === 'function' && sg.micState === 'listening') {
+      const lvl = sampleSonicMicLevel();
+      sg.voiceLevel = sg.voiceLevel * 0.65 + lvl * 0.35;
+      const speaking = lvl > 0.045;
+      if (speaking) {
+        // 持续跟读能量充能 + 音节起声额外脉冲（既防单一长音秒过，又让自然朗读 4~5 秒丝滑震碎大门！）
+        const riseBoost = (!sg.abovePrev && lvl > 0.06) ? 5.8 : 0;
+        sg.energy = clamp(sg.energy + (13.5 * dt) + riseBoost, 0, 100);
+        sg.pulseCd = (sg.pulseCd || 0) - dt;
+        if (sg.pulseCd <= 0 || riseBoost > 0) {
+          sg.pulseCd = 0.24;
+          emitSonicWave(0, false);
+        }
+        if (sg.energy >= 100) finishSonicGateBreak();
+      }
+      sg.abovePrev = speaking;
+    } else {
+      sg.voiceLevel = Math.max(0, (sg.voiceLevel || 0) - dt * 2.5);
+    }
+    for (const pl of sg.pulses) {
+      pl.age += dt;
+      if (pl.age >= pl.dur && !pl.done) {
+        pl.done = true;
+        shake = Math.max(shake, 4.5);
+        burst(point(pl.tx, pl.ty), '#ffdf49', 10);
+        fx.push({ x: pl.tx, y: pl.ty, ring: true, color: `hsl(${pl.hue}, 95%, 65%)`, life: 0.45, maxLife: 0.45, a: 0, v: 0 });
+      }
+    }
+    sg.pulses = sg.pulses.filter((pl) => !pl.done);
   }
   // 符文流星飞向东侧石拱门撞击法阵
   for (const orb of runeOrbs) {

@@ -474,6 +474,24 @@ function drawArchGates() {
       const bob = Math.sin(t * 8) * 5;
       rect(-86 + bob, -16, 74, 32, 10, '#ffdf49', '#4f2a10', 2.5);
       text('下一关 ▶', -49 + bob, 1, 13.5, '#3f220f', '');
+    } else if (typeof sonicGate !== 'undefined' && sonicGate && !sonicGate.done) {
+      // 📣 关底石拱门声波终结技：震动中的彩虹金色声波屏障 + 能量裂纹进度！
+      const en = clamp(sonicGate.energy || 0, 0, 100);
+      const vib = (sonicGate.voiceLevel || 0) * 10 + (en > 0 ? Math.sin(t * 28) * 2.5 : 0);
+      rect(-14 + vib * 0.4, -44, 32, 88, 4, '#6b3b16', '#4f2a10', 2.5);
+      for (let gy = -32; gy <= 32; gy += 16) line(-14, gy, 18, gy, '#4f2a10', 3);
+      c.save();
+      c.translate(-20, 0);
+      const ringR = 46 + Math.sin(t * 10) * 4 + (sonicGate.voiceLevel || 0) * 18;
+      circle(0, 0, ringR, `rgba(253, 224, 71, ${0.18 + en * 0.003})`, '#fde047', 3.5);
+      circle(0, 0, ringR * 0.72, 'rgba(56, 189, 248, 0.16)', '#38bdf8', 2.4);
+      // 随声波能量增长出现金色裂纹
+      if (en >= 25) { line(-18, -28, 12, 6, '#fff7cc', 2.8); line(12, 6, -8, 30, '#fde047', 2.4); }
+      if (en >= 60) { line(-24, 12, 16, -20, '#fff7cc', 3.2); line(-6, -34, 10, 32, '#fb7185', 2.5); }
+      c.restore();
+      rect(-96, -20, 82, 40, 11, '#fff8db', '#d97706', 2.6);
+      text('📣 声波破门', -55, -6, 11.5, '#b45309', '');
+      text(`${Math.round(en)}%`, -55, 11, 13, '#dc2626', '');
     } else if (poemStage && poemStage.mode !== 'pillar' && !poemStage.done) {
       // 📜 双层仪式感诗文封印：外层蓝金法阵 + 内层赤金法阵，第1层震碎后仅剩内层加速旋转！
       rect(-14, -44, 32, 88, 4, '#6b3b16', '#4f2a10', 2.5);
@@ -1444,6 +1462,30 @@ function drawPinyinSignboards() {
   }
 }
 
+// 📣 朗读古诗声波冲击波：从坦克炮口喷出一圈圈发光彩虹金色声波弧，直轰东侧石拱门！
+function drawSonicPulses() {
+  if (typeof sonicGate === 'undefined' || !sonicGate || !sonicGate.pulses.length) return;
+  for (const pl of sonicGate.pulses) {
+    const k = clamp(pl.age / pl.dur, 0, 1);
+    const x = pl.sx + (pl.tx - pl.sx) * k;
+    const y = pl.sy + (pl.ty - pl.sy) * k;
+    const r = 22 + k * 54;
+    const alpha = clamp(1 - k * 0.72, 0.15, 1);
+    c.save();
+    c.translate(x, y);
+    c.rotate(pl.a);
+    c.globalAlpha = alpha;
+    for (let ring = 0; ring < 2; ring++) {
+      c.strokeStyle = ring === 0 ? `hsl(${pl.hue}, 96%, 62%)` : '#fff7cc';
+      c.lineWidth = ring === 0 ? 6.5 : 3.2;
+      c.beginPath();
+      c.arc(0, 0, Math.max(8, r - ring * 10), -0.82, 0.82);
+      c.stroke();
+    }
+    c.restore();
+  }
+}
+
 function draw() {
   const { vw, vh } = viewportSize();
   const w = vw / cam.s;
@@ -1491,6 +1533,7 @@ function draw() {
   drawPinyinSignboards();
   drawPoemTargets();
   drawRuneOrbs();
+  drawSonicPulses();
   drawRescueAnims();
 
   for (const b of shots) {

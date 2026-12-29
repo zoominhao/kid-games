@@ -1,13 +1,16 @@
-// 活态可拖动探索「小动物乐园大岛」(2200×1260 四区联景海岛)
-// - 彻底去掉底栏杂乱按钮：所有玩法直接融入大岛建筑与场景设施（单指拖动探索 + 小地图快跳）
-// - 满级 👑 升星汇聚 + 12只同屏防拥挤 + 9 座消费升级建筑 + 6 大玩法「真钱纸币 + 免费大炮弹」双奖励
+// 活态可拖动探索「三岛连海 · 小动物乐园群岛」(3200×1560 跨海大桥 + 可开船轮渡)
+// - 主岛（动物乐园与9座建筑）← 🌉跨海彩虹悬索大桥 → 东岛（🧁英语糖果屋 + 🎡拼音风车工坊）
+// - 主岛东南码头 ← ⛵可点击开船过海轮渡 → 东南竹林仙岛（🏮竹林古诗茶亭）
 
 const BASE_PARK = (() => {
-  const PW = 2200, PH = 1260;     // 超大探索海岛世界尺寸
+  const PW = 3200, PH = 1560;     // 三岛连海超大群岛世界尺寸
   const VW = 1100, VH = 660;      // 视口画布逻辑尺寸（2x Retina 渲染）
   const TANK_X = 1100, TANK_Y = 1045;
+  const BRIDGE_X1 = 1945, BRIDGE_X2 = 2325, BRIDGE_Y = 560;
+  const FERRY_DOCK_A = { x: 1905, y: 1060 };
+  const FERRY_DOCK_B = { x: 2335, y: 1185 };
 
-  // 岛上自带互动设施与 3 大花钱小铺（全部直接融进街区场景，零底栏按钮！）
+  // 岛上自带互动设施、3 大花钱小铺与 3 座跨海游学实体馆（零底栏按钮！）
   const PROPS = {
     codex:   { x: 915,  y: 1025, r: 58, label: '📖 图鉴' },
     picnic:  { x: 845,  y: 805,  r: 68, label: '🧺 野餐 5角' },
@@ -17,7 +20,14 @@ const BASE_PARK = (() => {
     claw:    { x: 910,  y: 485,  r: 68, label: '🕹️ 抓娃娃 2元' },
     hat:     { x: 1295, y: 985,  r: 64, label: '🎀 帽子店' },
     decor:   { x: 695,  y: 1005, r: 64, label: '🌸 装饰铺' },
+    english: { x: 2515, y: 455,  r: 76, label: '🧁 英语屋 5角', academy: true },
+    pylab:   { x: 2805, y: 635,  r: 78, label: '🎡 拼音坊 1元', academy: true },
+    poemtea: { x: 2715, y: 1215, r: 78, label: '🏮 古诗亭 5角', academy: true },
   };
+
+  // ⛵ 可驾乘跨海轮渡小船状态（side: 'main' | 'poem'，点击即吹笛开船划出尾浪渡海！）
+  const ferry = { side: 'main', sailing: false, from: 'main', to: 'poem', t: 0, dur: 2.1, x: FERRY_DOCK_A.x, y: FERRY_DOCK_A.y, dir: 1 };
+  let camGlide = null; // 点彩虹大桥时镜头自动平滑滑行过桥 { tx, ty, age, dur, sx, sy }
 
   let rafId = 0;
   let parkCanvas = null;
@@ -283,19 +293,155 @@ const BASE_PARK = (() => {
     parkFx.push({ x, y, ring: true, color, life: 0.55, maxLife: 0.55, a: 0, v: 0 });
   }
 
-  // 四区联景超大海岛有机轮廓 (2200×1260)（共享绘图辅助 rRect/circ/txt 位于 scenes-arcade.js）
+  // 三岛连海有机轮廓（1. 中央动物乐园主岛  2. 东侧糖果拼音岛  3. 东南竹林古诗仙岛）
   function traceIslandPath(ctx, dy = 0) {
     ctx.beginPath();
     ctx.moveTo(220, 260 + dy);
     ctx.bezierCurveTo(420, 90 + dy, 780, 120 + dy, 1080, 88 + dy);
     ctx.bezierCurveTo(1420, 52 + dy, 1820, 96 + dy, 1995, 250 + dy);
-    ctx.bezierCurveTo(2125, 365 + dy, 2060, 550 + dy, 2015, 670 + dy);
-    ctx.bezierCurveTo(2095, 830 + dy, 2105, 1015 + dy, 1890, 1115 + dy);
+    ctx.bezierCurveTo(2110, 365 + dy, 2050, 550 + dy, 2005, 670 + dy);
+    ctx.bezierCurveTo(2080, 830 + dy, 2085, 1015 + dy, 1890, 1115 + dy);
     ctx.bezierCurveTo(1610, 1225 + dy, 1340, 1145 + dy, 1100, 1175 + dy);
     ctx.bezierCurveTo(820, 1210 + dy, 430, 1185 + dy, 265, 1055 + dy);
     ctx.bezierCurveTo(105, 920 + dy, 165, 720 + dy, 145, 575 + dy);
     ctx.bezierCurveTo(125, 435 + dy, 130, 345 + dy, 220, 260 + dy);
     ctx.closePath();
+  }
+
+  function traceEastIsland(ctx, dy = 0) {
+    ctx.beginPath();
+    ctx.moveTo(2340, 340 + dy);
+    ctx.bezierCurveTo(2510, 195 + dy, 2860, 205 + dy, 2995, 365 + dy);
+    ctx.bezierCurveTo(3115, 505 + dy, 3075, 745 + dy, 2905, 845 + dy);
+    ctx.bezierCurveTo(2715, 945 + dy, 2410, 910 + dy, 2310, 755 + dy);
+    ctx.bezierCurveTo(2225, 625 + dy, 2235, 435 + dy, 2340, 340 + dy);
+    ctx.closePath();
+  }
+
+  function tracePoemIsland(ctx, dy = 0) {
+    ctx.beginPath();
+    ctx.moveTo(2340, 1055 + dy);
+    ctx.bezierCurveTo(2520, 945 + dy, 2865, 960 + dy, 2995, 1095 + dy);
+    ctx.bezierCurveTo(3085, 1195 + dy, 3035, 1380 + dy, 2855, 1435 + dy);
+    ctx.bezierCurveTo(2660, 1495 + dy, 2385, 1465 + dy, 2295, 1335 + dy);
+    ctx.bezierCurveTo(2225, 1235 + dy, 2245, 1115 + dy, 2340, 1055 + dy);
+    ctx.closePath();
+  }
+
+  // 🌉 跨海彩虹悬索大桥（连接主岛东岸 ↔ 东侧糖果英语/拼音风车岛，支持直接点桥滑行过海！）
+  function drawCrossSeaBridge(ctx, nowSec) {
+    ctx.save();
+    // 桥下海浪白沫
+    for (let bx = BRIDGE_X1 + 40; bx < BRIDGE_X2 - 20; bx += 75) {
+      const wv = Math.sin(nowSec * 3.2 + bx) * 5;
+      rRect(ctx, bx - 16 + wv, BRIDGE_Y + 38, 32, 6, 3, 'rgba(255,255,255,0.6)');
+    }
+    // 桥面影子与木质桥板
+    rRect(ctx, BRIDGE_X1, BRIDGE_Y - 14, BRIDGE_X2 - BRIDGE_X1, 56, 10, 'rgba(15, 58, 78, 0.28)');
+    rRect(ctx, BRIDGE_X1, BRIDGE_Y - 24, BRIDGE_X2 - BRIDGE_X1, 48, 8, '#c87d3b', '#4f2a10', 3);
+    for (let px = BRIDGE_X1 + 14; px < BRIDGE_X2 - 10; px += 22) {
+      ctx.strokeStyle = '#7c4a26'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(px, BRIDGE_Y - 22); ctx.lineTo(px, BRIDGE_Y + 22); ctx.stroke();
+    }
+    // 左右双红木悬索桥塔 + 金色拱形钢索 + 随风飘动彩色三角彩旗！
+    const towers = [BRIDGE_X1 + 65, BRIDGE_X2 - 65];
+    ctx.strokeStyle = '#facc15'; ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(BRIDGE_X1, BRIDGE_Y - 22);
+    ctx.quadraticCurveTo(towers[0] - 25, BRIDGE_Y - 68, towers[0], BRIDGE_Y - 76);
+    ctx.quadraticCurveTo((towers[0] + towers[1]) / 2, BRIDGE_Y - 28, towers[1], BRIDGE_Y - 76);
+    ctx.quadraticCurveTo(towers[1] + 25, BRIDGE_Y - 68, BRIDGE_X2, BRIDGE_Y - 22);
+    ctx.stroke();
+    for (let fi = 0; fi < 7; fi++) {
+      const fx = towers[0] + 18 + fi * ((towers[1] - towers[0] - 36) / 6);
+      const fy = BRIDGE_Y - 56 + Math.sin(fi * 0.55) * 10;
+      const fl = Math.sin(nowSec * 5 + fi) * 3;
+      ctx.fillStyle = ['#ef4444', '#f59e0b', '#22c55e', '#38bdf8', '#a855f7'][fi % 5];
+      ctx.beginPath(); ctx.moveTo(fx - 7, fy); ctx.lineTo(fx + 7, fy); ctx.lineTo(fx + fl, fy + 14); ctx.closePath(); ctx.fill();
+    }
+    for (const tx of towers) {
+      rRect(ctx, tx - 9, BRIDGE_Y - 82, 18, 108, 5, '#dc2626', '#4f2a10', 2.8);
+      circ(ctx, tx, BRIDGE_Y - 84, 7, '#fde047', '#4f2a10', 2);
+    }
+    // 桥心路牌
+    const midX = (BRIDGE_X1 + BRIDGE_X2) / 2;
+    rRect(ctx, midX - 66, BRIDGE_Y + 26, 132, 24, 11, '#fffbeb', '#4f2a10', 2.2);
+    txt(ctx, '🌉 彩虹跨海大桥', midX, BRIDGE_Y + 38.5, 11.5, '#7c2d12', '');
+    ctx.restore();
+  }
+
+  // ⛵ 可驾乘跨海木帆轮渡（主岛东南码头 ↔ 东南竹林古诗仙岛码头，点船即鸣笛起航渡海！）
+  function drawCrossSeaFerry(ctx, nowSec) {
+    ctx.save();
+    // 虚线海运航道
+    ctx.setLineDash([10, 9]);
+    ctx.strokeStyle = 'rgba(255, 253, 240, 0.55)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(FERRY_DOCK_A.x, FERRY_DOCK_A.y);
+    ctx.quadraticCurveTo(2120, 1165, FERRY_DOCK_B.x, FERRY_DOCK_B.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 两岸木质栈桥码头
+    for (const [dk, lbl] of [[FERRY_DOCK_A, '⚓ 去古诗岛'], [FERRY_DOCK_B, '⚓ 回主岛']]) {
+      rRect(ctx, dk.x - 36, dk.y - 16, 72, 32, 6, '#b5743a', '#4f2a10', 2.6);
+      for (let rx = -24; rx <= 24; rx += 12) {
+        ctx.strokeStyle = '#6b3b16'; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.moveTo(dk.x + rx, dk.y - 14); ctx.lineTo(dk.x + rx, dk.y + 14); ctx.stroke();
+      }
+      rRect(ctx, dk.x - 44, dk.y + 20, 88, 20, 9, '#fffbebee', '#4f2a10', 1.8);
+      txt(ctx, lbl, dk.x, dk.y + 30.5, 11, '#7c2d12', '');
+    }
+
+    // 航行时的白色 V 形破浪尾迹 + 伴飞海鸥
+    const rock = Math.sin(nowSec * (ferry.sailing ? 9 : 3.2)) * (ferry.sailing ? 0.08 : 0.04);
+    if (ferry.sailing) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.78)'; ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(ferry.x - ferry.dir * 26, ferry.y + 6);
+      ctx.lineTo(ferry.x - ferry.dir * 86, ferry.y - 22);
+      ctx.moveTo(ferry.x - ferry.dir * 26, ferry.y + 10);
+      ctx.lineTo(ferry.x - ferry.dir * 86, ferry.y + 36);
+      ctx.stroke();
+      txt(ctx, '🕊️', ferry.x - ferry.dir * 38, ferry.y - 54 + Math.sin(nowSec * 10) * 6, 18, '#fff', '');
+      txt(ctx, '🕊️', ferry.x + ferry.dir * 24, ferry.y - 68 + Math.cos(nowSec * 9) * 6, 15, '#fff', '');
+    }
+
+    // 实体木帆游船
+    ctx.save();
+    ctx.translate(ferry.x, ferry.y + Math.sin(nowSec * 3.5) * 3);
+    ctx.rotate(rock);
+    ctx.scale(ferry.dir, 1);
+    // 船体与波纹
+    circ(ctx, 0, 18, 28, 'rgba(255,255,255,0.22)');
+    ctx.fillStyle = '#c87d3b'; ctx.strokeStyle = '#4f2a10'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-36, 0); ctx.lineTo(38, 0); ctx.lineTo(26, 20); ctx.lineTo(-28, 20); ctx.closePath(); ctx.fill(); ctx.stroke();
+    rRect(ctx, -30, 3, 56, 6, 3, '#ef4444');
+    // 船桅与鼓风红白风帆
+    rRect(ctx, -3, -48, 6, 50, 2, '#6b3b16', '#4f2a10', 1.8);
+    ctx.fillStyle = '#fffdf5'; ctx.strokeStyle = '#4f2a10'; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.moveTo(2, -46); ctx.quadraticCurveTo(36, -26, 2, -6); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fb7185';
+    ctx.beginPath(); ctx.moveTo(-2, -42); ctx.quadraticCurveTo(-24, -26, -2, -10); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+
+    // 船顶可点击高亮胶囊提示
+    const labelTxt = ferry.sailing ? '⛵ 乘风破浪中…' : (ferry.side === 'main' ? '⛵ 点我开船去古诗岛!' : '⛵ 点我开船回主岛!');
+    rRect(ctx, ferry.x - 66, ferry.y - 76, 132, 24, 11, '#fef08a', '#4f2a10', 2.2);
+    txt(ctx, labelTxt, ferry.x, ferry.y - 63.5, 11.5, '#7c2d12', '');
+    ctx.restore();
+  }
+
+  function launchFerryVoyage() {
+    if (ferry.sailing) return;
+    ferry.from = ferry.side;
+    ferry.to = ferry.side === 'main' ? 'poem' : 'main';
+    ferry.dir = ferry.to === 'poem' ? 1 : -1;
+    ferry.sailing = true;
+    ferry.t = 0;
+    AUDIO.playTrainWhistle();
+    notify(ferry.to === 'poem' ? '⛵ 鸣笛起航！正驶向东南【竹林古诗仙岛】…' : '⛵ 鸣笛返航！正驶回【动物乐园主岛】…');
   }
 
   // 绘制岛上 4 处自带免费互动设施（图鉴木牌 / 野餐餐篮亭 / 喷泉泡泡机 / 码头魔法分类火车站）+ 进化祭坛
@@ -406,6 +552,62 @@ const BASE_PARK = (() => {
     txt(ctx, '🌸🌈', 0, 4, 21, '#fff', '');
     rRect(ctx, -44, 26, 88, 22, 10, '#ffdf49', '#4f2a10', 2);
     txt(ctx, '🌸 装饰铺', 0, 37.5, 12, '#3f220f', '');
+    ctx.restore();
+
+    // 9. 🧁 西北海岸「英语糖果屋」（草莓粉糖果售货机亭 + 彩虹 ABC 霓虹牌！）
+    ctx.save();
+    ctx.translate(PROPS.english.x, PROPS.english.y);
+    circ(ctx, 0, 34, 46, '#244e4728');
+    rRect(ctx, -46, -42, 92, 78, 16, '#fb7185', '#4f2a10', 3.2);
+    rRect(ctx, -52, -52, 104, 22, 9, '#fef08a', '#4f2a10', 2.8);
+    txt(ctx, 'ABC', 0, -40, 13, '#be123c', '');
+    rRect(ctx, -36, -24, 72, 42, 10, '#e0f2fe', '#4f2a10', 2.2);
+    txt(ctx, '🍎🐱☀️', 0, -3, 18, '#fff', '');
+    rRect(ctx, -52, 28, 104, 24, 11, '#ffdf49', '#4f2a10', 2.2);
+    txt(ctx, '🧁 英语屋 5角', 0, 40.5, 11.5, '#3f220f', '');
+    ctx.restore();
+
+    // 10. 🎡 东坡「拼音风车工坊」（木屋 + 旋转彩虹四叶大风车！）
+    ctx.save();
+    ctx.translate(PROPS.pylab.x, PROPS.pylab.y);
+    circ(ctx, 0, 36, 48, '#244e4728');
+    rRect(ctx, -44, -22, 88, 60, 12, '#fffbeb', '#4f2a10', 3.2);
+    ctx.fillStyle = '#0284c7'; ctx.strokeStyle = '#4f2a10'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-54, -20); ctx.lineTo(0, -56); ctx.lineTo(54, -20); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // 旋转彩虹风车叶
+    ctx.save();
+    ctx.translate(0, -34);
+    ctx.rotate(nowSec * 1.8);
+    for (let k = 0; k < 4; k++) {
+      ctx.rotate(Math.PI / 2);
+      rRect(ctx, -5, -34, 10, 30, 4, ['#38bdf8', '#4ade80', '#facc15', '#f472b6'][k], '#4f2a10', 1.8);
+    }
+    circ(ctx, 0, 0, 7, '#fffdf5', '#4f2a10', 2);
+    ctx.restore();
+    txt(ctx, 'zh·ang', 0, 10, 15, '#0369a1', '');
+    rRect(ctx, -52, 30, 104, 24, 11, '#ffdf49', '#4f2a10', 2.2);
+    txt(ctx, '🎡 拼音坊 1元', 0, 42.5, 11.5, '#3f220f', '');
+    ctx.restore();
+
+    // 11. 🏮 东南竹林「古诗茶亭」（青瓦飞檐亭 + 摇曳翠竹 + 红灯笼！）
+    ctx.save();
+    ctx.translate(PROPS.poemtea.x, PROPS.poemtea.y);
+    circ(ctx, 0, 36, 48, '#244e4728');
+    // 两侧翠竹
+    for (const bx of [-52, 52]) {
+      ctx.strokeStyle = '#16a34a'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(bx, 32); ctx.lineTo(bx + Math.sin(nowSec * 2 + bx) * 4, -44); ctx.stroke();
+    }
+    for (const px of [-32, 32]) rRect(ctx, px - 5, -18, 10, 52, 3, '#9a3412', '#4f2a10', 2);
+    rRect(ctx, -40, 18, 80, 18, 6, '#fef3c7', '#4f2a10', 2.4);
+    ctx.fillStyle = '#0f766e'; ctx.strokeStyle = '#4f2a10'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-58, -14); ctx.lineTo(0, -56); ctx.lineTo(58, -14); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // 挂红灯笼
+    const sway = Math.sin(nowSec * 3) * 3;
+    circ(ctx, sway, -2, 11, '#ef4444', '#fde047', 2);
+    txt(ctx, '诗', sway, -1, 11, '#fef08a', '');
+    rRect(ctx, -52, 30, 104, 24, 11, '#ffdf49', '#4f2a10', 2.2);
+    txt(ctx, '🏮 古诗亭 5角', 0, 42.5, 11.5, '#3f220f', '');
     ctx.restore();
   }
 
@@ -872,23 +1074,34 @@ const BASE_PARK = (() => {
     }
   }
 
-  // 右上角悬浮小地图（显示全岛建筑分布与当前视野框，点小地图可瞬间滑到对应区域！）
+  // 右上角悬浮三岛群岛小地图（显示主岛/东糖果拼音岛/东南古诗岛、跨海大桥、轮渡航线与实时小船！）
   function drawMinimap(ctx) {
-    const mw = 154, mh = 88;
+    const mw = 178, mh = 90;
     const mx = VW - mw - 14, my = 12;
     ctx.save();
-    rRect(ctx, mx, my, mw, mh, 12, 'rgba(30, 114, 145, 0.85)', '#4f2a10', 2.5);
-    // 简缩海岛轮廓
+    rRect(ctx, mx, my, mw, mh, 12, 'rgba(30, 114, 145, 0.88)', '#4f2a10', 2.5);
+    // 三座岛屿简缩轮廓
     ctx.fillStyle = '#88d26c';
-    ctx.beginPath();
-    ctx.ellipse(mx + mw / 2, my + mh / 2, mw * 0.42, mh * 0.4, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // 建筑点位（已建金色、未建灰白）
+    ctx.beginPath(); ctx.ellipse(mx + (1080 / PW) * mw, my + (640 / PH) * mh, (940 / PW) * mw, (530 / PH) * mh, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#a7f3d0';
+    ctx.beginPath(); ctx.ellipse(mx + (2650 / PW) * mw, my + (560 / PH) * mh, (380 / PW) * mw, (300 / PH) * mh, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#86efac';
+    ctx.beginPath(); ctx.ellipse(mx + (2640 / PW) * mw, my + (1210 / PH) * mh, (360 / PW) * mw, (220 / PH) * mh, 0, 0, Math.PI * 2); ctx.fill();
+    // 跨海彩虹大桥金线 + 轮渡虚线航道
+    ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(mx + (BRIDGE_X1 / PW) * mw, my + (BRIDGE_Y / PH) * mh); ctx.lineTo(mx + (BRIDGE_X2 / PW) * mw, my + (BRIDGE_Y / PH) * mh); ctx.stroke();
+    ctx.setLineDash([3, 3]); ctx.strokeStyle = '#fffdf5'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(mx + (FERRY_DOCK_A.x / PW) * mw, my + (FERRY_DOCK_A.y / PH) * mh); ctx.lineTo(mx + (FERRY_DOCK_B.x / PW) * mw, my + (FERRY_DOCK_B.y / PH) * mh); ctx.stroke();
+    ctx.setLineDash([]);
+    // 建筑点位（已建金色、未建灰白）+ 3 座新游学馆（亮粉色）+ 实时小船白点
     for (const b of BASE_BUILDINGS) {
-      const bx = mx + (b.x / PW) * mw;
-      const by = my + (b.y / PH) * mh;
-      circ(ctx, bx, by, 3.3, save.homes.includes(b.id) ? '#ffdf49' : '#ffffffaa', '#4f2a10', 1);
+      circ(ctx, mx + (b.x / PW) * mw, my + (b.y / PH) * mh, 3.0, save.homes.includes(b.id) ? '#ffdf49' : '#ffffffaa', '#4f2a10', 0.9);
     }
+    for (const key of ['english', 'pylab', 'poemtea']) {
+      const pr = PROPS[key];
+      circ(ctx, mx + (pr.x / PW) * mw, my + (pr.y / PH) * mh, 3.8, '#f472b6', '#fffdf6', 1.3);
+    }
+    circ(ctx, mx + (ferry.x / PW) * mw, my + (ferry.y / PH) * mh, 3.2, '#38bdf8', '#fff', 1.2);
     // 当前视野白框
     const vx = mx + (camX / PW) * mw;
     const vy = my + (camY / PH) * mh;
@@ -908,8 +1121,32 @@ const BASE_PARK = (() => {
     const nowSec = now / 1000;
     const ctx = pctx;
 
-    // 拖动惯性滑行
-    if (!dragging && (Math.abs(velX) > 0.2 || Math.abs(velY) > 0.2)) {
+    // ⛵ 更新跨海轮渡航行与镜头自动跟拍 + 🌉 大桥滑行镜头
+    if (ferry.sailing) {
+      ferry.t += dt;
+      const k = clamp(ferry.t / ferry.dur, 0, 1);
+      const ease = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      const a = ferry.from === 'main' ? FERRY_DOCK_A : FERRY_DOCK_B;
+      const b = ferry.to === 'poem' ? FERRY_DOCK_B : FERRY_DOCK_A;
+      ferry.x = a.x + (b.x - a.x) * ease;
+      ferry.y = a.y + (b.y - a.y) * ease + Math.sin(k * Math.PI) * 38;
+      camX = clamp(ferry.x - VW / 2 + ferry.dir * 110, 0, PW - VW);
+      camY = clamp(ferry.y - VH / 2, 0, PH - VH);
+      if (k >= 1) {
+        ferry.sailing = false;
+        ferry.side = ferry.to;
+        spawnConfetti(ferry.x, ferry.y - 20, 26);
+        AUDIO.playSfx('sfx-coin', 0.8);
+        if (ferry.side === 'poem') notify('🏮 靠岸啦！欢迎登上【竹林古诗仙岛】，点茶亭对诗吧！');
+      }
+    } else if (camGlide) {
+      camGlide.age += dt;
+      const k = clamp(camGlide.age / camGlide.dur, 0, 1);
+      const ease = 1 - Math.pow(1 - k, 3);
+      camX = clamp(camGlide.sx + (camGlide.tx - camGlide.sx) * ease, 0, PW - VW);
+      camY = clamp(camGlide.sy + (camGlide.ty - camGlide.sy) * ease, 0, PH - VH);
+      if (k >= 1) camGlide = null;
+    } else if (!dragging && (Math.abs(velX) > 0.2 || Math.abs(velY) > 0.2)) {
       camX += velX;
       camY += velY;
       velX *= 0.88;
@@ -922,19 +1159,34 @@ const BASE_PARK = (() => {
     ctx.fillRect(0, 0, VW, VH);
     ctx.translate(-camX, -camY);
 
-    // 1. 碧海波光 + 四区联景超大绿岛
-    for (let i = 0; i < 65; i++) {
+    // 1. 碧海波光 + 三座独立海岛（主岛 + 东糖果拼音岛 + 东南竹林古诗仙岛）
+    for (let i = 0; i < 85; i++) {
       rRect(ctx, ((i * 263) % (PW - 60)) + Math.sin(nowSec * 1.5 + i) * 12, (i * 131) % (PH - 30), 34, 5, 2.5, '#ffffff45');
     }
     txt(ctx, '⛵', ((nowSec * 42) % (PW + 100)) - 50, 42 + Math.sin(nowSec * 3) * 3, 24, '#fff', '');
 
-    traceIslandPath(ctx, 18);
-    ctx.fillStyle = '#c49052'; ctx.fill();
-    ctx.lineWidth = 12; ctx.strokeStyle = '#a3eddfaa'; ctx.stroke();
+    for (const [tracer, grassCol] of [
+      [traceIslandPath, '#88d26c'],
+      [traceEastIsland, '#a7e88a'],
+      [tracePoemIsland, '#7bd48f'],
+    ]) {
+      tracer(ctx, 18);
+      ctx.fillStyle = '#c49052'; ctx.fill();
+      ctx.lineWidth = 12; ctx.strokeStyle = '#a3eddfaa'; ctx.stroke();
+      tracer(ctx, 0);
+      ctx.fillStyle = grassCol; ctx.fill();
+      ctx.lineWidth = 10; ctx.strokeStyle = '#ffe4a5'; ctx.stroke();
+    }
 
-    traceIslandPath(ctx, 0);
-    ctx.fillStyle = '#88d26c'; ctx.fill();
-    ctx.lineWidth = 10; ctx.strokeStyle = '#ffe4a5'; ctx.stroke();
+    // 东南古诗岛桃花与翠竹装饰群 + 东岛糖果花丛
+    for (const [px, py] of [[2440, 1085], [2910, 1110], [2860, 1345], [2505, 1335]]) {
+      circ(ctx, px, py, 16, '#fbcfe8cc', '#f472b6', 1.8);
+      txt(ctx, '🌸', px, py, 18, '#fff', '');
+    }
+    for (const [ex, ey] of [[2395, 360], [2930, 455], [2675, 795]]) {
+      circ(ctx, ex, ey, 14, '#fef08acc', '#f59e0b', 1.6);
+      txt(ctx, '🍭', ex, ey, 16, '#fff', '');
+    }
 
     // 西南暖金沙滩浅湾
     ctx.save();
@@ -975,11 +1227,26 @@ const BASE_PARK = (() => {
       ctx.quadraticCurveTo(1835, 480, 1790, 310);
       ctx.moveTo(1480, 560);
       ctx.quadraticCurveTo(1670, 610, 1850, 665);
+      // 主岛东岸通向跨海大桥与东南轮渡码头 + 东岛内部道路 + 古诗岛竹林石径
+      ctx.moveTo(1850, 665);
+      ctx.quadraticCurveTo(1910, 600, BRIDGE_X1, BRIDGE_Y);
+      ctx.moveTo(1790, 970);
+      ctx.quadraticCurveTo(1865, 1020, FERRY_DOCK_A.x, FERRY_DOCK_A.y);
+      ctx.moveTo(BRIDGE_X2, BRIDGE_Y);
+      ctx.quadraticCurveTo(2420, 505, PROPS.english.x, PROPS.english.y);
+      ctx.quadraticCurveTo(2680, 515, PROPS.pylab.x, PROPS.pylab.y);
+      ctx.moveTo(BRIDGE_X2, BRIDGE_Y);
+      ctx.quadraticCurveTo(2560, 625, PROPS.pylab.x, PROPS.pylab.y);
+      ctx.moveTo(FERRY_DOCK_B.x, FERRY_DOCK_B.y);
+      ctx.quadraticCurveTo(2530, 1210, PROPS.poemtea.x, PROPS.poemtea.y);
       ctx.stroke();
     };
     drawPaths('#cfa463', 36);
     drawPaths('#f5dba0', 28);
     ctx.restore();
+
+    drawCrossSeaBridge(ctx, nowSec);
+    drawCrossSeaFerry(ctx, nowSec);
 
     // 东北「天鹅湖」+ 跨湖木桥 + 白天鹅 (1480, 560)
     ctx.save();
@@ -1421,6 +1688,36 @@ const BASE_PARK = (() => {
   const openClockGame = () => PARK_SCENES_STUDIO.openClockGame(sceneApi);
   const openPatternGame = () => PARK_SCENES_STUDIO.openPatternGame(sceneApi);
   const openMusicGame = () => PARK_SCENES_STUDIO.openMusicGame(sceneApi);
+
+  function openAcademyGame(gameKey, label, opener) {
+    if (!chargeEntry(gameKey, label)) return;
+    stopLoop();
+    const idx = shufflePick(`acad-${gameKey}`, gameKey === 'english' ? ENGLISH_WORDS.length : gameKey === 'pylab' ? PINYIN_ADV_MODES.length * 4 : 30);
+    opener({
+      show,
+      panel,
+      btn,
+      makePetHostBar,
+      deductWrong: deductWrongPenalty,
+      roundIdx: idx,
+      onBack: () => open(backFn, -1),
+      onWin: () => {
+        const rw = grantParkReward(gameKey);
+        const pet = getCompanion();
+        const wishRes = rewardPetActivity(sprites.find((s) => s.icon === pet.icon && s.lv === pet.lv) || pet, gameKey, false);
+        show(`🎉 ${label}过关！`);
+        panel.append(makeRewardBanner(rw, wishRes));
+        const actions = document.createElement('div');
+        actions.className = 'dialog-actions';
+        btn(actions, '🎲 再来一局', () => openAcademyGame(gameKey, label, opener), true);
+        btn(actions, '⬅️ 回乐园', () => open(backFn, -1));
+        panel.append(actions);
+      },
+    });
+  }
+  const openEnglishGame = () => openAcademyGame('english', '🧁 英语糖果屋', PARK_SCENES_ACADEMY.openEnglishVending);
+  const openPinyinLabGame = () => openAcademyGame('pylab', '🎡 拼音风车工坊', PARK_SCENES_ACADEMY.openPinyinWindmill);
+  const openPoemTeaGame = () => openAcademyGame('poemtea', '🏮 竹林古诗茶亭', PARK_SCENES_ACADEMY.openPoemTeaHouse);
   const openBankModal = () => PARK_SCENES_ARCADE.openBankModal(sceneApi);
   const openGreenhouseModal = () => PARK_SCENES_STUDIO.openGreenhouseModal(sceneApi);
   const openClawMachine = () => PARK_SCENES_ARCADE.openClawMachine(sceneApi);
@@ -1638,7 +1935,7 @@ const BASE_PARK = (() => {
 
   function handleParkTap(vx, vy) {
     // 0. 点右上角小地图 -> 瞬间把镜头平滑滑向所点岛屿位置！
-    const mw = 154, mh = 88, mx = VW - mw - 14, my = 12;
+    const mw = 178, mh = 90, mx = VW - mw - 14, my = 12;
     if (vx >= mx && vx <= mx + mw && vy >= my && vy <= my + mh) {
       camX = ((vx - mx) / mw) * PW - VW / 2;
       camY = ((vy - my) / mh) * PH - VH / 2;
@@ -1811,6 +2108,31 @@ const BASE_PARK = (() => {
     if (Math.hypot(x - PROPS.claw.x, y - PROPS.claw.y) < PROPS.claw.r) { takeCompanion(); openClawMachine(); return; }
     if (Math.hypot(x - PROPS.hat.x, y - PROPS.hat.y) < PROPS.hat.r) { openHatShop(); return; }
     if (Math.hypot(x - PROPS.decor.x, y - PROPS.decor.y) < PROPS.decor.r) { openDecorShop(); return; }
+    if (Math.hypot(x - PROPS.english.x, y - PROPS.english.y) < PROPS.english.r) { takeCompanion(); openEnglishGame(); return; }
+    if (Math.hypot(x - PROPS.pylab.x, y - PROPS.pylab.y) < PROPS.pylab.r) { takeCompanion(); openPinyinLabGame(); return; }
+    if (Math.hypot(x - PROPS.poemtea.x, y - PROPS.poemtea.y) < PROPS.poemtea.r) { takeCompanion(); openPoemTeaGame(); return; }
+
+    // 5.5 ⛵ 点跨海轮渡小船或对岸码头 -> 吹笛起航渡海去竹林古诗岛 / 返回主岛！
+    if (Math.hypot(x - ferry.x, y - ferry.y) < 76
+      || Math.hypot(x - FERRY_DOCK_A.x, y - FERRY_DOCK_A.y) < 56
+      || Math.hypot(x - FERRY_DOCK_B.x, y - FERRY_DOCK_B.y) < 56) {
+      launchFerryVoyage();
+      return;
+    }
+
+    // 5.6 🌉 点跨海彩虹悬索大桥 -> 镜头平滑滑行跨桥到东侧糖果英语/拼音岛或返回主岛！
+    if (x >= BRIDGE_X1 - 16 && x <= BRIDGE_X2 + 16 && Math.abs(y - BRIDGE_Y) < 62) {
+      const goEast = (camX + VW / 2) < (BRIDGE_X1 + BRIDGE_X2) / 2;
+      camGlide = {
+        sx: camX, sy: camY,
+        tx: clamp((goEast ? 2650 : 1480) - VW / 2, 0, PW - VW),
+        ty: clamp((goEast ? 560 : 620) - VH / 2, 0, PH - VH),
+        age: 0, dur: 0.9,
+      };
+      AUDIO.playSfx('sfx-select', 0.8);
+      notify(goEast ? '🌉 滑过彩虹跨海大桥，来到【糖果英语 & 拼音风车岛】！' : '🌉 跨桥回到【动物乐园主岛】！');
+      return;
+    }
 
     // 6. 点 9 座建筑（未建进真钱收银台；已建直接触发对应玩法/商店/换肤，若有牵着的小动物自动同行当主角！）
     for (const b of BASE_BUILDINGS) {
@@ -2226,7 +2548,7 @@ const BASE_PARK = (() => {
   }
 
   return {
-    open, stopLoop, panTo, demoActivities, demoLineup, demoSixActions,
-    dropOffAnimals, openFeedGame, openSortGame, openBankModal, openGreenhouseModal, openClockGame, openPatternGame, openMusicGame, openClawMachine, openHatShop, openDecorShop, openCodex, openSkinModal, triggerEvolve, blowBubbles,
+    open, stopLoop, panTo, launchFerryVoyage, demoActivities, demoLineup, demoSixActions,
+    dropOffAnimals, openFeedGame, openSortGame, openBankModal, openGreenhouseModal, openClockGame, openPatternGame, openMusicGame, openEnglishGame, openPinyinLabGame, openPoemTeaGame, openClawMachine, openHatShop, openDecorShop, openCodex, openSkinModal, triggerEvolve, blowBubbles,
   };
 })();

@@ -204,7 +204,7 @@ const BASE_BUILDINGS = [
   { id: 8, icon: '🎼', name: '彩虹音乐厅', price: 8000, x: 1515, y: 970, perk: '▶ 弹木琴',   desc: '弹木琴赢真钱',   game: 'music' },
 ];
 
-// 基地 7 大玩法「真钱纸币 + 免费炮弹」双奖励配置 + 真实入场门票/材料费（认真过关净赚，乱点或半途放弃真花钱！）
+// 基地 10 大玩法「真钱纸币 + 免费炮弹」双奖励配置 + 真实入场门票/材料费（认真过关净赚，乱点或半途放弃真花钱！）
 const PARK_GAME_REWARDS = {
   bubble:     { cash: 50,  shells: [2, 3],   shellQty: 1 }, // 免费玩 -> +5角 + 1发（零钱兜底）
   feed:       { cash: 150, shells: [3, 5],   shellQty: 1 }, // 买零食5角 -> 奖1元5角 + 1发
@@ -213,6 +213,9 @@ const PARK_GAME_REWARDS = {
   pattern:    { cash: 250, shells: [10],     shellQty: 1 }, // 天文票1元 -> 奖2元5角 + 1发
   music:      { cash: 300, shells: [10, 20], shellQty: 2 }, // 音乐票1元 -> 奖3元 + 2发
   greenhouse: { cash: 250, shells: [10, 20], shellQty: 2 }, // 种子+浇水施肥1元~1.5元 -> 卖花2元5角 + 2发
+  english:    { cash: 150, shells: [3, 5],   shellQty: 1 }, // 英语屋5角 -> 奖1元5角 + 1发
+  pylab:      { cash: 200, shells: [5, 10],  shellQty: 1 }, // 拼音坊1元 -> 奖2元 + 1发
+  poemtea:    { cash: 150, shells: [3, 5],   shellQty: 1 }, // 古诗亭5角 -> 奖1元5角 + 1发
 };
 
 const PARK_ENTRY_FEES = {
@@ -222,6 +225,9 @@ const PARK_ENTRY_FEES = {
   clock: 100,
   pattern: 100,
   music: 100,
+  english: 50,
+  pylab: 100,
+  poemtea: 50,
 };
 
 const GREENHOUSE_COSTS = {
@@ -372,10 +378,14 @@ function decorRefundAmount(decorId) {
 
 function isValidDecorSpot(decorId, x, y, buildings = BASE_BUILDINGS, props = []) {
   if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
-  if (x < 230 || x > 1970 || y < 170 || y > 1100) return false;
   const inLake = Math.pow((x - 1480) / 165, 2) + Math.pow((y - 560) / 102, 2) <= 1;
   if (decorId === 'duckboat') return inLake;
   if (inLake) return false;
+  // 三岛连海群岛（3200×1560）：支持在主岛、东侧英语拼音岛、东南竹林古诗岛三座绿岛上自由摆设，禁止摆在海峡水面！
+  const onMain = x >= 230 && x <= 1970 && y >= 170 && y <= 1110;
+  const onEast = Math.pow((x - 2650) / 370, 2) + Math.pow((y - 560) / 295, 2) <= 1;
+  const onPoem = Math.pow((x - 2640) / 345, 2) + Math.pow((y - 1210) / 215, 2) <= 1;
+  if (!onMain && !onEast && !onPoem) return false;
   for (const b of (buildings || [])) {
     if (Math.hypot(x - b.x, y - b.y) < 76) return false;
   }
@@ -1859,6 +1869,209 @@ function buildPinyinWaveQueue(stageNum = 1, count = null) {
   }));
 }
 
+// =========================================================================
+// 🏝️ 基地全新游学 3 小馆规则：🧁 英语糖果售货机 / 🎡 拼音风车工坊 / 🏮 竹林古诗茶亭
+// =========================================================================
+
+// 🧁 36 个小学启蒙高频英语单词（6大主题 + MiniMax 英文标准真人读音）
+const ENGLISH_WORDS = [
+  // 水果
+  { word: 'APPLE',      zh: '苹果',   icon: '🍎', cat: '水果', voice: 'v-en-apple' },
+  { word: 'BANANA',     zh: '香蕉',   icon: '🍌', cat: '水果', voice: 'v-en-banana' },
+  { word: 'ORANGE',     zh: '橘子',   icon: '🍊', cat: '水果', voice: 'v-en-orange' },
+  { word: 'GRAPE',      zh: '葡萄',   icon: '🍇', cat: '水果', voice: 'v-en-grape' },
+  { word: 'PEACH',      zh: '桃子',   icon: '🍑', cat: '水果', voice: 'v-en-peach' },
+  { word: 'STRAWBERRY', zh: '草莓',   icon: '🍓', cat: '水果', voice: 'v-en-strawberry' },
+  // 动物
+  { word: 'CAT',        zh: '小猫',   icon: '🐱', cat: '动物', voice: 'v-en-cat' },
+  { word: 'DOG',        zh: '小狗',   icon: '🐶', cat: '动物', voice: 'v-en-dog' },
+  { word: 'RABBIT',     zh: '小兔',   icon: '🐰', cat: '动物', voice: 'v-en-rabbit' },
+  { word: 'PANDA',      zh: '熊猫',   icon: '🐼', cat: '动物', voice: 'v-en-panda' },
+  { word: 'ELEPHANT',   zh: '大象',   icon: '🐘', cat: '动物', voice: 'v-en-elephant' },
+  { word: 'LION',       zh: '狮子',   icon: '🦁', cat: '动物', voice: 'v-en-lion' },
+  // 颜色
+  { word: 'RED',        zh: '红色',   icon: '🔴', cat: '颜色', voice: 'v-en-red' },
+  { word: 'BLUE',       zh: '蓝色',   icon: '🔵', cat: '颜色', voice: 'v-en-blue' },
+  { word: 'YELLOW',     zh: '黄色',   icon: '🟡', cat: '颜色', voice: 'v-en-yellow' },
+  { word: 'GREEN',      zh: '绿色',   icon: '🟢', cat: '颜色', voice: 'v-en-green' },
+  { word: 'PINK',       zh: '粉色',   icon: '🩷', cat: '颜色', voice: 'v-en-pink' },
+  { word: 'PURPLE',     zh: '紫色',   icon: '🟣', cat: '颜色', voice: 'v-en-purple' },
+  // 自然
+  { word: 'SUN',        zh: '太阳',   icon: '☀️', cat: '自然', voice: 'v-en-sun' },
+  { word: 'MOON',       zh: '月亮',   icon: '🌙', cat: '自然', voice: 'v-en-moon' },
+  { word: 'STAR',       zh: '星星',   icon: '⭐', cat: '自然', voice: 'v-en-star' },
+  { word: 'CLOUD',      zh: '白云',   icon: '☁️', cat: '自然', voice: 'v-en-cloud' },
+  { word: 'RAIN',       zh: '小雨',   icon: '🌧️', cat: '自然', voice: 'v-en-rain' },
+  { word: 'RAINBOW',    zh: '彩虹',   icon: '🌈', cat: '自然', voice: 'v-en-rainbow' },
+  // 物品
+  { word: 'BOOK',       zh: '书本',   icon: '📖', cat: '物品', voice: 'v-en-book' },
+  { word: 'PENCIL',     zh: '铅笔',   icon: '✏️', cat: '物品', voice: 'v-en-pencil' },
+  { word: 'BALL',       zh: '皮球',   icon: '⚽', cat: '物品', voice: 'v-en-ball' },
+  { word: 'CAR',        zh: '小车',   icon: '🚗', cat: '物品', voice: 'v-en-car' },
+  { word: 'TRAIN',      zh: '火车',   icon: '🚂', cat: '物品', voice: 'v-en-train' },
+  { word: 'BUS',        zh: '公交车', icon: '🚌', cat: '物品', voice: 'v-en-bus' },
+  // 身体
+  { word: 'EYE',        zh: '眼睛',   icon: '👁️', cat: '身体', voice: 'v-en-eye' },
+  { word: 'NOSE',       zh: '鼻子',   icon: '👃', cat: '身体', voice: 'v-en-nose' },
+  { word: 'MOUTH',      zh: '嘴巴',   icon: '👄', cat: '身体', voice: 'v-en-mouth' },
+  { word: 'HAND',       zh: '小手',   icon: '✋', cat: '身体', voice: 'v-en-hand' },
+  { word: 'FOOT',       zh: '小脚',   icon: '🦶', cat: '身体', voice: 'v-en-foot' },
+  { word: 'HEAD',       zh: '脑袋',   icon: '🙂', cat: '身体', voice: 'v-en-head' },
+];
+
+function generateEnglishRound(idx = 0, forceMode = null) {
+  const target = ENGLISH_WORDS[((idx % ENGLISH_WORDS.length) + ENGLISH_WORDS.length) % ENGLISH_WORDS.length];
+  const mode = forceMode || (Math.abs(idx) % 2 === 0 ? 'listen' : 'spell');
+  const others = ENGLISH_WORDS.filter((w) => w.word !== target.word).sort(() => Math.random() - 0.5).slice(0, 3);
+  const shelf = [target, ...others].sort(() => Math.random() - 0.5);
+  // 拼字母糖豆模式：随机挖空 1 个清晰字母，提供 3 颗字母糖豆（1 对 2 错）
+  const blankIdx = target.word.length <= 3 ? 1 : (Math.abs(idx) % (target.word.length - 1)) + 1;
+  const answerLetter = target.word[blankIdx];
+  const alpha = 'AEIOUBCDFGHJKLMNPRSTW'.split('').filter((ch) => ch !== answerLetter).sort(() => Math.random() - 0.5);
+  const letterTiles = [answerLetter, alpha[0], alpha[1]].sort(() => Math.random() - 0.5);
+  return { mode, target, shelf, blankIdx, answerLetter, letterTiles };
+}
+
+// 🎡 拼音风车工坊：4 大一年级高频进阶考点（平翘舌 / 前后鼻音 / 四声调 / 两拼三拼，共 48 题）
+const PINYIN_ADV_MODES = [
+  {
+    id: 'flat_curl',
+    title: '平舌音 vs 翘舌音',
+    hint: 'z c s 进左边蓝风车，zh ch sh r 进右边橙风车！',
+    buckets: [
+      { id: 'flat', label: '平舌 z c s', color: '#0284c7' },
+      { id: 'curl', label: '翘舌 zh ch sh r', color: '#ea580c' },
+    ],
+    items: [
+      { text: 'zā', bucket: 'flat', voice: 'v-pya-0' }, { text: 'cǎo', bucket: 'flat', voice: 'v-pya-1' }, { text: 'sì', bucket: 'flat', voice: 'v-pya-2' },
+      { text: 'zǔ', bucket: 'flat', voice: 'v-pya-3' }, { text: 'sǎn', bucket: 'flat', voice: 'v-pya-4' }, { text: 'cā', bucket: 'flat', voice: 'v-pya-5' },
+      { text: 'zhā', bucket: 'curl', voice: 'v-pya-6' }, { text: 'chǎo', bucket: 'curl', voice: 'v-pya-7' }, { text: 'shì', bucket: 'curl', voice: 'v-pya-8' },
+      { text: 'rè', bucket: 'curl', voice: 'v-pya-9' }, { text: 'zhú', bucket: 'curl', voice: 'v-pya-10' }, { text: 'shān', bucket: 'curl', voice: 'v-pya-11' },
+    ],
+  },
+  {
+    id: 'nasal',
+    title: '前鼻音 vs 后鼻音',
+    hint: '-n 结尾进左边绿风车，-ng 结尾进右边紫风车！',
+    buckets: [
+      { id: 'front', label: '前鼻 -n', color: '#16a34a' },
+      { id: 'back',  label: '后鼻 -ng', color: '#9333ea' },
+    ],
+    items: [
+      { text: 'an', bucket: 'front', voice: 'v-pya-12' }, { text: 'en', bucket: 'front', voice: 'v-pya-13' }, { text: 'in', bucket: 'front', voice: 'v-pya-14' },
+      { text: 'bān', bucket: 'front', voice: 'v-pya-15' }, { text: 'fēn', bucket: 'front', voice: 'v-pya-16' }, { text: 'jīn', bucket: 'front', voice: 'v-pya-17' },
+      { text: 'ang', bucket: 'back', voice: 'v-pya-18' }, { text: 'dēng', bucket: 'back', voice: 'v-pya-19' }, { text: 'ing', bucket: 'back', voice: 'v-pya-20' },
+      { text: 'bāng', bucket: 'back', voice: 'v-pya-21' }, { text: 'fēng', bucket: 'back', voice: 'v-pya-22' }, { text: 'dōng', bucket: 'back', voice: 'v-pya-23' },
+    ],
+  },
+  {
+    id: 'tones',
+    title: '四声调小火车过山车',
+    hint: '看清声调小帽：一声平 ˉ / 二声扬 ˊ / 三声拐 ˇ / 四声降 ˋ！',
+    buckets: [
+      { id: 't1', label: '一声 ˉ', color: '#0284c7' },
+      { id: 't2', label: '二声 ˊ', color: '#16a34a' },
+      { id: 't3', label: '三声 ˇ', color: '#d97706' },
+      { id: 't4', label: '四声 ˋ', color: '#dc2626' },
+    ],
+    items: [
+      { text: 'mā', bucket: 't1', voice: 'v-pya-24' }, { text: 'bā', bucket: 't1', voice: 'v-pya-25' }, { text: 'yī', bucket: 't1', voice: 'v-pya-26' },
+      { text: 'má', bucket: 't2', voice: 'v-pya-27' }, { text: 'bá', bucket: 't2', voice: 'v-pya-28' }, { text: 'yí', bucket: 't2', voice: 'v-pya-29' },
+      { text: 'mǎ', bucket: 't3', voice: 'v-pya-30' }, { text: 'bǎ', bucket: 't3', voice: 'v-pya-31' }, { text: 'yǐ', bucket: 't3', voice: 'v-pya-32' },
+      { text: 'mà', bucket: 't4', voice: 'v-pya-33' }, { text: 'bà', bucket: 't4', voice: 'v-pya-34' }, { text: 'yì', bucket: 't4', voice: 'v-pya-35' },
+    ],
+  },
+  {
+    id: 'split',
+    title: '两拼音节 vs 三拼音节',
+    hint: '中间带介母 i / u / ü 的是三拼音节（如 guā / xiǎo）！',
+    buckets: [
+      { id: 'two',   label: '两拼音节', color: '#0891b2' },
+      { id: 'three', label: '三拼音节', color: '#db2777' },
+    ],
+    items: [
+      { text: 'gā', bucket: 'two', voice: 'v-pya-36' }, { text: 'bāo', bucket: 'two', voice: 'v-pya-37' }, { text: 'xiē', bucket: 'two', voice: 'v-pya-38' },
+      { text: 'kāi', bucket: 'two', voice: 'v-pya-39' }, { text: 'dà', bucket: 'two', voice: 'v-pya-40' }, { text: 'fēi', bucket: 'two', voice: 'v-pya-41' },
+      { text: 'guā', bucket: 'three', voice: 'v-pya-42' }, { text: 'huā', bucket: 'three', voice: 'v-pya-43' }, { text: 'xiǎo', bucket: 'three', voice: 'v-pya-44' },
+      { text: 'qiáo', bucket: 'three', voice: 'v-pya-45' }, { text: 'jiā', bucket: 'three', voice: 'v-pya-46' }, { text: 'shuō', bucket: 'three', voice: 'v-pya-47' },
+    ],
+  },
+];
+
+function generatePinyinAdvRound(idx = 0) {
+  const mode = PINYIN_ADV_MODES[((idx % PINYIN_ADV_MODES.length) + PINYIN_ADV_MODES.length) % PINYIN_ADV_MODES.length];
+  const pool = mode.items.slice().sort(() => Math.random() - 0.5);
+  // 保证至少涵盖每个漏斗各 1 个木牌，共 4 块木牌节奏轻快
+  const picked = [];
+  for (const b of mode.buckets) {
+    const found = pool.find((it) => it.bucket === b.id && !picked.includes(it));
+    if (found && picked.length < 4) picked.push(found);
+  }
+  for (const it of pool) {
+    if (picked.length >= 4) break;
+    if (!picked.includes(it)) picked.push(it);
+  }
+  return {
+    id: mode.id,
+    title: mode.title,
+    hint: mode.hint,
+    buckets: mode.buckets,
+    items: picked.sort(() => Math.random() - 0.5),
+  };
+}
+
+// 🏮 竹林古诗茶亭：自动联动当前生效抽背诗单（近期 15 首 / 全量 79 首），支持「飞花对下句印章」与「诗意选画扇」！
+const POEM_FAN_SCENES = [
+  { key: 'goose',   match: ['咏鹅'],           icon: '🦢💦🌊', label: '白鹅浮绿水' },
+  { key: 'lotus',   match: ['江南', '小池', '池上', '晓出'], icon: '🪷🐟🛶', label: '莲叶戏小鱼' },
+  { key: 'prairie', match: ['敕勒歌'],         icon: '🌿☁️🐄', label: '风吹见牛羊' },
+  { key: 'willow',  match: ['咏柳', '村居'],   icon: '🌿✂️🌬️', label: '春风绿丝绦' },
+  { key: 'wind',    match: ['风'],             icon: '🍂🌸🎋', label: '秋叶竹林风' },
+  { key: 'spring',  match: ['春晓'],           icon: '🌸🐦🌧️', label: '春眠闻啼鸟' },
+  { key: 'tower',   match: ['登鹳雀楼'],       icon: '🌅🏔️🌊', label: '落日黄河楼' },
+  { key: 'frontier',match: ['凉州词', '出塞'], icon: '🌙🐎🏜️', label: '明月玉门关' },
+  { key: 'home',    match: ['回乡偶书'],       icon: '🏡🧒👴', label: '笑问客何来' },
+  { key: 'farewell',match: ['送元二', '芙蓉楼', '赠汪伦'], icon: '🍷🌿⛵', label: '阳关送故人' },
+  { key: 'deer',    match: ['鹿柴'],           icon: '🌲🦌☀️', label: '深林照青苔' },
+  { key: 'time',    match: ['长歌行'],         icon: '🌻🌊⏳', label: '少壮惜光阴' },
+];
+
+function generatePoemTeaRound(pool = [], idx = 0) {
+  const list = Array.isArray(pool) && pool.length >= 3 ? pool : [];
+  if (!list.length) return null;
+  const target = list[((idx % list.length) + list.length) % list.length];
+  const lines = (Array.isArray(target.fullLines) && target.fullLines.length >= 2) ? target.fullLines : target.lines;
+  const pairIdx = Math.floor(Math.abs(idx) / list.length) % Math.max(1, Math.floor(lines.length / 2));
+  const promptLine = lines[pairIdx * 2] || lines[0];
+  const answerLine = lines[pairIdx * 2 + 1] || lines[1];
+  const fanMatch = POEM_FAN_SCENES.find((s) => s.match.some((m) => target.title.includes(m)));
+  const useFan = Boolean(fanMatch) && Math.abs(idx) % 3 === 2;
+
+  if (useFan) {
+    const wrongFans = POEM_FAN_SCENES.filter((s) => s.key !== fanMatch.key).sort(() => Math.random() - 0.5).slice(0, 2);
+    const fans = [
+      { ...fanMatch, correct: true },
+      ...wrongFans.map((f) => ({ ...f, correct: false })),
+    ].sort(() => Math.random() - 0.5);
+    return { mode: 'fan', poem: target, promptLine, answerLine, fans };
+  }
+
+  const wrongLines = list
+    .filter((p) => p.id !== target.id)
+    .map((p) => {
+      const pl = (Array.isArray(p.fullLines) && p.fullLines.length >= 2) ? p.fullLines : p.lines;
+      return pl[1] || pl[0];
+    })
+    .filter((ln) => ln && ln !== answerLine && ln !== promptLine)
+    .sort(() => Math.random() - 0.5)
+    .slice(0, 2);
+  const stamps = [
+    { text: answerLine, correct: true },
+    ...wrongLines.map((t) => ({ text: t, correct: false })),
+  ].sort(() => Math.random() - 0.5);
+  return { mode: 'couplet', poem: target, promptLine, answerLine, stamps };
+}
+
 function pay(cash, price, given) {
   if (given > cash || given < price) return null;
   return cash - price;
@@ -1996,6 +2209,12 @@ if (typeof module !== 'undefined') {
     pinyinWaveCount,
     pinyinWaveReward,
     buildPinyinWaveQueue,
+    ENGLISH_WORDS,
+    generateEnglishRound,
+    PINYIN_ADV_MODES,
+    generatePinyinAdvRound,
+    POEM_FAN_SCENES,
+    generatePoemTeaRound,
     pay,
     stage,
   };

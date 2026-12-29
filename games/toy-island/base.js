@@ -94,17 +94,39 @@ const BASE_PARK = (() => {
     camY = clamp(camY, 0, PH - VH);
   }
 
-  function pickMeadowSpot() {
-    const zones = [
-      [720, 720], [980, 680], [1220, 680], [960, 890], [1240, 890],
-      [620, 560], [880, 440], [1320, 460], [1620, 540], [1640, 820],
-      [540, 740], [1100, 430], [1380, 640], [1360, 960],
-    ];
-    const [bx, by] = zones[Math.floor(Math.random() * zones.length)];
-    return {
-      x: clamp(bx + (Math.random() - 0.5) * 110, 260, PW - 260),
-      y: clamp(by + (Math.random() - 0.5) * 80, 210, PH - 200),
-    };
+  // 三岛陆地与跨海彩虹桥面物理边界（严禁小动物踏进海面或睡在海里！）
+  function islandOfPoint(x, y) {
+    const inLake = Math.pow((x - 1480) / 150, 2) + Math.pow((y - 560) / 86, 2) <= 1;
+    if (x >= 230 && x <= 1945 && y >= 185 && y <= 1095 && !inLake) return 'main';
+    if (Math.pow((x - 2650) / 345, 2) + Math.pow((y - 560) / 265, 2) <= 1) return 'east';
+    if (Math.pow((x - 2640) / 320, 2) + Math.pow((y - 1210) / 185, 2) <= 1) return 'poem';
+    return null;
+  }
+
+  function isWalkableLand(x, y) {
+    if (islandOfPoint(x, y)) return true;
+    // 允许沿跨海彩虹大桥桥面行走往返主岛 ↔ 东岛
+    if (x >= BRIDGE_X1 - 24 && x <= BRIDGE_X2 + 24 && Math.abs(y - BRIDGE_Y) <= 22) return true;
+    return false;
+  }
+
+  function pickMeadowSpot(island = 'main') {
+    const pool = island === 'east'
+      ? [[2480, 580], [2640, 480], [2740, 520], [2600, 680], [2820, 470]]
+      : island === 'poem'
+        ? [[2470, 1180], [2580, 1280], [2740, 1120], [2830, 1260], [2540, 1110]]
+        : [
+            [720, 720], [980, 680], [1220, 680], [960, 890], [1240, 890],
+            [620, 560], [880, 440], [1320, 460], [1620, 540], [1640, 820],
+            [540, 740], [1100, 430], [1380, 640], [1360, 960],
+          ];
+    const [bx, by] = pool[Math.floor(Math.random() * pool.length)];
+    for (let tries = 0; tries < 8; tries++) {
+      const cx = bx + (Math.random() - 0.5) * 90;
+      const cy = by + (Math.random() - 0.5) * 70;
+      if (islandOfPoint(cx, cy) === island) return { x: cx, y: cy };
+    }
+    return { x: bx, y: by };
   }
 
   // 答题选错统一温和微惩罚：扣 2 角（不欠债），防止小朋友闭眼乱点瞎蒙！
@@ -440,8 +462,26 @@ const BASE_PARK = (() => {
     ferry.dir = ferry.to === 'poem' ? 1 : -1;
     ferry.sailing = true;
     ferry.t = 0;
+
+    // 🐾 最多招呼 3 只出发岸的小动物（优先你正牵着的那只！）欢快跳上木帆船甲板一起渡海！
+    const dockPos = ferry.from === 'main' ? FERRY_DOCK_A : FERRY_DOCK_B;
+    const candidates = sprites
+      .filter((s) => !s.activity && (islandOfPoint(s.x, s.y) === ferry.from || Math.hypot(s.x - dockPos.x, s.y - dockPos.y) < 380))
+      .sort((a, b) => (a === ledSprite ? -1 : b === ledSprite ? 1 : Math.hypot(a.x - dockPos.x, a.y - dockPos.y) - Math.hypot(b.x - dockPos.x, b.y - dockPos.y)))
+      .slice(0, 3);
+    candidates.forEach((s, seatIdx) => {
+      if (ledSprite === s) ledSprite = null;
+      s.activity = { kind: 'ferry', seatIdx };
+      s.pose = 'wave';
+      s.poseTimer = ferry.dur + 0.5;
+      s.wait = 0;
+      s.hop = 0.55;
+      spawnConfetti(s.x, s.y, 10);
+    });
+
     AUDIO.playTrainWhistle();
-    notify(ferry.to === 'poem' ? '⛵ 鸣笛起航！正驶向东南【竹林古诗仙岛】…' : '⛵ 鸣笛返航！正驶回【动物乐园主岛】…');
+    const crewMsg = candidates.length ? `带着 ${candidates.map((c) => c.icon).join('')} ` : '';
+    notify(ferry.to === 'poem' ? `⛵ 鸣笛起航！${crewMsg}驶向【竹林古诗仙岛】…` : `⛵ 鸣笛返航！${crewMsg}驶回【动物乐园主岛】…`);
   }
 
   // 绘制岛上 4 处自带免费互动设施（图鉴木牌 / 野餐餐篮亭 / 喷泉泡泡机 / 码头魔法分类火车站）+ 进化祭坛
@@ -1135,6 +1175,21 @@ const BASE_PARK = (() => {
       if (k >= 1) {
         ferry.sailing = false;
         ferry.side = ferry.to;
+        // 🐾 船靠岸啦！船上小动物欢快跳上对岸绿草地自由探索！
+        const riders = sprites.filter((s) => s.activity?.kind === 'ferry');
+        riders.forEach((s) => {
+          s.activity = null;
+          const landPt = pickMeadowSpot(ferry.side);
+          const shoreX = ferry.side === 'poem' ? 2435 : 1815;
+          const shoreY = ferry.side === 'poem' ? 1190 : 1030;
+          s.x = shoreX + (Math.random() - 0.5) * 44;
+          s.y = shoreY + (Math.random() - 0.5) * 40;
+          s.tx = landPt.x; s.ty = landPt.y;
+          s.hop = 0.65; s.wait = 0;
+          s.pose = 'cheer'; s.poseTimer = 1.1;
+          spawnConfetti(s.x, s.y, 12);
+          spawnGlyph(s.x, s.y - 18, '⛵ 上岸啦!');
+        });
         spawnConfetti(ferry.x, ferry.y - 20, 26);
         AUDIO.playSfx('sfx-coin', 0.8);
         if (ferry.side === 'poem') notify('🏮 靠岸啦！欢迎登上【竹林古诗仙岛】，点茶亭对诗吧！');
@@ -1265,15 +1320,7 @@ const BASE_PARK = (() => {
     for (let bi = -50; bi <= 50; bi += 18) rRect(ctx, bi - 6, -18, 12, 36, 2, '#eba760', '#7c4a26', 1.4);
     ctx.restore();
 
-    // 东南海港木栈道码头 + 红帆小船 (1975, 1020)
-    ctx.save();
-    ctx.translate(1975, 1020); ctx.rotate(0.42);
-    rRect(ctx, -26, -18, 105, 36, 6, '#b8783f', '#4f2a10', 2.8);
-    for (let di = -14; di <= 62; di += 18) rRect(ctx, di, -15, 12, 30, 2, '#dfa167', '#7c4a26', 1.4);
-    ctx.restore();
-    txt(ctx, '⛵', 2055, 1070 + Math.sin(nowSec * 3.2) * 5, 30, '#fff', '');
-
-    // 野花与环岛绿树点缀
+    // 野花与环岛绿树点缀（已移除旧版重叠装饰栈道，东南港专供可驾乘帆船轮渡！）
     for (const [fx, fy, col] of [
       [340, 440, '#ff85c0'], [560, 280, '#ffce44'], [880, 620, '#fffce8'], [560, 960, '#a78bfa'],
       [1260, 260, '#ff85c0'], [1280, 990, '#ffce44'], [1960, 480, '#ff85c0'], [1650, 1080, '#fffce8'],
@@ -1384,7 +1431,15 @@ const BASE_PARK = (() => {
           }
         } else {
           act.timer -= dt;
-          if (act.kind === 'swim') {
+          if (act.kind === 'ferry') {
+            // ⛵ 坐在木帆船甲板上随船乘风破浪、挥手看海！
+            const seatOff = ((act.seatIdx || 0) - 1) * 18;
+            s.x = ferry.x + seatOff;
+            s.y = ferry.y - 10 + Math.sin(nowSec * 3.5) * 3;
+            s.dir = ferry.dir;
+            s.pose = 'wave';
+            act.timer = 99;
+          } else if (act.kind === 'swim') {
             act.angle += dt * 0.85;
             s.x = 1480 + Math.cos(act.angle) * 86;
             s.y = 560 + Math.sin(act.angle) * 42;
@@ -1438,18 +1493,31 @@ const BASE_PARK = (() => {
           } else {
             const dx = s.tx - s.x, dy = s.ty - s.y;
             const d = Math.hypot(dx, dy);
-            if (d < 10) {
+            const curIsl = islandOfPoint(s.x, s.y);
+            // 安全兜底：若不在陆地或桥面上，瞬间送回最近安全草地，绝不滞留海面！
+            if (!isWalkableLand(s.x, s.y)) {
+              const safe = pickMeadowSpot(s.x > 2200 ? (s.y > 950 ? 'poem' : 'east') : 'main');
+              s.x = safe.x; s.y = safe.y; s.tx = safe.x; s.ty = safe.y;
+            } else if (d < 10) {
               s.wait = 1.4 + Math.random() * 2.2;
               const rAct = Math.random();
               if (rAct < 0.25) { s.pose = 'sleep'; s.poseTimer = s.wait; }
               else if (rAct < 0.5) { s.pose = 'eat'; s.poseTimer = s.wait; }
-              const nxt = pickMeadowSpot();
+              const nxt = pickMeadowSpot(curIsl || 'main');
               s.tx = nxt.x; s.ty = nxt.y;
             } else {
               const speed = s.hop > 0 ? 110 : 62;
               if (Math.abs(dx) > 1) s.dir = dx < 0 ? -1 : 1;
-              s.x += (dx / d) * speed * dt;
-              s.y += (dy / d) * speed * dt;
+              const nx = s.x + (dx / d) * speed * dt;
+              const ny = s.y + (dy / d) * speed * dt;
+              if (isWalkableLand(nx, ny)) {
+                s.x = nx; s.y = ny;
+              } else {
+                // 走到海岸边自动折返本岛草地，绝不下海走路或睡海里！
+                const nxt = pickMeadowSpot(curIsl || 'main');
+                s.tx = nxt.x; s.ty = nxt.y;
+                s.wait = 0.4;
+              }
             }
           }
         }
@@ -2212,19 +2280,37 @@ const BASE_PARK = (() => {
       return;
     }
 
-    // 8. 点空白草地 -> 如果正牵着小动物，带它走过去；否则呼唤附近小动物欢快跑过来！
+    // 8. 点空白草地 -> 严禁呼唤小动物下海！仅同岛小动物欢快跑过来（跨古诗岛请点帆船一起坐船渡海！）
+    const tapIsland = islandOfPoint(x, y);
+    if (!tapIsland) {
+      spawnRing(x, y, '#bae6fd');
+      spawnGlyph(x, y - 10, '🌊');
+      AUDIO.playSfx('sfx-select', 0.35);
+      return;
+    }
     spawnRing(x, y, '#fffce8');
     AUDIO.playSfx('sfx-select', 0.4);
     if (ledSprite) {
-      ledSprite.tx = clamp(x, 240, PW - 240);
-      ledSprite.ty = clamp(y, 200, PH - 200);
-      ledSprite.wait = 0; ledSprite.hop = 0.5;
+      const petIsland = islandOfPoint(ledSprite.x, ledSprite.y) || 'main';
+      if (petIsland === tapIsland) {
+        ledSprite.tx = x; ledSprite.ty = y;
+        ledSprite.wait = 0; ledSprite.hop = 0.5;
+      } else if (tapIsland === 'poem' || petIsland === 'poem') {
+        notify('⛵ 点东南码头的小帆船，带小动物坐船渡海去古诗岛哦！');
+      } else {
+        // 主岛 ↔ 东岛：引导走向彩虹大桥桥头
+        ledSprite.tx = petIsland === 'main' ? BRIDGE_X1 : BRIDGE_X2;
+        ledSprite.ty = BRIDGE_Y;
+        ledSprite.wait = 0; ledSprite.hop = 0.5;
+      }
       return;
     }
-    sprites.filter((s) => !s.activity).slice(0, 6).forEach((s, idx) => {
+    sprites.filter((s) => !s.activity && islandOfPoint(s.x, s.y) === tapIsland).slice(0, 6).forEach((s, idx) => {
       const ang = (idx * Math.PI * 2) / 6;
-      s.tx = clamp(x + Math.cos(ang) * 44, 240, PW - 240);
-      s.ty = clamp(y + Math.sin(ang) * 34, 200, PH - 200);
+      const gx = x + Math.cos(ang) * 44;
+      const gy = y + Math.sin(ang) * 34;
+      const pt = islandOfPoint(gx, gy) === tapIsland ? { x: gx, y: gy } : { x, y };
+      s.tx = pt.x; s.ty = pt.y;
       s.wait = 0; s.hop = 0.42;
     });
   }

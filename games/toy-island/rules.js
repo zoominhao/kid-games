@@ -363,6 +363,24 @@ const PARK_DECORS = [
   { id: 'monument',   icon: '🗿', name: '黄金坦克纪念碑', price: 10000, x: 1100, y: 900, desc: '100元百元传奇！自动刻编号 #1/#2… 无限摆放！' },
 ];
 
+// 🚂 全岛跨海观光小火车配置（15 元通车 + 每 15 元无限加挂车厢，每节载 2 只动物 + 3 款车头涂装！）
+const TOUR_TRAIN_CONFIG = {
+  unlockPrice: 1500,
+  carPrice: 1500,
+  locos: [
+    { id: 'classic', icon: '🚂', name: '经典红蒸汽号', price: 0,    body: '#dc2626', trim: '#fde047' },
+    { id: 'candy',   icon: '🍬', name: '糖果甜心号',   price: 2500, body: '#ec4899', trim: '#60efff' },
+    { id: 'royal',   icon: '👑', name: '黄金皇家号',   price: 4000, body: '#f59e0b', trim: '#fffbeb' },
+  ],
+};
+
+// 📸 照相馆明信片 3 套绘本边框
+const POSTCARD_FRAMES = [
+  { id: 'sunny',  icon: '☀️', name: '阳光绘本', bg: '#fffbeb', border: '#b45309', accent: '#f59e0b', ink: '#4f2a10' },
+  { id: 'gold',   icon: '👑', name: '黄金传奇', bg: '#1e293b', border: '#facc15', accent: '#fde047', ink: '#fef08a' },
+  { id: 'sakura', icon: '🌸', name: '樱花物语', bg: '#fff1f2', border: '#db2777', accent: '#f472b6', ink: '#831843' },
+];
+
 // 🪄 10 种全岛天气魔法棒（每次 4 元无限切换，三岛实时动态天气渲染！）
 const WEATHER_WAND_PRICE = 400;
 const PARK_WEATHERS = [
@@ -2282,6 +2300,8 @@ if (typeof module !== 'undefined') {
     generateClawRound,
     PET_HATS,
     PARK_DECORS,
+    TOUR_TRAIN_CONFIG,
+    POSTCARD_FRAMES,
     WEATHER_WAND_PRICE,
     PARK_WEATHERS,
     TANK_UPGRADES,

@@ -23,7 +23,45 @@ const BASE_PARK = (() => {
     english: { x: 2515, y: 455,  r: 76, label: '🧁 英语屋 5角', academy: true },
     pylab:   { x: 2805, y: 635,  r: 78, label: '🎡 拼音坊 1元', academy: true },
     poemtea: { x: 2715, y: 1215, r: 78, label: '🏮 古诗亭 5角', academy: true },
+    party:   { x: 1295, y: 390,  r: 68, label: '🎪 派对帐篷' },
+    mirror:  { x: 985,  y: 905,  r: 56, label: '🪞 变身魔镜' },
+    station: { x: 1210, y: 885,  r: 66, label: '🚂 观光总站' },
+    photo:   { x: 540,  y: 1035, r: 62, label: '📸 照相馆' },
   };
+
+  // 🚂 环岛跨海观光闭合铁轨路径（主岛 ↔ 彩虹跨海大桥 ↔ 东糖果风车岛闭环巡游！）
+  const TOUR_RAIL_PTS = [
+    [1210, 885], [1660, 895], [1835, 760], [1935, 560], [2335, 560],
+    [2445, 365], [2755, 360], [2915, 535], [2845, 755], [2465, 760],
+    [2335, 560], [1935, 560], [1780, 445], [1270, 480], [1005, 650], [1045, 885],
+  ];
+  const TOUR_RAIL_SEG = (() => {
+    const segs = [];
+    let total = 0;
+    for (let i = 0; i < TOUR_RAIL_PTS.length; i++) {
+      const a = TOUR_RAIL_PTS[i];
+      const b = TOUR_RAIL_PTS[(i + 1) % TOUR_RAIL_PTS.length];
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      segs.push({ ax: a[0], ay: a[1], bx: b[0], by: b[1], len, start: total, ang: Math.atan2(b[1] - a[1], b[0] - a[0]) });
+      total += len;
+    }
+    return { segs, total };
+  })();
+  let tourTrainDist = 0;
+  let tourLocoPos = { x: 1320, y: 910 };
+
+  function sampleTourRail(d) {
+    const tot = TOUR_RAIL_SEG.total;
+    const pos = ((d % tot) + tot) % tot;
+    for (const s of TOUR_RAIL_SEG.segs) {
+      if (pos <= s.start + s.len) {
+        const k = (pos - s.start) / Math.max(1, s.len);
+        return { x: s.ax + (s.bx - s.ax) * k, y: s.ay + (s.by - s.ay) * k, ang: s.ang };
+      }
+    }
+    const f = TOUR_RAIL_SEG.segs[0];
+    return { x: f.ax, y: f.ay, ang: f.ang };
+  }
 
   // ⛵ 可驾乘跨海轮渡小船状态（side: 'main' | 'poem'，点击即吹笛开船划出尾浪渡海！）
   const ferry = { side: 'main', sailing: false, from: 'main', to: 'poem', t: 0, dur: 2.1, x: FERRY_DOCK_A.x, y: FERRY_DOCK_A.y, dir: 1 };
@@ -673,6 +711,120 @@ const BASE_PARK = (() => {
     rRect(ctx, -52, 30, 104, 24, 11, '#ffdf49', '#4f2a10', 2.2);
     txt(ctx, '🏮 古诗亭 5角', 0, 42.5, 11.5, '#3f220f', '');
     ctx.restore();
+
+    // 12. 🎪 派对大帐篷（红白条纹马戏棚 + 漂浮气球，点我进派对/盲盒/游艇/10种天气！）
+    ctx.save();
+    ctx.translate(PROPS.party.x, PROPS.party.y);
+    circ(ctx, 0, 32, 44, '#244e4728');
+    rRect(ctx, -40, -14, 80, 46, 8, '#fffdf5', '#4f2a10', 2.8);
+    for (const sx of [-28, -4, 20]) rRect(ctx, sx, -12, 12, 42, 0, '#ef4444');
+    ctx.fillStyle = '#ec4899'; ctx.strokeStyle = '#4f2a10'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-48, -12); ctx.lineTo(0, -54); ctx.lineTo(48, -12); ctx.closePath(); ctx.fill(); ctx.stroke();
+    circ(ctx, -38, -36 + Math.sin(nowSec * 3) * 4, 9, '#fde047', '#4f2a10', 1.8);
+    circ(ctx, 40, -32 + Math.cos(nowSec * 3.2) * 4, 9, '#38bdf8', '#4f2a10', 1.8);
+    rRect(ctx, -52, 26, 104, 23, 10, '#ffdf49', '#4f2a10', 2.2);
+    txt(ctx, '🎪 派对惊喜屋', 0, 38, 11.5, '#3f220f', '');
+    ctx.restore();
+
+    // 13. 🪞 魔法变身镜（金框童话大魔镜，点一下切换全岛动物：🐾全身 ↔ 😊表情大头！）
+    ctx.save();
+    ctx.translate(PROPS.mirror.x, PROPS.mirror.y);
+    circ(ctx, 0, 24, 30, '#244e4728');
+    rRect(ctx, -20, 12, 40, 14, 5, '#92400e', '#4f2a10', 2.2);
+    rRect(ctx, -22, -36, 44, 52, 22, '#f59e0b', '#4f2a10', 2.8);
+    rRect(ctx, -16, -30, 32, 40, 16, '#e0f2fe', '#fef08a', 2);
+    txt(ctx, save.animalStyle === 'head' ? '😊' : '🐾', 0, -10, 20, '#fff', '');
+    rRect(ctx, -44, 24, 88, 22, 10, save.animalStyle === 'head' ? '#c084fc' : '#38bdf8', '#4f2a10', 2);
+    txt(ctx, save.animalStyle === 'head' ? '🪞 表情头' : '🪞 全身中', 0, 35.5, 11.5, '#fff', '');
+    ctx.restore();
+
+    // 14. 🚂 观光总站（木屋钟楼车站，15 元通车 + 无限加挂跨海观光车厢！）
+    ctx.save();
+    ctx.translate(PROPS.station.x, PROPS.station.y);
+    circ(ctx, 0, 30, 42, '#244e4728');
+    rRect(ctx, -44, -22, 88, 52, 10, '#fef3c7', '#4f2a10', 3);
+    rRect(ctx, -50, -34, 100, 18, 7, '#dc2626', '#4f2a10', 2.6);
+    circ(ctx, 0, -40, 13, '#fffdf5', '#4f2a10', 2.4);
+    txt(ctx, '🚂', 0, 4, 24, '#fff', '');
+    const tCars = save.tourTrain?.unlocked ? Math.max(1, save.tourTrain.cars || 1) : 0;
+    rRect(ctx, -52, 26, 104, 23, 10, '#ffdf49', '#4f2a10', 2.2);
+    txt(ctx, tCars > 0 ? `🚂 观光站·${tCars}节` : '🚂 观光总站', 0, 38, 11.5, '#3f220f', '');
+    ctx.restore();
+
+    // 15. 📸 梦幻照相馆（屋顶架复古黄金大相机，点我生成精美《玩具岛园长明信片》PNG！）
+    ctx.save();
+    ctx.translate(PROPS.photo.x, PROPS.photo.y);
+    circ(ctx, 0, 28, 38, '#244e4728');
+    rRect(ctx, -38, -18, 76, 48, 10, '#fffbeb', '#4f2a10', 3);
+    rRect(ctx, -28, -42, 56, 28, 8, '#f59e0b', '#4f2a10', 2.6);
+    circ(ctx, 0, -28, 10, '#1e293b', '#bae6fd', 2.4);
+    if (Math.sin(nowSec * 3.5) > 0.92) circ(ctx, 18, -36, 9, 'rgba(255,255,255,0.9)');
+    txt(ctx, '🖼️', 0, 6, 22, '#fff', '');
+    rRect(ctx, -46, 26, 92, 22, 10, '#ffdf49', '#4f2a10', 2);
+    txt(ctx, '📸 照相馆', 0, 37.5, 11.5, '#3f220f', '');
+    ctx.restore();
+  }
+
+  // 🚂 绘制跨海环岛观光铁轨与 60fps 多车厢载动物观光小火车！
+  function drawTourTrain(ctx, dt, nowSec) {
+    const tr = save.tourTrain;
+    if (!tr || !tr.unlocked) return;
+    // 1) 先铺闭合木质枕木与双轨钢轨
+    ctx.save();
+    for (let d = 0; d < TOUR_RAIL_SEG.total; d += 22) {
+      const pt = sampleTourRail(d);
+      ctx.save();
+      ctx.translate(pt.x, pt.y);
+      ctx.rotate(pt.ang);
+      rRect(ctx, -3, -12, 6, 24, 2, '#7c4a26', '#4f2a10', 1);
+      ctx.restore();
+    }
+    ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 3;
+    for (const off of [-7, 7]) {
+      ctx.beginPath();
+      for (let d = 0; d <= TOUR_RAIL_SEG.total; d += 26) {
+        const pt = sampleTourRail(d);
+        const rx = pt.x - Math.sin(pt.ang) * off;
+        const ry = pt.y + Math.cos(pt.ang) * off;
+        if (d === 0) ctx.moveTo(rx, ry); else ctx.lineTo(rx, ry);
+      }
+      ctx.closePath(); ctx.stroke();
+    }
+    ctx.restore();
+
+    // 2) 更新行驶距离并绘制车头 + N 节敞篷载动物观光车厢！
+    tourTrainDist = (tourTrainDist + dt * 118) % TOUR_RAIL_SEG.total;
+    const locoMeta = TOUR_TRAIN_CONFIG.locos.find((l) => l.id === tr.loco) || TOUR_TRAIN_CONFIG.locos[0];
+    const cars = Math.max(1, Math.floor(Number(tr.cars) || 1));
+    const carCols = ['#38bdf8', '#4ade80', '#f472b6', '#fbbf24', '#a855f7', '#fb923c'];
+    const pets = (save.parkAnimals || []).slice(0, cars * 2);
+
+    // 从车尾画到车头（自然叠层）
+    for (let ci = cars; ci >= 0; ci--) {
+      const pt = sampleTourRail(tourTrainDist - ci * 54);
+      if (ci === 0) tourLocoPos = pt;
+      ctx.save();
+      ctx.translate(pt.x, pt.y);
+      ctx.rotate(pt.ang);
+      if (ci === 0) {
+        // 车头 + 冒白/彩虹蒸汽烟
+        rRect(ctx, -26, -15, 52, 30, 8, locoMeta.body, '#4f2a10', 2.8);
+        rRect(ctx, -20, -11, 20, 22, 5, locoMeta.trim, '#4f2a10', 1.6);
+        circ(ctx, 14, 0, 7, '#1e293b', '#fde047', 2);
+        const puff = (nowSec * 3) % 1;
+        circ(ctx, 14 - puff * 26, -puff * 18, 6 + puff * 6, locoMeta.id === 'candy' ? 'rgba(244,114,182,0.55)' : 'rgba(255,255,255,0.65)');
+      } else {
+        // 敞篷彩色观光车厢（最多坐 2 只乐园小动物挥手兜风！）
+        const cc = carCols[(ci - 1) % carCols.length];
+        rRect(ctx, -22, -14, 44, 28, 7, cc, '#4f2a10', 2.5);
+        rRect(ctx, -17, -10, 34, 20, 4, '#fffdf5cc');
+        const pA = pets[(ci - 1) * 2];
+        const pB = pets[(ci - 1) * 2 + 1];
+        if (pA) txt(ctx, pA.icon, -8, 1 + Math.sin(nowSec * 8 + ci) * 1.5, 16, '#fff', '');
+        if (pB) txt(ctx, pB.icon, 9, 1 + Math.cos(nowSec * 8 + ci) * 1.5, 16, '#fff', '');
+      }
+      ctx.restore();
+    }
   }
 
   // 🌸 绘制所有已摆放的大岛可互动场景设施（支持同款任意重复摆放、自选坐标 + 拆除模式红标半价退钱！）
@@ -1511,6 +1663,7 @@ const BASE_PARK = (() => {
 
     drawCrossSeaBridge(ctx, nowSec);
     drawCrossSeaFerry(ctx, nowSec);
+    drawTourTrain(ctx, dt, nowSec);
 
     // 东北「天鹅湖」+ 跨湖木桥 + 白天鹅 (1480, 560)
     ctx.save();
@@ -1998,6 +2151,176 @@ const BASE_PARK = (() => {
   const openGreenhouseModal = () => PARK_SCENES_STUDIO.openGreenhouseModal(sceneApi);
   const openClawMachine = () => PARK_SCENES_ARCADE.openClawMachine(sceneApi);
   const openHatShop = () => PARK_SCENES_STUDIO.openHatShop(sceneApi);
+
+  // 🚂 环岛观光总站商店（15 元通车 + 每 15 元无限加挂车厢 + 3 款车头涂装！）
+  function openTourTrainModal() {
+    stopLoop();
+    if (!save.tourTrain || typeof save.tourTrain !== 'object') {
+      save.tourTrain = { unlocked: false, cars: 1, loco: 'classic', ownedLocos: ['classic'] };
+    }
+    if (!Array.isArray(save.tourTrain.ownedLocos)) save.tourTrain.ownedLocos = ['classic'];
+    const tr = save.tourTrain;
+    show('🚂 环岛观光总站', tr.unlocked ? `已通车 · 当前 ${tr.cars} 节观光车厢（可载 ${tr.cars * 2} 只小动物跨海巡游！）` : '花 15 元铺设跨海观光铁轨，开着蒸汽小火车载小动物环游双岛！');
+    panel.append(makeWalletStrip());
+    const grid = document.createElement('div');
+    grid.className = 'decor-grid';
+
+    if (!tr.unlocked) {
+      const unlockCard = document.createElement('button');
+      unlockCard.type = 'button';
+      unlockCard.className = 'decor-card';
+      unlockCard.innerHTML = `<span class="decor-ico">🚂</span><b>开通环岛观光火车</b><small>铺设跨海环岛铁轨 + 1 节观光车厢</small><span class="decor-price">${money(TOUR_TRAIN_CONFIG.unlockPrice)}</span>`;
+      unlockCard.onclick = () => {
+        if (save.cash < TOUR_TRAIN_CONFIG.unlockPrice) {
+          AUDIO.playSfx('sfx-bounce', 0.7); AUDIO.playVoice('v-base-need-money', { force: true });
+          notify(`💰 开通观光小火车还需要 ${money(TOUR_TRAIN_CONFIG.unlockPrice - save.cash)}！`);
+          return;
+        }
+        checkout(
+          '开通环岛观光火车', '<span class="checkout-emoji">🚂</span>', TOUR_TRAIN_CONFIG.unlockPrice,
+          () => { tr.unlocked = true; tr.cars = 1; store(); },
+          () => { open(backFn, -1); panTo(1580, 760); AUDIO.playTrainWhistle(); notify('🚂 呜呜—环岛观光小火车通车啦！快看它载着小动物跨海巡游！'); },
+        );
+      };
+      grid.append(unlockCard);
+    } else {
+      const addCar = document.createElement('button');
+      addCar.type = 'button';
+      addCar.className = 'decor-card';
+      addCar.innerHTML = `<span class="decor-ico">🚃</span><b>加挂第 ${tr.cars + 1} 节观光车厢</b><small>无限加长！每节多载 2 只小动物挥手兜风</small><span class="decor-price">${money(TOUR_TRAIN_CONFIG.carPrice)}</span>`;
+      addCar.onclick = () => {
+        if (save.cash < TOUR_TRAIN_CONFIG.carPrice) {
+          AUDIO.playSfx('sfx-bounce', 0.7); AUDIO.playVoice('v-base-need-money', { force: true });
+          notify(`💰 加挂新车厢还需要 ${money(TOUR_TRAIN_CONFIG.carPrice - save.cash)}！`);
+          return;
+        }
+        checkout(
+          `加挂第 ${tr.cars + 1} 节车厢`, '<span class="checkout-emoji">🚃</span>', TOUR_TRAIN_CONFIG.carPrice,
+          () => { tr.cars = (tr.cars || 1) + 1; store(); },
+          () => { open(backFn, -1); panTo(tourLocoPos.x, tourLocoPos.y); AUDIO.playTrainWhistle(); notify(`🚃 新车厢挂好啦！观光长龙已达 ${tr.cars} 节！`); },
+        );
+      };
+      grid.append(addCar);
+
+      for (const lc of TOUR_TRAIN_CONFIG.locos) {
+        const owned = tr.ownedLocos.includes(lc.id);
+        const equipped = tr.loco === lc.id;
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'decor-card' + (equipped ? ' owned' : '');
+        card.innerHTML = `<span class="decor-ico">${lc.icon}</span><b>${lc.name}</b><small>${equipped ? '✨ 当前车头' : owned ? '点击切换使用' : '炫酷跨海专属车头'}</small><span class="decor-price">${equipped ? '使用中' : owned ? '切换' : money(lc.price)}</span>`;
+        card.onclick = () => {
+          if (owned) { tr.loco = lc.id; store(); AUDIO.playTrainWhistle(); openTourTrainModal(); return; }
+          if (save.cash < lc.price) {
+            AUDIO.playSfx('sfx-bounce', 0.7); AUDIO.playVoice('v-base-need-money', { force: true });
+            notify(`💰 买 ${lc.name} 还需要 ${money(lc.price - save.cash)}！`);
+            return;
+          }
+          checkout(
+            lc.name, `<span class="checkout-emoji">${lc.icon}</span>`, lc.price,
+            () => { tr.ownedLocos.push(lc.id); tr.loco = lc.id; store(); },
+            () => openTourTrainModal(),
+          );
+        };
+        grid.append(card);
+      }
+    }
+
+    panel.append(grid);
+    const actions = document.createElement('div');
+    actions.className = 'dialog-actions';
+    btn(actions, '⬅️ 回乐园', () => open(backFn, -1), true);
+    panel.append(actions);
+  }
+
+  // 📸 梦幻照相馆：将你装扮的三岛美景 + 天气 + 小动物 + 传奇碑合成为高清《玩具岛园长明信片》PNG！
+  function openPostcardModal() {
+    // 趁画布仍开着立刻截下当前三岛实时画面！
+    let snapDataUrl = '';
+    try { if (parkCanvas) snapDataUrl = parkCanvas.toDataURL('image/png'); } catch {}
+    stopLoop();
+    let frameId = 'sunny';
+    const snapImg = new Image();
+    if (snapDataUrl) snapImg.src = snapDataUrl;
+
+    const redraw = () => {
+      const fr = POSTCARD_FRAMES.find((f) => f.id === frameId) || POSTCARD_FRAMES[0];
+      show('📸 玩具岛明信片', '挑一个喜欢的绘本边框，一键保存高清纪念照到相册！');
+
+      const tabBar = document.createElement('div');
+      tabBar.className = 'sort-dim-bar';
+      for (const f of POSTCARD_FRAMES) {
+        const tb = document.createElement('button');
+        tb.type = 'button';
+        tb.className = 'sort-dim-pill' + (frameId === f.id ? ' active' : '');
+        tb.textContent = `${f.icon} ${f.name}`;
+        tb.onclick = () => { frameId = f.id; AUDIO.playSfx('sfx-select', 0.55); redraw(); };
+        tabBar.append(tb);
+      }
+      panel.append(tabBar);
+
+      const cv = document.createElement('canvas');
+      cv.width = 1080;
+      cv.height = 720;
+      cv.className = 'scene-canvas';
+      cv.style.aspectRatio = '3 / 2';
+      const g = cv.getContext('2d');
+
+      const paintCard = () => {
+        // 明信片纸底与外框
+        rRect(g, 0, 0, 1080, 720, 32, fr.bg, fr.border, 12);
+        rRect(g, 20, 20, 1040, 680, 22, fr.bg, fr.accent, 4);
+        // 顶部标题与烫金邮票
+        txt(g, '🏝️ 玩具岛园长纪念明信片', 360, 64, 34, fr.ink, '');
+        rRect(g, 924, 34, 112, 82, 10, '#fffdf5', fr.border, 3.5);
+        txt(g, '📮 玩具岛', 980, 64, 18, '#b91c1c', '');
+        const dtStr = new Date().toISOString().slice(0, 10);
+        txt(g, dtStr, 980, 94, 14, '#7c4a26', '');
+
+        // 中央高清三岛实时照片窗口
+        g.save();
+        g.beginPath(); g.roundRect(44, 104, 992, 510, 18); g.clip();
+        if (snapImg.complete && snapImg.naturalWidth > 0) {
+          g.drawImage(snapImg, 44, 104, 992, 510);
+        } else {
+          rRect(g, 44, 104, 992, 510, 0, '#88d26c');
+        }
+        g.restore();
+        g.strokeStyle = fr.border; g.lineWidth = 6;
+        g.beginPath(); g.roundRect(44, 104, 992, 510, 18); g.stroke();
+
+        // 底部园长荣誉数据章
+        const animalsN = (save.parkAnimals || []).length;
+        const decorsN = ensurePlacedDecors().length;
+        const monsN = ensurePlacedDecors().filter((d) => d.id === 'monument').length;
+        const wMeta = PARK_WEATHERS.find((w) => w.id === (save.parkWeather || 'sunny')) || PARK_WEATHERS[0];
+        const summary = `🐾 ${animalsN} 只小动物  ·  🌸 ${decorsN} 处设施  ·  🗿 ${monsN} 座传奇碑  ·  ${wMeta.icon} ${wMeta.name}`;
+        rRect(g, 80, 632, 920, 52, 24, fr.accent + '33', fr.border, 3);
+        txt(g, summary, 540, 659, 24, fr.ink, '');
+      };
+      if (snapImg.complete) paintCard();
+      else snapImg.onload = paintCard;
+      panel.append(cv);
+
+      const actions = document.createElement('div');
+      actions.className = 'dialog-actions';
+      btn(actions, '💾 保存明信片 PNG', () => {
+        try {
+          const a = document.createElement('a');
+          a.href = cv.toDataURL('image/png');
+          a.download = `toy-island-postcard-${new Date().toISOString().slice(0, 10)}.png`;
+          a.click();
+          AUDIO.playSfx('sfx-win', 0.9);
+          notify('📸 明信片已保存！快去相册或下载文件夹看看吧！');
+        } catch {
+          notify('📸 请长按上方明信片图片即可直接存进相册哦！');
+        }
+      }, true);
+      btn(actions, '⬅️ 回乐园', () => open(backFn, -1));
+      panel.append(actions);
+    };
+    redraw();
+  }
 
   // 🪄 全岛天气魔法棒（10 种梦幻天气任选，每次 4 元无限切换！）
   function openWeatherWandModal() {
@@ -2530,6 +2853,25 @@ const BASE_PARK = (() => {
     if (Math.hypot(x - PROPS.english.x, y - PROPS.english.y) < PROPS.english.r) { takeCompanion(); openEnglishGame(); return; }
     if (Math.hypot(x - PROPS.pylab.x, y - PROPS.pylab.y) < PROPS.pylab.r) { takeCompanion(); openPinyinLabGame(); return; }
     if (Math.hypot(x - PROPS.poemtea.x, y - PROPS.poemtea.y) < PROPS.poemtea.r) { takeCompanion(); openPoemTeaGame(); return; }
+    if (Math.hypot(x - PROPS.party.x, y - PROPS.party.y) < PROPS.party.r) { openPartyModal(); return; }
+    if (Math.hypot(x - PROPS.mirror.x, y - PROPS.mirror.y) < PROPS.mirror.r) {
+      save.animalStyle = save.animalStyle === 'head' ? 'body' : 'head';
+      store();
+      const nowHead = save.animalStyle === 'head';
+      spawnConfetti(PROPS.mirror.x, PROPS.mirror.y - 10, 22);
+      spawnGlyph(PROPS.mirror.x, PROPS.mirror.y - 26, nowHead ? '😊 变身表情头!' : '🐾 变身全身!');
+      AUDIO.playSfx('sfx-win', 0.8);
+      notify(nowHead ? '🪞 魔镜变身！全岛小动物已切换为【😊 表情大头】！' : '🪞 魔镜变身！全岛小动物已切换为【🐾 全身绘本】！');
+      return;
+    }
+    if (Math.hypot(x - PROPS.station.x, y - PROPS.station.y) < PROPS.station.r) { openTourTrainModal(); return; }
+    if (Math.hypot(x - PROPS.photo.x, y - PROPS.photo.y) < PROPS.photo.r) { openPostcardModal(); return; }
+    if (save.tourTrain?.unlocked && Math.hypot(x - tourLocoPos.x, y - tourLocoPos.y) < 56) {
+      AUDIO.playTrainWhistle();
+      spawnConfetti(tourLocoPos.x, tourLocoPos.y - 14, 18);
+      spawnGlyph(tourLocoPos.x, tourLocoPos.y - 24, '🚂 呜呜—出发!');
+      return;
+    }
 
     // 5.5 ⛵ 点跨海轮渡小船或对岸码头 -> 吹笛起航渡海去竹林古诗岛 / 返回主岛！
     if (Math.hypot(x - ferry.x, y - ferry.y) < 76
@@ -2860,34 +3202,8 @@ const BASE_PARK = (() => {
     left.append(h, stat);
 
     const rightBtns = document.createElement('div');
-    rightBtns.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;';
-    // 🐾 动物造型一键切换：「全身走动」↔「😊 表情大头」（带 6 种动态微表情，自动保存！）
-    const styleBtn = document.createElement('button');
-    styleBtn.type = 'button';
-    styleBtn.className = 'park-close-btn';
-    const isHead = save.animalStyle === 'head';
-    styleBtn.style.background = isHead ? '#8b5cf6' : '#0284c7';
-    styleBtn.textContent = isHead ? '😊 表情头' : '🐾 全身';
-    styleBtn.onclick = () => {
-      save.animalStyle = save.animalStyle === 'head' ? 'body' : 'head';
-      store();
-      const nowHead = save.animalStyle === 'head';
-      styleBtn.style.background = nowHead ? '#8b5cf6' : '#0284c7';
-      styleBtn.textContent = nowHead ? '😊 表情头' : '🐾 全身';
-      AUDIO.playSfx('sfx-select', 0.65);
-      notify(nowHead ? '😊 已切换为【表情大头模式】，看看小动物们的丰富表情吧！' : '🐾 已切换为【全身绘本模式】！');
-    };
-    rightBtns.append(styleBtn);
-
-    // 🎉 派对 / 黄金盲盒蛋 / 游艇升级消费入口
-    const partyBtn = document.createElement('button');
-    partyBtn.type = 'button';
-    partyBtn.className = 'park-close-btn';
-    partyBtn.style.background = '#ec4899';
-    partyBtn.textContent = '🎉 派对';
-    partyBtn.onclick = () => openPartyModal();
-    rightBtns.append(partyBtn);
-
+    rightBtns.style.cssText = 'display:flex;align-items:center;gap:8px;';
+    // 顶栏保持极致清爽：所有功能（派对大帐篷/变身魔镜/观光总站/照相馆）全部建筑化放进海岛！
     if (ensurePlacedDecors().length > 0 && !placingDecor) {
       const rmBtn = document.createElement('button');
       rmBtn.type = 'button';
@@ -3031,6 +3347,6 @@ const BASE_PARK = (() => {
 
   return {
     open, stopLoop, panTo, launchFerryVoyage, demoActivities, demoLineup, demoSixActions, demoHeadExpressions,
-    dropOffAnimals, openFeedGame, openSortGame, openBankModal, openGreenhouseModal, openClockGame, openPatternGame, openMusicGame, openEnglishGame, openPinyinLabGame, openPoemTeaGame, openClawMachine, openHatShop, openDecorShop, openPartyModal, openWeatherWandModal, openCodex, openSkinModal, triggerEvolve, blowBubbles,
+    dropOffAnimals, openFeedGame, openSortGame, openBankModal, openGreenhouseModal, openClockGame, openPatternGame, openMusicGame, openEnglishGame, openPinyinLabGame, openPoemTeaGame, openClawMachine, openHatShop, openDecorShop, openPartyModal, openWeatherWandModal, openTourTrainModal, openPostcardModal, openCodex, openSkinModal, triggerEvolve, blowBubbles,
   };
 })();

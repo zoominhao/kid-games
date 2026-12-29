@@ -422,7 +422,8 @@ function bindControls() {
 
 function repair(n) {
   const old = p.hp;
-  p.hp = heal(old, n);
+  const maxHp = p.maxHp || playerMaxHp(save.tankUpgrades);
+  p.hp = heal(old, n, maxHp);
   if (p.hp > old) label(p, `+${p.hp - old} 血`, '#83ffc6');
 }
 
@@ -808,8 +809,9 @@ function renderPoemScroll() {
 }
 
 function hud() {
-  $('hp').textContent = String(p.hp);
-  $('bar').style.width = p.hp + '%';
+  const maxHp = p.maxHp || playerMaxHp(save.tankUpgrades);
+  $('hp').textContent = maxHp > 100 ? `${p.hp}/${maxHp}` : String(p.hp);
+  $('bar').style.width = `${clamp((p.hp / maxHp) * 100, 0, 100)}%`;
   const inSonic = Boolean(sonicGate && !sonicGate.done);
   const pyMode = typeof isPinyinMode === 'function' && isPinyinMode();
   const pyLeft = pyMode ? (pinyinQueue.length + enemies.filter((e) => e.hp > 0 && e.pinyin).length) : 0;
@@ -1022,16 +1024,78 @@ function makeWalletStrip() {
 
 let shopBackFn = null;
 
-// 炮弹仓库：极简图文货架（大号炮弹箱插画 + 真实人民币标价；支持记住返回目标如乐园）
-function shop(highlightPower = null, backFn = null) {
+// 炮弹仓库：支持「🚀 买炮弹」与「⚡ 坦克无限强化」双页签，全部走真实人民币收银台！
+function shop(highlightPower = null, backFn = null, initialTab = 'ammo') {
   unlock();
   shopBackFn = backFn;
-  show('🛒 炮弹仓库');
+  let tab = initialTab === 'upgrade' ? 'upgrade' : 'ammo';
   AUDIO.playVoice('v-shop-open', { cooldownMs: 4000 });
-  panel.append(makeWalletStrip());
 
-  const grid = document.createElement('div');
-  grid.className = 'shop-grid';
+  const redraw = () => {
+    show(tab === 'upgrade' ? '⚡ 坦克无限强化工坊' : '🛒 炮弹仓库');
+    panel.append(makeWalletStrip());
+
+    const tabBar = document.createElement('div');
+    tabBar.className = 'sort-dim-bar';
+    for (const [id, lbl] of [['ammo', '🚀 买炮弹补给'], ['upgrade', '⚡ 坦克无限强化']]) {
+      const tb = document.createElement('button');
+      tb.type = 'button';
+      tb.className = 'sort-dim-pill' + (tab === id ? ' active' : '');
+      tb.textContent = lbl;
+      tb.onclick = () => { tab = id; AUDIO.playSfx('sfx-select', 0.55); redraw(); };
+      tabBar.append(tb);
+    }
+    panel.append(tabBar);
+
+    if (tab === 'upgrade') {
+      if (!save.tankUpgrades || typeof save.tankUpgrades !== 'object') save.tankUpgrades = { hp: 0, armor: 0, speed: 0 };
+      const tip = document.createElement('p');
+      tip.className = 'codex-tip';
+      tip.textContent = `关卡越高敌军火力越猛！当前满血 ${playerMaxHp(save.tankUpgrades)} · 防弹减伤 -${playerArmorReduction(save.tankUpgrades)} · 移速 ${Math.round(playerSpeedMult(save.tankUpgrades) * 100)}%`;
+      panel.append(tip);
+
+      const uGrid = document.createElement('div');
+      uGrid.className = 'decor-grid';
+      for (const up of TANK_UPGRADES) {
+        const lv = Math.max(0, Math.floor(Number(save.tankUpgrades[up.key]) || 0));
+        const price = tankUpgradeCost(up.key, lv);
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'decor-card';
+        card.innerHTML = `<span class="decor-ico">${up.icon}</span><b>${up.name} Lv.${lv} → ${lv + 1}</b><small>${up.desc}</small><span class="decor-price">${money(price)}</span>`;
+        card.onclick = () => {
+          if (save.cash < price) {
+            AUDIO.playSfx('sfx-bounce', 0.7);
+            AUDIO.playVoice('v-base-need-money', { force: true });
+            notify(`💰 升到 Lv.${lv + 1} 还需要 ${money(price - save.cash)}！`);
+            return;
+          }
+          checkout(
+            `${up.name} Lv.${lv + 1}`, `<span class="checkout-emoji">${up.icon}</span>`, price,
+            () => {
+              save.tankUpgrades[up.key] = lv + 1;
+              if (up.key === 'hp') {
+                p.maxHp = playerMaxHp(save.tankUpgrades);
+                p.hp = Math.min(p.maxHp, p.hp + 15);
+              }
+              store();
+              hud();
+            },
+            () => shop(null, backFn, 'upgrade'),
+          );
+        };
+        uGrid.append(card);
+      }
+      panel.append(uGrid);
+      const actions = document.createElement('div');
+      actions.className = 'dialog-actions';
+      btn(actions, backFn ? '⬅️ 返回' : '⬅️ 回战场', () => (backFn ? backFn() : resume()), true);
+      panel.append(actions);
+      return;
+    }
+
+    const grid = document.createElement('div');
+    grid.className = 'shop-grid';
 
   for (const power of unlockedShopShells(save.n)) {
     const spec = SHELL_TYPES[power];
@@ -1113,6 +1177,8 @@ function shop(highlightPower = null, backFn = null) {
     shopBackFn = null;
     fn();
   }, true);
+  };
+  redraw();
 }
 
 let receiptSeq = 1;

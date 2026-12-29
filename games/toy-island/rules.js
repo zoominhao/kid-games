@@ -358,9 +358,59 @@ const PARK_DECORS = [
   { id: 'goldfount',  icon: '⛲', name: '黄金许愿泉',   price: 3500, x: 1100, y: 410,  desc: '点我喷出金光水柱洒下幸运币' },
   { id: 'mechadino',  icon: '🦖', name: '机械恐龙雕像', price: 4000, x: 2710, y: 440,  desc: '点我霸气喷火闪光引全岛围观' },
   { id: 'castle',     icon: '🏰', name: '水晶梦幻城堡', price: 5000, x: 2630, y: 680,  desc: '点我响起王室礼乐绽放彩虹光' },
-  { id: 'coaster',    icon: '🎢', name: '过山车乐园塔', price: 6000, x: 740,  y: 520,  desc: '点我小车沿大回环极速俯冲！' },
-  { id: 'rocket',     icon: '🚀', name: '太空火箭发射塔', price: 8000, x: 1680, y: 660, desc: '点我倒数点火喷焰直冲云霄！' },
+  { id: 'coaster',    icon: '🎢', name: '过山车乐园塔', price: 6000,  x: 740,  y: 520,  desc: '点我小车沿大回环极速俯冲！' },
+  { id: 'rocket',     icon: '🚀', name: '太空火箭发射塔', price: 8000, x: 1680, y: 660,  desc: '点我倒数点火喷焰直冲云霄！' },
+  { id: 'monument',   icon: '🗿', name: '黄金坦克纪念碑', price: 10000, x: 1100, y: 900, desc: '100元百元传奇！自动刻编号 #1/#2… 无限摆放！' },
 ];
+
+// 🪄 10 种全岛天气魔法棒（每次 4 元无限切换，三岛实时动态天气渲染！）
+const WEATHER_WAND_PRICE = 400;
+const PARK_WEATHERS = [
+  { id: 'sunny',     icon: '☀️', name: '晴朗微风',   desc: '暖阳云朵轻飘过三岛' },
+  { id: 'sakura',    icon: '🌸', name: '樱花飞舞',   desc: '粉色樱花瓣漫天飘落' },
+  { id: 'snow',      icon: '❄️', name: '梦幻飘雪',   desc: '晶莹雪花飘满群岛' },
+  { id: 'rain',      icon: '🌧️', name: '清凉细雨',   desc: '斜风细雨伴水波涟漪' },
+  { id: 'rainbow',   icon: '🌈', name: '彩虹泡泡雨', desc: '七彩长虹 + 漂浮彩虹泡' },
+  { id: 'firefly',   icon: '✨', name: '萤火虫星夜', desc: '暮色星夜 + 发光萤火虫' },
+  { id: 'maple',     icon: '🍁', name: '金秋枫叶',   desc: '橘红秋叶随风旋舞' },
+  { id: 'meteor',    icon: '🌠', name: '流星许愿夜', desc: '深蓝夜空 + 金色流星雨' },
+  { id: 'butterfly', icon: '🦋', name: '蝴蝶花海风', desc: '彩蝶翩翩伴金色花粉' },
+  { id: 'confetti',  icon: '🎊', name: '节日彩纸雨', desc: '漫天彩带与飘浮红灯笼' },
+];
+
+// ⚡ 坦克无限强化工坊（Lv.0 → Lv.1 → Lv.2 … 无上限阶梯涨价，配合敌军随关增压让升级真正救命！）
+const TANK_UPGRADES = [
+  { key: 'hp',    icon: '❤️', name: '装甲血量上限', basePrice: 500, desc: '每级最大血量 +15，续航更稳！' },
+  { key: 'armor', icon: '🛡️', name: '复合防弹装甲', basePrice: 600, desc: '每级受到敌人伤害 -2，硬扛高关炮火！' },
+  { key: 'speed', icon: '💨', name: '涡轮引擎提速', basePrice: 500, desc: '每级移速 +5%，灵巧躲避弹幕与迫击炮！' },
+];
+
+function tankUpgradeCost(key, currentLv = 0) {
+  const spec = TANK_UPGRADES.find((u) => u.key === key) || TANK_UPGRADES[0];
+  const lv = Math.max(0, Math.floor(Number(currentLv) || 0));
+  return spec.basePrice * (lv + 1);
+}
+
+function playerMaxHp(upgrades = null) {
+  const lv = Math.max(0, Math.floor(Number(upgrades?.hp) || 0));
+  return 100 + lv * 15;
+}
+
+function playerArmorReduction(upgrades = null) {
+  const lv = Math.max(0, Math.floor(Number(upgrades?.armor) || 0));
+  return lv * 2;
+}
+
+function playerSpeedMult(upgrades = null) {
+  const lv = Math.max(0, Math.floor(Number(upgrades?.speed) || 0));
+  return 1 + Math.min(lv, 20) * 0.05;
+}
+
+// 敌军火力随关卡递增（让后期敌人真有压迫感，坦克血量/防弹/移速无限强化才真正有用！）
+function enemyStageDamage(stageNum = 1, baseDmg = 14) {
+  const n = Math.max(1, Math.floor(Number(stageNum) || 1));
+  return Math.round(baseDmg + (n - 1) * 3.5);
+}
 
 // 🎉 乐园派对、黄金动物盲盒蛋与跨海游艇升级（可重复趣味花钱去处！）
 const PARTY_SHOP_ITEMS = [
@@ -1729,8 +1779,8 @@ function pickEnemyAtPoint(list, pos) {
   return best;
 }
 
-function heal(hp, d) {
-  return Math.min(100, hp + d);
+function heal(hp, d, maxHp = 100) {
+  return Math.min(Math.max(100, Number(maxHp) || 100), hp + d);
 }
 
 function money(fen) {
@@ -2232,6 +2282,14 @@ if (typeof module !== 'undefined') {
     generateClawRound,
     PET_HATS,
     PARK_DECORS,
+    WEATHER_WAND_PRICE,
+    PARK_WEATHERS,
+    TANK_UPGRADES,
+    tankUpgradeCost,
+    playerMaxHp,
+    playerArmorReduction,
+    playerSpeedMult,
+    enemyStageDamage,
     PARTY_SHOP_ITEMS,
     FERRY_TIERS,
     rollGoldenEggPet,

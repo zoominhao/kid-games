@@ -136,8 +136,9 @@ function begin(withEnterAnim = false) {
 
   const startX = withEnterAnim ? -26 : 640;
   const startY = withEnterAnim ? 420 : 545;
+  const maxHp = playerMaxHp(save.tankUpgrades);
   p = {
-    x: startX, y: startY, hp: 100, a: withEnterAnim ? 0 : -Math.PI / 2, body: withEnterAnim ? 0 : -Math.PI / 2,
+    x: startX, y: startY, hp: maxHp, maxHp, a: withEnterAnim ? 0 : -Math.PI / 2, body: withEnterAnim ? 0 : -Math.PI / 2,
     cd: 0, immune: 2.2, kick: 0, shield: 0, charge: 0, cheer: 0, wheel: 0, hurtFlash: 0, chill: 0,
   };
   tankTrail = Array.from({ length: 14 }, (_, i) => ({ x: p.x - (withEnterAnim ? i * 6 : 0), y: p.y + (withEnterAnim ? 0 : i * 6), body: p.body }));
@@ -624,7 +625,8 @@ function retryCurrentWave() {
   poemStage = null;
   pinyinQueue = [];
   pinyinHintKey = null;
-  p.hp = 100;
+  p.maxHp = playerMaxHp(save.tankUpgrades);
+  p.hp = p.maxHp;
   p.immune = 2.5;
   wave = Math.max(0, wave - 1);
   spawnWave();
@@ -728,15 +730,18 @@ function consumePaidShell(power) {
 function hurt(d) {
   if (p.immune > 0 || p.shield > 0 || clearTime || poemStage || gateOpen) return;
   const frontArmor = save.tankFront || (save.tankTopper === 'bumper' ? 'bumper' : 'none');
-  const dmg = Math.max(4, d - 2 * has(2) - (frontArmor === 'bumper' || frontArmor === 'shark' ? 2 : 0));
+  const scaled = enemyStageDamage(save.n, d);
+  const red = 2 * has(2) + (frontArmor === 'bumper' || frontArmor === 'shark' ? 2 : 0) + playerArmorReduction(save.tankUpgrades);
+  const dmg = Math.max(4, scaled - red);
   p.hp = Math.max(0, p.hp - dmg);
-  p.immune = 0.95;
+  p.immune = 0.9;
   p.hurtFlash = 0.28;
   shake = 9;
   burst(p, '#ff6b6b', 10);
   label(p, `-${dmg}`, '#ff7875');
   AUDIO.playPlayerHit();
-  if (p.hp > 0 && p.hp <= 30 && !lowHpWarned) {
+  const maxHp = p.maxHp || playerMaxHp(save.tankUpgrades);
+  if (p.hp > 0 && p.hp <= Math.round(maxHp * 0.3) && !lowHpWarned) {
     lowHpWarned = true;
     AUDIO.playVoice('v-hp-low', { force: true });
     notify('⚠️ 生命值告急，小心躲避敌方炮弹！');
@@ -983,6 +988,7 @@ function playerStep(dt) {
   if (x || y) {
     p.body = Math.atan2(y, x);
     const spd = (212 + 26 * has(0) + (save.pal === 0 ? 22 : 0))
+      * playerSpeedMult(save.tankUpgrades)
       * (save.tankTopper === 'propeller' ? 1.12 : save.tankTopper === 'star' ? 1.08 : 1)
       * ((p.chill || 0) > 0 ? 0.62 : 1);
     const ox = p.x, oy = p.y;

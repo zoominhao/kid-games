@@ -851,6 +851,24 @@ const BASE_PARK = (() => {
       if (lift > 6) txt(ctx, '🔥', d.x + 6, d.y + 10 - lift * 0.6, 26, '#fff', '');
       txt(ctx, '🚀', d.x + 6, d.y - 14 - lift, 44, '#fff', '');
       txt(ctx, '🚀 火箭塔', d.x, d.y + 46, 11.5, '#fff', '#4f2a10');
+    } else if (id === 'monument') {
+      // 🗿 百元传奇黄金坦克纪念碑（大理石基座 + 闪耀光环 + 纯金英雄坦克雕像 + 自动编号 #1/#2/#3…！）
+      const mons = ensurePlacedDecors().filter((it) => it.id === 'monument');
+      const seqNo = Math.max(1, mons.findIndex((it) => it.uid === fxKey) + 1);
+      const glow = 0.25 + 0.15 * Math.sin(nowSec * 5);
+      circ(ctx, d.x, d.y - 14, 48 + (boost > 0 ? 10 : 0), `rgba(253, 224, 71, ${glow})`, '#fde047', 2.4);
+      // 两层白色大理石基座
+      rRect(ctx, d.x - 42, d.y + 16, 84, 18, 6, '#e2e8f0', '#475569', 2.6);
+      rRect(ctx, d.x - 32, d.y + 2, 64, 16, 5, '#f8fafc', '#64748b', 2.2);
+      // 底座刻金编号牌 #1 / #2 ...
+      rRect(ctx, d.x - 20, d.y + 6, 40, 14, 5, '#b45309', '#fde047', 1.6);
+      txt(ctx, `#${seqNo}`, d.x, d.y + 13.5, 11, '#fef08a', '');
+      // 黄金英雄坦克雕像本体
+      rRect(ctx, d.x - 24, d.y - 18, 48, 22, 8, '#f59e0b', '#78350f', 2.6);
+      circ(ctx, d.x, d.y - 22, 13, '#fde047', '#78350f', 2.4);
+      rRect(ctx, d.x + 6, d.y - 26, 22, 7, 3, '#fbbf24', '#78350f', 2);
+      txt(ctx, '👑', d.x, d.y - 38, 16, '#fde047', '');
+      txt(ctx, `🗿 传奇碑 #${seqNo}`, d.x, d.y + 46, 11.5, '#fef08a', '#7c2d12');
     }
 
     if (removeDecorMode && selectedDecorUid === fxKey && !dragDecor) {
@@ -997,6 +1015,11 @@ const BASE_PARK = (() => {
       }
       if (sprites[0]) rewardPetActivity(sprites[0], 'decor', true);
       spawnGlyph(d.x, d.y - 32, '🍦 请大家吃甜筒!');
+    } else if (d.id === 'monument') {
+      [0, 2, 4, 7, 9].forEach((n, i) => setTimeout(() => AUDIO.playNote(MUSIC_NOTES[n % MUSIC_NOTES.length].freq, 0.24), i * 85));
+      spawnConfetti(d.x, d.y - 24, 40);
+      spawnRing(d.x, d.y - 10, '#fde047');
+      spawnGlyph(d.x, d.y - 52, '🗿 黄金传奇致敬!');
     } else if (d.id === 'rocket') {
       AUDIO.playSfx('sfx-boom', 0.8);
       spawnConfetti(d.x, d.y - 60, 32);
@@ -1215,6 +1238,92 @@ const BASE_PARK = (() => {
   }
 
   // 右上角悬浮三岛群岛小地图（显示主岛/东糖果拼音岛/东南古诗岛、跨海大桥、轮渡航线与实时小船！）
+  // 🪄 10 种全岛实时动态天气渲染（屏幕空间渲染，三座海岛全程笼罩！）
+  function drawParkWeather(ctx, nowSec) {
+    const wid = save.parkWeather || 'sunny';
+    if (wid === 'sunny') return;
+    ctx.save();
+    if (wid === 'sakura') {
+      for (let i = 0; i < 36; i++) {
+        const x = ((i * 173 + Math.sin(nowSec * 1.6 + i) * 44) % (VW + 80) + VW + 80) % (VW + 80) - 40;
+        const y = (i * 97 + nowSec * (40 + (i % 3) * 14)) % (VH + 40) - 20;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(nowSec * 1.8 + i);
+        ctx.fillStyle = i % 2 ? 'rgba(249, 168, 212, 0.88)' : 'rgba(251, 207, 232, 0.9)';
+        ctx.beginPath(); ctx.ellipse(0, 0, 6.5, 3.6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    } else if (wid === 'snow') {
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.14)'; ctx.fillRect(0, 0, VW, VH);
+      for (let i = 0; i < 55; i++) {
+        const x = ((i * 149 + Math.sin(nowSec * 1.3 + i) * 32) % VW + VW) % VW;
+        const y = (i * 89 + nowSec * (38 + (i % 3) * 18)) % VH;
+        circ(ctx, x, y, 2.5 + (i % 3) * 1.2, 'rgba(255,255,255,0.88)');
+      }
+    } else if (wid === 'rain') {
+      ctx.fillStyle = 'rgba(14, 116, 144, 0.12)'; ctx.fillRect(0, 0, VW, VH);
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.65)'; ctx.lineWidth = 2;
+      for (let i = 0; i < 64; i++) {
+        const x = ((i * 173 + nowSec * 180) % (VW + 80)) - 40;
+        const y = (i * 97 + nowSec * 520) % (VH + 60) - 30;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 8, y + 18); ctx.stroke();
+      }
+    } else if (wid === 'rainbow') {
+      const cols = ['#ef444444', '#f9731644', '#facc1544', '#4ade8044', '#38bdf844', '#a855f744'];
+      cols.forEach((col, ci) => {
+        ctx.strokeStyle = col; ctx.lineWidth = 10;
+        ctx.beginPath(); ctx.arc(VW / 2, VH * 0.92, 520 - ci * 10, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
+      });
+      for (let i = 0; i < 24; i++) {
+        const x = ((i * 197 + Math.sin(nowSec * 1.5 + i) * 35) % VW + VW) % VW;
+        const y = VH - ((i * 83 + nowSec * (32 + (i % 3) * 10)) % (VH + 60));
+        circ(ctx, x, y, 7 + (i % 4) * 3, 'rgba(255,255,255,0.28)', `hsl(${(i * 42) % 360}, 92%, 65%)`, 2);
+      }
+    } else if (wid === 'firefly') {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.34)'; ctx.fillRect(0, 0, VW, VH);
+      for (let i = 0; i < 36; i++) {
+        const x = ((i * 191 + Math.sin(nowSec * 0.9 + i) * 54) % VW + VW) % VW;
+        const y = ((i * 131 + Math.cos(nowSec * 1.1 + i) * 40) % VH + VH) % VH;
+        const gA = 0.35 + 0.65 * Math.abs(Math.sin(nowSec * 3.2 + i));
+        circ(ctx, x, y, 7, `rgba(253, 224, 71, ${gA * 0.3})`);
+        circ(ctx, x, y, 3, `rgba(254, 240, 138, ${gA})`);
+      }
+    } else if (wid === 'maple') {
+      ctx.fillStyle = 'rgba(251, 146, 60, 0.08)'; ctx.fillRect(0, 0, VW, VH);
+      for (let i = 0; i < 28; i++) {
+        const x = ((i * 179 + Math.sin(nowSec * 1.7 + i) * 52) % (VW + 80) + VW + 80) % (VW + 80) - 40;
+        const y = (i * 101 + nowSec * (44 + (i % 3) * 16)) % (VH + 40) - 20;
+        txt(ctx, '🍁', x, y, 16 + (i % 3) * 3, '#fff', '');
+      }
+    } else if (wid === 'meteor') {
+      ctx.fillStyle = 'rgba(12, 20, 56, 0.4)'; ctx.fillRect(0, 0, VW, VH);
+      for (let s = 0; s < 35; s++) circ(ctx, (s * 211) % VW, (s * 97) % (VH * 0.6), 1.8, `rgba(255,255,255,${0.4 + 0.5 * Math.abs(Math.sin(nowSec * 3 + s))})`);
+      for (let m = 0; m < 4; m++) {
+        const prog = ((nowSec * 0.65 + m * 0.27) % 1);
+        const mx = VW * (0.25 + m * 0.24) - prog * 360;
+        const my = 30 + prog * 240;
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx + 65, my - 42); ctx.stroke();
+        circ(ctx, mx, my, 4.5, '#fffdf5');
+      }
+    } else if (wid === 'butterfly') {
+      for (let i = 0; i < 16; i++) {
+        const x = ((i * 193 + Math.sin(nowSec * 1.4 + i) * 75) % VW + VW) % VW;
+        const y = ((i * 127 + Math.cos(nowSec * 1.9 + i * 2) * 50) % VH + VH) % VH;
+        txt(ctx, '🦋', x, y, 18 + (i % 2) * 4, '#fff', '');
+      }
+    } else if (wid === 'confetti') {
+      const cols = ['#ef4444', '#facc15', '#4ade80', '#38bdf8', '#f472b6', '#a855f7'];
+      for (let i = 0; i < 44; i++) {
+        const x = ((i * 157 + Math.sin(nowSec * 2.2 + i) * 38) % VW + VW) % VW;
+        const y = (i * 89 + nowSec * (54 + (i % 3) * 18)) % (VH + 30) - 15;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(nowSec * 4 + i);
+        rRect(ctx, -5, -3, 10, 6, 2, cols[i % cols.length]);
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
   function drawMinimap(ctx) {
     const mw = 178, mh = 90;
     const mx = VW - mw - 14, my = 12;
@@ -1762,7 +1871,8 @@ const BASE_PARK = (() => {
     parkFx = parkFx.filter((f) => f.life > 0);
     ctx.restore();
 
-    // 视口固定 UI：右上角小地图 + 摆放/拆除/泡泡/牵手横幅
+    // 视口固定 UI：10 种全岛天气效果 + 右上角小地图 + 摆放/拆除/泡泡/牵手横幅
+    drawParkWeather(ctx, nowSec);
     drawMinimap(ctx);
     if (placingDecor) {
       rRect(ctx, VW / 2 - 285, 14, 570, 44, 22, '#fef08af5', '#4f2a10', 3.2);
@@ -1889,6 +1999,43 @@ const BASE_PARK = (() => {
   const openClawMachine = () => PARK_SCENES_ARCADE.openClawMachine(sceneApi);
   const openHatShop = () => PARK_SCENES_STUDIO.openHatShop(sceneApi);
 
+  // 🪄 全岛天气魔法棒（10 种梦幻天气任选，每次 4 元无限切换！）
+  function openWeatherWandModal() {
+    stopLoop();
+    const curW = save.parkWeather || 'sunny';
+    show('🪄 全岛天气魔法棒', '每次 4 元，随时把三座海岛变成你最喜欢的梦幻天气！');
+    panel.append(makeWalletStrip());
+    const grid = document.createElement('div');
+    grid.className = 'decor-grid';
+    for (const wItem of PARK_WEATHERS) {
+      const active = curW === wItem.id;
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'decor-card' + (active ? ' owned' : '');
+      card.innerHTML = `<span class="decor-ico">${wItem.icon}</span><b>${wItem.name}</b><small>${wItem.desc}</small><span class="decor-price">${active ? '✨ 当前天气' : money(WEATHER_WAND_PRICE)}</span>`;
+      card.onclick = () => {
+        if (active) { open(backFn, -1); return; }
+        if (save.cash < WEATHER_WAND_PRICE) {
+          AUDIO.playSfx('sfx-bounce', 0.7);
+          AUDIO.playVoice('v-base-need-money', { force: true });
+          notify(`💰 施放天气魔法还需要 ${money(WEATHER_WAND_PRICE - save.cash)}！`);
+          return;
+        }
+        checkout(
+          `召唤·${wItem.name}`, `<span class="checkout-emoji">${wItem.icon}</span>`, WEATHER_WAND_PRICE,
+          () => { save.parkWeather = wItem.id; store(); },
+          () => { open(backFn, -1); spawnConfetti(camX + VW / 2, camY + VH / 2, 32); notify(`🪄 魔法生效！三座海岛已变成【${wItem.icon} ${wItem.name}】！`); },
+        );
+      };
+      grid.append(card);
+    }
+    panel.append(grid);
+    const actions = document.createElement('div');
+    actions.className = 'dialog-actions';
+    btn(actions, '⬅️ 返回派对屋', () => openPartyModal(), true);
+    panel.append(actions);
+  }
+
   // 🎉 乐园派对、砸黄金盲盒蛋与跨海游艇升级（可重复消费 + 真实人民币收银台，让零花钱花出大乐趣！）
   function openPartyModal() {
     stopLoop();
@@ -1952,6 +2099,15 @@ const BASE_PARK = (() => {
         };
         grid.append(card);
       }
+
+      // 🪄 10 种全岛天气魔法棒入口卡
+      const curWObj = PARK_WEATHERS.find((x) => x.id === (save.parkWeather || 'sunny')) || PARK_WEATHERS[0];
+      const wCard = document.createElement('button');
+      wCard.type = 'button';
+      wCard.className = 'decor-card';
+      wCard.innerHTML = `<span class="decor-ico">🪄</span><b>全岛天气魔法棒</b><small>10 种梦幻天气任选 · 当前 ${curWObj.icon}${curWObj.name}</small><span class="decor-price">${money(WEATHER_WAND_PRICE)}/次</span>`;
+      wCard.onclick = () => openWeatherWandModal();
+      grid.append(wCard);
 
       const curTier = Math.max(0, Math.min(2, Number(save.ferryTier) || 0));
       for (const ft of FERRY_TIERS.slice(1)) {
@@ -2875,6 +3031,6 @@ const BASE_PARK = (() => {
 
   return {
     open, stopLoop, panTo, launchFerryVoyage, demoActivities, demoLineup, demoSixActions, demoHeadExpressions,
-    dropOffAnimals, openFeedGame, openSortGame, openBankModal, openGreenhouseModal, openClockGame, openPatternGame, openMusicGame, openEnglishGame, openPinyinLabGame, openPoemTeaGame, openClawMachine, openHatShop, openDecorShop, openPartyModal, openCodex, openSkinModal, triggerEvolve, blowBubbles,
+    dropOffAnimals, openFeedGame, openSortGame, openBankModal, openGreenhouseModal, openClockGame, openPatternGame, openMusicGame, openEnglishGame, openPinyinLabGame, openPoemTeaGame, openClawMachine, openHatShop, openDecorShop, openPartyModal, openWeatherWandModal, openCodex, openSkinModal, triggerEvolve, blowBubbles,
   };
 })();

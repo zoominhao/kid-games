@@ -417,59 +417,82 @@ const BASE_PARK = (() => {
       txt(ctx, lbl, dk.x, dk.y + 30.5, 11, '#7c2d12', '');
     }
 
-    // 航行时的白色 V 形破浪尾迹 + 伴飞海鸥
+    const fTier = Math.max(0, Math.min(2, Number(save.ferryTier) || 0));
+    const tierMeta = FERRY_TIERS[fTier] || FERRY_TIERS[0];
+    // 航行时的白色 V 形破浪尾迹（2 阶彩虹豪华游艇喷出双层彩虹尾浪！）
     const rock = Math.sin(nowSec * (ferry.sailing ? 9 : 3.2)) * (ferry.sailing ? 0.08 : 0.04);
     if (ferry.sailing) {
-      ctx.strokeStyle = 'rgba(255,255,255,0.78)'; ctx.lineWidth = 4;
+      ctx.strokeStyle = fTier === 2 ? 'rgba(253,224,71,0.85)' : 'rgba(255,255,255,0.78)'; ctx.lineWidth = fTier === 2 ? 5.5 : 4;
       ctx.beginPath();
       ctx.moveTo(ferry.x - ferry.dir * 26, ferry.y + 6);
-      ctx.lineTo(ferry.x - ferry.dir * 86, ferry.y - 22);
+      ctx.lineTo(ferry.x - ferry.dir * 96, ferry.y - 24);
       ctx.moveTo(ferry.x - ferry.dir * 26, ferry.y + 10);
-      ctx.lineTo(ferry.x - ferry.dir * 86, ferry.y + 36);
+      ctx.lineTo(ferry.x - ferry.dir * 96, ferry.y + 38);
       ctx.stroke();
       txt(ctx, '🕊️', ferry.x - ferry.dir * 38, ferry.y - 54 + Math.sin(nowSec * 10) * 6, 18, '#fff', '');
       txt(ctx, '🕊️', ferry.x + ferry.dir * 24, ferry.y - 68 + Math.cos(nowSec * 9) * 6, 15, '#fff', '');
     }
 
-    // 实体木帆游船
+    // 实体游船（0阶木帆船 / 1阶黄金大帆船 / 2阶彩虹豪华游艇）
     ctx.save();
     ctx.translate(ferry.x, ferry.y + Math.sin(nowSec * 3.5) * 3);
     ctx.rotate(rock);
     ctx.scale(ferry.dir, 1);
-    // 船体与波纹
-    circ(ctx, 0, 18, 28, 'rgba(255,255,255,0.22)');
-    ctx.fillStyle = '#c87d3b'; ctx.strokeStyle = '#4f2a10'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(-36, 0); ctx.lineTo(38, 0); ctx.lineTo(26, 20); ctx.lineTo(-28, 20); ctx.closePath(); ctx.fill(); ctx.stroke();
-    rRect(ctx, -30, 3, 56, 6, 3, '#ef4444');
-    // 船桅与鼓风红白风帆
-    rRect(ctx, -3, -48, 6, 50, 2, '#6b3b16', '#4f2a10', 1.8);
-    ctx.fillStyle = '#fffdf5'; ctx.strokeStyle = '#4f2a10'; ctx.lineWidth = 2.6;
-    ctx.beginPath(); ctx.moveTo(2, -46); ctx.quadraticCurveTo(36, -26, 2, -6); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#fb7185';
-    ctx.beginPath(); ctx.moveTo(-2, -42); ctx.quadraticCurveTo(-24, -26, -2, -10); ctx.closePath(); ctx.fill(); ctx.stroke();
+    circ(ctx, 0, 18, fTier === 2 ? 36 : 28, 'rgba(255,255,255,0.22)');
+    if (fTier === 2) {
+      // 🛥️ 彩虹豪华游艇（流线白金船身 + 彩虹条纹 + 双层观景舱）
+      ctx.fillStyle = '#fffdf5'; ctx.strokeStyle = '#4f2a10'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-48, 0); ctx.lineTo(52, -4); ctx.lineTo(36, 22); ctx.lineTo(-38, 22); ctx.closePath(); ctx.fill(); ctx.stroke();
+      rRect(ctx, -40, 4, 78, 5, 2.5, '#f472b6');
+      rRect(ctx, -36, 10, 70, 5, 2.5, '#38bdf8');
+      rRect(ctx, -28, -22, 46, 22, 9, '#fef08a', '#4f2a10', 2.6);
+      rRect(ctx, -20, -16, 30, 10, 4, '#38bdf8', '#0369a1', 1.6);
+      txt(ctx, '🌈', -4, -30, 18, '#fff', '');
+    } else if (fTier === 1) {
+      // 🚢 黄金大帆船（亮金船身 + 红金双大帆）
+      ctx.fillStyle = '#f59e0b'; ctx.strokeStyle = '#4f2a10'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-44, 0); ctx.lineTo(46, 0); ctx.lineTo(32, 22); ctx.lineTo(-34, 22); ctx.closePath(); ctx.fill(); ctx.stroke();
+      rRect(ctx, -36, 4, 70, 6, 3, '#fde047');
+      rRect(ctx, -3, -54, 6, 56, 2, '#7c2d12', '#4f2a10', 1.8);
+      ctx.fillStyle = '#fef08a'; ctx.strokeStyle = '#4f2a10'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(2, -52); ctx.quadraticCurveTo(42, -28, 2, -6); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath(); ctx.moveTo(-2, -46); ctx.quadraticCurveTo(-28, -28, -2, -10); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else {
+      ctx.fillStyle = '#c87d3b'; ctx.strokeStyle = '#4f2a10'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-36, 0); ctx.lineTo(38, 0); ctx.lineTo(26, 20); ctx.lineTo(-28, 20); ctx.closePath(); ctx.fill(); ctx.stroke();
+      rRect(ctx, -30, 3, 56, 6, 3, '#ef4444');
+      rRect(ctx, -3, -48, 6, 50, 2, '#6b3b16', '#4f2a10', 1.8);
+      ctx.fillStyle = '#fffdf5'; ctx.strokeStyle = '#4f2a10'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(2, -46); ctx.quadraticCurveTo(36, -26, 2, -6); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fb7185';
+      ctx.beginPath(); ctx.moveTo(-2, -42); ctx.quadraticCurveTo(-24, -26, -2, -10); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
     ctx.restore();
 
-    // 船顶可点击高亮胶囊提示
-    const labelTxt = ferry.sailing ? '⛵ 乘风破浪中…' : (ferry.side === 'main' ? '⛵ 点我开船去古诗岛!' : '⛵ 点我开船回主岛!');
-    rRect(ctx, ferry.x - 66, ferry.y - 76, 132, 24, 11, '#fef08a', '#4f2a10', 2.2);
-    txt(ctx, labelTxt, ferry.x, ferry.y - 63.5, 11.5, '#7c2d12', '');
+    const labelTxt = ferry.sailing ? `${tierMeta.icon} 乘风破浪中…` : (ferry.side === 'main' ? `${tierMeta.icon} 点我开船去古诗岛!` : `${tierMeta.icon} 点我开船回主岛!`);
+    rRect(ctx, ferry.x - 70, ferry.y - 78, 140, 24, 11, '#fef08a', '#4f2a10', 2.2);
+    txt(ctx, labelTxt, ferry.x, ferry.y - 65.5, 11.5, '#7c2d12', '');
     ctx.restore();
   }
 
   function launchFerryVoyage() {
     if (ferry.sailing) return;
+    const fTier = Math.max(0, Math.min(2, Number(save.ferryTier) || 0));
+    const tierMeta = FERRY_TIERS[fTier] || FERRY_TIERS[0];
     ferry.from = ferry.side;
     ferry.to = ferry.side === 'main' ? 'poem' : 'main';
     ferry.dir = ferry.to === 'poem' ? 1 : -1;
+    ferry.dur = tierMeta.dur;
     ferry.sailing = true;
     ferry.t = 0;
 
-    // 🐾 最多招呼 3 只出发岸的小动物（优先你正牵着的那只！）欢快跳上木帆船甲板一起渡海！
+    // 🐾 按船型载客上限（3 / 6 / 8 只）招呼出发岸小动物欢快登船一起渡海！
     const dockPos = ferry.from === 'main' ? FERRY_DOCK_A : FERRY_DOCK_B;
     const candidates = sprites
       .filter((s) => !s.activity && (islandOfPoint(s.x, s.y) === ferry.from || Math.hypot(s.x - dockPos.x, s.y - dockPos.y) < 380))
       .sort((a, b) => (a === ledSprite ? -1 : b === ledSprite ? 1 : Math.hypot(a.x - dockPos.x, a.y - dockPos.y) - Math.hypot(b.x - dockPos.x, b.y - dockPos.y)))
-      .slice(0, 3);
+      .slice(0, tierMeta.cap);
     candidates.forEach((s, seatIdx) => {
       if (ledSprite === s) ledSprite = null;
       s.activity = { kind: 'ferry', seatIdx };
@@ -765,6 +788,69 @@ const BASE_PARK = (() => {
       circ(ctx, d.x + 20 + sh, d.y - 16, 22, '#fef08a', '#b45309', 2);
       txt(ctx, '✨', d.x + sh, d.y - 30, 24, '#fff', '');
       txt(ctx, '✨ 许愿树', d.x, d.y + 42, 11.5, '#fff', '#4f2a10');
+    } else if (id === 'stage') {
+      // 🎸 彩虹舞台音箱
+      const bnc = boost > 0 ? Math.sin(nowSec * 18) * 3 : 0;
+      rRect(ctx, d.x - 42, d.y - 26 - bnc, 84, 52, 12, '#7c3aed', '#4f2a10', 3);
+      circ(ctx, d.x - 20, d.y - bnc, 13, '#1e293b', '#fde047', 2.4);
+      circ(ctx, d.x + 20, d.y - bnc, 13, '#1e293b', '#38bdf8', 2.4);
+      txt(ctx, '🎸', d.x, d.y - 32 - bnc, 22, '#fff', '');
+      txt(ctx, '🎸 彩虹舞台', d.x, d.y + 40, 11.5, '#fff', '#4f2a10');
+    } else if (id === 'mushroom') {
+      // 🍄 发光蘑菇屋
+      rRect(ctx, d.x - 22, d.y - 6, 44, 34, 8, '#fffbeb', '#4f2a10', 2.6);
+      rRect(ctx, d.x - 9, d.y + 6, 18, 22, 6, '#92400e', '#4f2a10', 2);
+      ctx.fillStyle = boost > 0 ? '#f43f5e' : '#ef4444'; ctx.strokeStyle = '#4f2a10'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(d.x, d.y - 4, 36, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      for (const [mx, my] of [[-16, -20], [0, -28], [16, -18]]) circ(ctx, d.x + mx, d.y + my, 6, '#fef08a');
+      txt(ctx, '🍄 蘑菇屋', d.x, d.y + 42, 11.5, '#fff', '#4f2a10');
+    } else if (id === 'teahouse') {
+      // 🍵 樱花茶屋
+      rRect(ctx, d.x - 32, d.y - 12, 64, 40, 8, '#fff1f2', '#4f2a10', 2.6);
+      ctx.fillStyle = '#db2777'; ctx.strokeStyle = '#4f2a10'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(d.x - 46, d.y - 10); ctx.lineTo(d.x, d.y - 42); ctx.lineTo(d.x + 46, d.y - 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+      txt(ctx, '🍵', d.x, d.y + 8, 22, '#fff', '');
+      txt(ctx, '🍵 樱花茶屋', d.x, d.y + 42, 11.5, '#fff', '#4f2a10');
+    } else if (id === 'goldfount') {
+      // ⛲ 黄金许愿泉
+      circ(ctx, d.x, d.y + 6, 40, '#fde047', '#b45309', 3.2);
+      circ(ctx, d.x, d.y + 6, 30, '#38bdf8', '#fef08a', 2.4);
+      const spH = 18 + Math.sin(nowSec * 9) * 5 + (boost > 0 ? 12 : 0);
+      rRect(ctx, d.x - 6, d.y - spH, 12, spH + 10, 6, '#fef08a', '#f59e0b', 2);
+      txt(ctx, '✨', d.x, d.y - spH - 8, 20, '#fde047', '');
+      txt(ctx, '⛲ 黄金喷泉', d.x, d.y + 52, 11.5, '#fff', '#4f2a10');
+    } else if (id === 'mechadino') {
+      // 🦖 机械恐龙雕像
+      rRect(ctx, d.x - 36, d.y + 20, 72, 16, 6, '#64748b', '#4f2a10', 2.6);
+      txt(ctx, '🦖', d.x, d.y - 6 + (boost > 0 ? Math.sin(nowSec * 18) * 6 : 0), 46, '#fff', '');
+      if (boost > 0) txt(ctx, '🔥', d.x + 28, d.y - 22, 22, '#fff', '');
+      txt(ctx, '🦖 机械恐龙', d.x, d.y + 48, 11.5, '#fff', '#4f2a10');
+    } else if (id === 'castle') {
+      // 🏰 水晶梦幻城堡
+      rRect(ctx, d.x - 42, d.y - 24, 84, 58, 10, '#f0f9ff', '#0284c7', 3);
+      for (const tx of [-38, 0, 38]) {
+        rRect(ctx, d.x + tx - 12, d.y - 48, 24, 42, 4, '#e0f2fe', '#0284c7', 2.4);
+        ctx.fillStyle = tx === 0 ? '#ec4899' : '#38bdf8'; ctx.strokeStyle = '#4f2a10'; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(d.x + tx - 15, d.y - 46); ctx.lineTo(d.x + tx, d.y - 72); ctx.lineTo(d.x + tx + 15, d.y - 46); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      rRect(ctx, d.x - 12, d.y + 8, 24, 26, 10, '#7c3aed', '#fde047', 2.2);
+      txt(ctx, '🏰 水晶城堡', d.x, d.y + 48, 12, '#fff', '#4f2a10');
+    } else if (id === 'coaster') {
+      // 🎢 过山车乐园塔
+      ctx.strokeStyle = '#ec4899'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(d.x, d.y - 12, 32, 0, Math.PI * 2); ctx.stroke();
+      const ang = nowSec * (boost > 0 ? 7 : 2.5);
+      circ(ctx, d.x + Math.cos(ang) * 32, d.y - 12 + Math.sin(ang) * 32, 8, '#fde047', '#4f2a10', 2);
+      rRect(ctx, d.x - 42, d.y + 18, 84, 14, 5, '#6b3b16', '#4f2a10', 2.4);
+      txt(ctx, '🎢 过山车塔', d.x, d.y + 44, 11.5, '#fff', '#4f2a10');
+    } else if (id === 'rocket') {
+      // 🚀 太空火箭发射塔
+      const lift = boost > 0 ? Math.sin(Math.min(1, (2.6 - boost) / 1.3) * Math.PI) * 75 : 0;
+      rRect(ctx, d.x - 36, d.y + 18, 72, 16, 6, '#475569', '#1e293b', 2.6);
+      rRect(ctx, d.x - 26, d.y - 42, 10, 62, 3, '#ef4444', '#4f2a10', 2);
+      if (lift > 6) txt(ctx, '🔥', d.x + 6, d.y + 10 - lift * 0.6, 26, '#fff', '');
+      txt(ctx, '🚀', d.x + 6, d.y - 14 - lift, 44, '#fff', '');
+      txt(ctx, '🚀 火箭塔', d.x, d.y + 46, 11.5, '#fff', '#4f2a10');
     }
 
     if (removeDecorMode && selectedDecorUid === fxKey && !dragDecor) {
@@ -911,6 +997,19 @@ const BASE_PARK = (() => {
       }
       if (sprites[0]) rewardPetActivity(sprites[0], 'decor', true);
       spawnGlyph(d.x, d.y - 32, '🍦 请大家吃甜筒!');
+    } else if (d.id === 'rocket') {
+      AUDIO.playSfx('sfx-boom', 0.8);
+      spawnConfetti(d.x, d.y - 60, 32);
+      spawnGlyph(d.x, d.y - 72, '🚀 3-2-1 点火升空!');
+    } else if (d.id === 'castle' || d.id === 'goldfount') {
+      [0, 2, 4, 7].forEach((n, i) => setTimeout(() => AUDIO.playNote(MUSIC_NOTES[n].freq, 0.25), i * 95));
+      spawnConfetti(d.x, d.y - 24, 28);
+      spawnGlyph(d.x, d.y - 44, d.id === 'castle' ? '🏰 梦幻王室礼乐!' : '⛲ 黄金泉水闪耀!');
+    } else if (d.id === 'mechadino' || d.id === 'coaster' || d.id === 'stage' || d.id === 'mushroom' || d.id === 'teahouse') {
+      AUDIO.playSfx('sfx-win', 0.8);
+      spawnConfetti(d.x, d.y - 18, 22);
+      const tags = { mechadino: '🦖 机械恐龙吼叫!', coaster: '🎢 极速回环冲刺!', stage: '🎸 摇滚派对开唱!', mushroom: '🍄 精灵蘑菇发光!', teahouse: '🍵 樱花茶香四溢!' };
+      spawnGlyph(d.x, d.y - 36, tags[d.id] || '✨ 太棒啦!');
     } else if (d.id === 'wishtree') {
       AUDIO.playSfx('sfx-win', 0.78);
       spawnConfetti(d.x, d.y - 24, 22);
@@ -1790,6 +1889,103 @@ const BASE_PARK = (() => {
   const openClawMachine = () => PARK_SCENES_ARCADE.openClawMachine(sceneApi);
   const openHatShop = () => PARK_SCENES_STUDIO.openHatShop(sceneApi);
 
+  // 🎉 乐园派对、砸黄金盲盒蛋与跨海游艇升级（可重复消费 + 真实人民币收银台，让零花钱花出大乐趣！）
+  function openPartyModal() {
+    stopLoop();
+    const redraw = () => {
+      show('🎉 派对惊喜屋', '办派对、砸盲盒、升游艇！');
+      panel.append(makeWalletStrip());
+      const grid = document.createElement('div');
+      grid.className = 'decor-grid';
+
+      for (const item of PARTY_SHOP_ITEMS) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'decor-card';
+        card.innerHTML = `<span class="decor-ico">${item.icon}</span><b>${item.name}</b><small>${item.desc}</small><span class="decor-price">${money(item.price)}</span>`;
+        card.onclick = () => {
+          if (save.cash < item.price) {
+            AUDIO.playSfx('sfx-bounce', 0.7);
+            AUDIO.playVoice('v-base-need-money', { force: true });
+            notify(`💰 还需要 ${money(item.price - save.cash)}，去打坦克或游学赚零花钱吧！`);
+            return;
+          }
+          checkout(
+            item.name, `<span class="checkout-emoji">${item.icon}</span>`, item.price,
+            () => {
+              if (item.id === 'goldegg') {
+                const pet = rollGoldenEggPet();
+                save.parkAnimals = addAnimalToPark(save.parkAnimals, pet);
+                recordRescuedCodex(pet.icon);
+                store();
+                notify(`🥚 砸出珍稀 ${pet.icon} ${pet.name}（${pet.lv}阶）已安家乐园！`);
+              } else if (item.id === 'cake') {
+                save.parkAnimals = (save.parkAnimals || []).map((a) => growAnimal(a, 1).animal);
+                store();
+                notify('🎂 豪华蛋糕派对开席啦！全岛小动物开心吃蛋糕涨经验！');
+              } else {
+                notify('🎆 全岛超级烟花秀开始啦！快看满屏绽放的彩虹烟花！');
+              }
+            },
+            () => {
+              open(backFn, -1);
+              if (item.id === 'cake') {
+                sprites.forEach((sp) => { sp.pose = 'eat'; sp.snack = '🎂'; sp.poseTimer = 5.0; sp.wait = 5.0; spawnConfetti(sp.x, sp.y, 10); });
+                AUDIO.playSfx('sfx-win', 0.9);
+              } else if (item.id === 'superfire') {
+                for (let fi = 0; fi < 10; fi++) {
+                  setTimeout(() => {
+                    const fxX = camX + 140 + Math.random() * (VW - 280);
+                    const fxY = camY + 120 + Math.random() * (VH - 240);
+                    spawnConfetti(fxX, fxY, 26);
+                    spawnRing(fxX, fxY, ['#ff6b6b', '#fde047', '#38bdf8', '#c084fc', '#4ade80'][fi % 5]);
+                    AUDIO.playSfx('sfx-boom', 0.55);
+                  }, fi * 240);
+                }
+                sprites.forEach((sp) => { sp.pose = 'cheer'; sp.poseTimer = 4.5; sp.wait = 4.5; });
+              } else if (item.id === 'goldegg') {
+                spawnConfetti(camX + VW / 2, camY + VH / 2, 42);
+                AUDIO.playSfx('sfx-win', 0.95);
+              }
+            },
+          );
+        };
+        grid.append(card);
+      }
+
+      const curTier = Math.max(0, Math.min(2, Number(save.ferryTier) || 0));
+      for (const ft of FERRY_TIERS.slice(1)) {
+        const owned = curTier >= ft.tier;
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'decor-card' + (owned ? ' owned' : '');
+        card.innerHTML = `<span class="decor-ico">${ft.icon}</span><b>${ft.name}</b><small>${ft.desc}</small><span class="decor-price">${owned ? '✅ 已拥有' : money(ft.price)}</span>`;
+        card.onclick = () => {
+          if (owned) { notify(`✅ 你已经拥有【${ft.name}】啦，去东南码头开船吧！`); return; }
+          if (save.cash < ft.price) {
+            AUDIO.playSfx('sfx-bounce', 0.7);
+            AUDIO.playVoice('v-base-need-money', { force: true });
+            notify(`💰 升级 ${ft.name} 还需要 ${money(ft.price - save.cash)}！`);
+            return;
+          }
+          checkout(
+            `升级 ${ft.name}`, `<span class="checkout-emoji">${ft.icon}</span>`, ft.price,
+            () => { save.ferryTier = ft.tier; store(); },
+            () => { open(backFn, -1); panTo(2120, 1130); spawnConfetti(ferry.x, ferry.y, 38); notify(`${ft.icon} 成功升级为【${ft.name}】，一次能载 ${ft.cap} 只小动物渡海！`); },
+          );
+        };
+        grid.append(card);
+      }
+
+      panel.append(grid);
+      const actions = document.createElement('div');
+      actions.className = 'dialog-actions';
+      btn(actions, '⬅️ 回乐园', () => open(backFn, -1), true);
+      panel.append(actions);
+    };
+    redraw();
+  }
+
   // 🌸 大岛自由沙盒装扮铺（可无限重复购买、买完回岛自选位置摆放，随时可进拆除模式半价回收！）
   function openDecorShop() {
     stopLoop();
@@ -1797,7 +1993,7 @@ const BASE_PARK = (() => {
     AUDIO.playVoice('v-decor-open', { force: true });
     const redraw = () => {
       const placed = ensurePlacedDecors();
-      show('🌸 乐园自由装扮与互动设施铺', '可重复购买同款设施、自己选位置摆放；拆除按原价 50% 退真钱！');
+      show('🌸 岛屿装扮铺', '可重复购买、自选位置，拆掉半价退钱！');
       panel.append(makeWalletStrip());
       const grid = document.createElement('div');
       grid.className = 'decor-grid';
@@ -2508,7 +2704,34 @@ const BASE_PARK = (() => {
     left.append(h, stat);
 
     const rightBtns = document.createElement('div');
-    rightBtns.style.cssText = 'display:flex;align-items:center;gap:8px;';
+    rightBtns.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;';
+    // 🐾 动物造型一键切换：「全身走动」↔「😊 表情大头」（带 6 种动态微表情，自动保存！）
+    const styleBtn = document.createElement('button');
+    styleBtn.type = 'button';
+    styleBtn.className = 'park-close-btn';
+    const isHead = save.animalStyle === 'head';
+    styleBtn.style.background = isHead ? '#8b5cf6' : '#0284c7';
+    styleBtn.textContent = isHead ? '😊 表情头' : '🐾 全身';
+    styleBtn.onclick = () => {
+      save.animalStyle = save.animalStyle === 'head' ? 'body' : 'head';
+      store();
+      const nowHead = save.animalStyle === 'head';
+      styleBtn.style.background = nowHead ? '#8b5cf6' : '#0284c7';
+      styleBtn.textContent = nowHead ? '😊 表情头' : '🐾 全身';
+      AUDIO.playSfx('sfx-select', 0.65);
+      notify(nowHead ? '😊 已切换为【表情大头模式】，看看小动物们的丰富表情吧！' : '🐾 已切换为【全身绘本模式】！');
+    };
+    rightBtns.append(styleBtn);
+
+    // 🎉 派对 / 黄金盲盒蛋 / 游艇升级消费入口
+    const partyBtn = document.createElement('button');
+    partyBtn.type = 'button';
+    partyBtn.className = 'park-close-btn';
+    partyBtn.style.background = '#ec4899';
+    partyBtn.textContent = '🎉 派对';
+    partyBtn.onclick = () => openPartyModal();
+    rightBtns.append(partyBtn);
+
     if (ensurePlacedDecors().length > 0 && !placingDecor) {
       const rmBtn = document.createElement('button');
       rmBtn.type = 'button';
@@ -2632,8 +2855,26 @@ const BASE_PARK = (() => {
     });
   }
 
+  function demoHeadExpressions() {
+    save.animalStyle = 'head';
+    const moods = [
+      { x: 750,  y: 620, mood: 'happy',  tag: '😊 眨眼微笑', hat: '👑' },
+      { x: 875,  y: 620, mood: 'laugh',  tag: '😆 月牙大笑', hat: '🌈' },
+      { x: 1000, y: 620, mood: 'sleep',  tag: '😴 呼噜泡泡', hat: '🧙' },
+      { x: 1125, y: 620, mood: 'yummy',  tag: '😋 吐舌馋嘴', hat: '🎀', snack: '🎂' },
+      { x: 1250, y: 620, mood: 'starry', tag: '😍 金星闪眼', hat: '🪽' },
+      { x: 1375, y: 620, mood: 'wow',    tag: '😮 惊喜圆眼', hat: '🦋' },
+    ];
+    sprites.slice(0, 6).forEach((s, i) => {
+      const m = moods[i];
+      s.x = m.x; s.y = m.y; s.tx = m.x; s.ty = m.y;
+      s.wait = 9; s.demoMood = m.mood; s.demoTag = m.tag; s.hat = m.hat;
+      s.snack = m.snack || null; s.activity = null; s.wish = null;
+    });
+  }
+
   return {
-    open, stopLoop, panTo, launchFerryVoyage, demoActivities, demoLineup, demoSixActions,
-    dropOffAnimals, openFeedGame, openSortGame, openBankModal, openGreenhouseModal, openClockGame, openPatternGame, openMusicGame, openEnglishGame, openPinyinLabGame, openPoemTeaGame, openClawMachine, openHatShop, openDecorShop, openCodex, openSkinModal, triggerEvolve, blowBubbles,
+    open, stopLoop, panTo, launchFerryVoyage, demoActivities, demoLineup, demoSixActions, demoHeadExpressions,
+    dropOffAnimals, openFeedGame, openSortGame, openBankModal, openGreenhouseModal, openClockGame, openPatternGame, openMusicGame, openEnglishGame, openPinyinLabGame, openPoemTeaGame, openClawMachine, openHatShop, openDecorShop, openPartyModal, openCodex, openSkinModal, triggerEvolve, blowBubbles,
   };
 })();

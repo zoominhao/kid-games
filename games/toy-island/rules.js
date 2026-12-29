@@ -321,17 +321,23 @@ function generateClawRound(idx = 0) {
   return { cost: CLAW_COST, kind: q.kind, prompt: q.prompt, answer: q.answer, voice: q.voice, dolls };
 }
 
-// 🎀 小动物装扮帽店（3~8 元走真钱收银台，买后永久戴在宠物头上逛大岛/游泳/坐摩天轮！）
+// 🎀 小动物装扮帽店（12 款：3~30 元走真钱收银台，买后永久戴在宠物头上逛大岛/坐船/游泳！）
 const PET_HATS = [
-  { id: 'bow',   icon: '🎀', name: '蝴蝶结',   price: 300 },
-  { id: 'top',   icon: '🎩', name: '魔术礼帽', price: 300 },
-  { id: 'glass', icon: '🕶️', name: '酷炫墨镜', price: 400 },
-  { id: 'scarf', icon: '🧣', name: '魔法围巾', price: 500 },
-  { id: 'grad',  icon: '🎓', name: '小博士帽', price: 600 },
-  { id: 'cape',  icon: '🦸', name: '超人披风', price: 800 },
+  { id: 'bow',       icon: '🎀', name: '蝴蝶结',     price: 300 },
+  { id: 'top',       icon: '🎩', name: '魔术礼帽',   price: 300 },
+  { id: 'glass',     icon: '🕶️', name: '酷炫墨镜',   price: 400 },
+  { id: 'scarf',     icon: '🧣', name: '魔法围巾',   price: 500 },
+  { id: 'grad',      icon: '🎓', name: '小博士帽',   price: 600 },
+  { id: 'cape',      icon: '🦸', name: '超人披风',   price: 800 },
+  { id: 'crown',     icon: '👑', name: '黄金小王冠', price: 1200 },
+  { id: 'angel',     icon: '🪽', name: '彩虹天使翼', price: 1500 },
+  { id: 'wizard',    icon: '🧙', name: '魔法星辰帽', price: 1800 },
+  { id: 'astro',     icon: '🚀', name: '宇航员头盔', price: 2000 },
+  { id: 'butterfly', icon: '🦋', name: '蝴蝶仙子翅', price: 2500 },
+  { id: 'halo',      icon: '🌈', name: '彩虹幸运环', price: 3000 },
 ];
 
-// 🌸 大岛 12 处可互动游玩场景设施（买完永久装扮大岛，点每一处都有专属动画、音效与小动物互动玩法！）
+// 🌸 大岛 20 处可互动游玩场景设施（含 8 款 15~80 元大型梦想奇观，三岛均可自由重复摆放与互动！）
 const PARK_DECORS = [
   { id: 'sunflowers', icon: '💐', name: '向日葵花圃',   price: 300,  x: 690,  y: 660,  desc: '点我招蝴蝶采花蜜，逗乐小动物' },
   { id: 'sakura',     icon: '🌸', name: '樱花飘瓣大道', price: 400,  x: 960,  y: 370,  desc: '点我吹起浪漫樱花花瓣雨' },
@@ -345,7 +351,40 @@ const PARK_DECORS = [
   { id: 'icecream',   icon: '🍦', name: '冰淇淋小推车', price: 500,  x: 1020, y: 940,  desc: '点我摇铃发甜筒喂饱宠物长大' },
   { id: 'fireworks',  icon: '🎆', name: '烟花发射台',   price: 600,  x: 1680, y: 470,  desc: '点我连放三朵绽放大烟花！' },
   { id: 'wishtree',   icon: '✨', name: '星空许愿树',   price: 800,  x: 560,  y: 495,  desc: '点我摇落发光金叶掉幸运零花钱' },
+  // 🏰 8 款高阶大型梦想奇观（15元 ~ 80元，给爱攒钱的小朋友超爽大目标！）
+  { id: 'stage',      icon: '🎸', name: '彩虹舞台音箱', price: 1500, x: 1320, y: 650,  desc: '点我奏响音乐派对音符漫天飞' },
+  { id: 'mushroom',   icon: '🍄', name: '发光蘑菇屋',   price: 2000, x: 520,  y: 620,  desc: '点我点亮精灵蘑菇荧光泡泡' },
+  { id: 'teahouse',   icon: '🍵', name: '樱花茶屋',     price: 2500, x: 2540, y: 1280, desc: '点我飘起茶香与樱花花瓣雨' },
+  { id: 'goldfount',  icon: '⛲', name: '黄金许愿泉',   price: 3500, x: 1100, y: 410,  desc: '点我喷出金光水柱洒下幸运币' },
+  { id: 'mechadino',  icon: '🦖', name: '机械恐龙雕像', price: 4000, x: 2710, y: 440,  desc: '点我霸气喷火闪光引全岛围观' },
+  { id: 'castle',     icon: '🏰', name: '水晶梦幻城堡', price: 5000, x: 2630, y: 680,  desc: '点我响起王室礼乐绽放彩虹光' },
+  { id: 'coaster',    icon: '🎢', name: '过山车乐园塔', price: 6000, x: 740,  y: 520,  desc: '点我小车沿大回环极速俯冲！' },
+  { id: 'rocket',     icon: '🚀', name: '太空火箭发射塔', price: 8000, x: 1680, y: 660, desc: '点我倒数点火喷焰直冲云霄！' },
 ];
+
+// 🎉 乐园派对、黄金动物盲盒蛋与跨海游艇升级（可重复趣味花钱去处！）
+const PARTY_SHOP_ITEMS = [
+  { id: 'cake',      icon: '🎂', name: '豪华蛋糕派对', price: 500,  desc: '请全岛小动物吃蛋糕，全员😋开心涨经验！' },
+  { id: 'superfire', icon: '🎆', name: '全岛超级烟花秀', price: 800, desc: '全岛连放 10 朵巨型彩虹烟花，小动物欢呼！' },
+  { id: 'goldegg',   icon: '🥚', name: '砸黄金盲盒蛋', price: 1500, desc: '必出 1 只珍稀小动物，有机会直出 2~3 阶！' },
+];
+
+const FERRY_TIERS = [
+  { tier: 0, icon: '⛵', name: '木帆小船',     price: 0,    cap: 3, dur: 2.1, desc: '原装双帆木船 · 一次载 3 只小动物' },
+  { tier: 1, icon: '🚢', name: '黄金大帆船',   price: 2500, cap: 6, dur: 1.65, desc: '升级黄金船身 · 一次载 6 只小动物' },
+  { tier: 2, icon: '🛥️', name: '彩虹豪华游艇', price: 5000, cap: 8, dur: 1.2, desc: '极速双尾浪游艇 · 一次载 8 只小动物！' },
+];
+
+function rollGoldenEggPet() {
+  const rare = [
+    ...CLAW_RARE_PETS,
+    { icon: '🐲', name: '小龙' }, { icon: '🐘', name: '小象' }, { icon: '🦉', name: '猫头鹰' }, { icon: '🦌', name: '梅花鹿' },
+  ];
+  const picked = rare[Math.floor(Math.random() * rare.length)] || CLAW_RARE_PETS[0];
+  const r = Math.random();
+  const lv = r < 0.15 ? 3 : r < 0.55 ? 2 : 1;
+  return { icon: picked.icon, name: picked.name, lv, exp: 0 };
+}
 
 // 🧱 自由沙盒装扮纯规则：兼容老存档、允许同款重复摆放、支持自选位置校验与半价拆除回收！
 function normalizePlacedDecors(placedDecors, legacyIds = []) {
@@ -1117,6 +1156,18 @@ const TANK_TRAILS = [
   { id: 'fire',     icon: '🔥', name: '火箭烈焰尾', price: 500, perk: '高速喷出炫酷尾焰' },
   { id: 'sakura',   icon: '🌸', name: '樱花瓣尾迹', price: 400, perk: '行驶飘落粉色樱花' },
   { id: 'electric', icon: '⚡', name: '蓝色电光尾', price: 600, perk: '行驶噼啪蓝色电弧' },
+];
+
+// 💥 坦克第 7 改装部位：8 款炮弹装饰（免费~30元，工坊现场试射 + 真实战场绚丽飞行拖尾！）
+const TANK_SHELLS = [
+  { id: 'classic', icon: '⚪', name: '经典光弹',   price: 0,    col: '#fde047', trail: '#f59e0b', perk: '经典明亮光球炮弹' },
+  { id: 'star',    icon: '⭐', name: '金星彗星弹', price: 500,  col: '#facc15', trail: '#fde047', perk: '旋转金星光环 + 星屑尾迹' },
+  { id: 'candy',   icon: '🍭', name: '糖果旋转弹', price: 600,  col: '#f472b6', trail: '#38bdf8', perk: '粉青黄三色棒棒糖旋纹' },
+  { id: 'heart',   icon: '💖', name: '粉红爱心弹', price: 800,  col: '#fb7185', trail: '#f9a8d4', perk: '爱心光环 + 飘飞小红心' },
+  { id: 'flame',   icon: '🔥', name: '烈焰流星弹', price: 1200, col: '#f97316', trail: '#ef4444', perk: '炽热火球 + 烈焰流星尾' },
+  { id: 'frost',   icon: '❄️', name: '冰晶雪花弹', price: 1500, col: '#38bdf8', trail: '#bae6fd', perk: '六角冰晶环 + 飘散雪花' },
+  { id: 'rainbow', icon: '🌈', name: '彩虹霓虹弹', price: 2000, col: '#c084fc', trail: '#38bdf8', perk: '七彩流光核心 + 彩虹尾带' },
+  { id: 'dragon',  icon: '🐉', name: '青龙能量弹', price: 3000, col: '#10b981', trail: '#fde047', perk: '青金龙纹球 + 环绕金电弧' },
 ];
 
 const PARK_MAX_VISIBLE = 12;
@@ -2181,6 +2232,9 @@ if (typeof module !== 'undefined') {
     generateClawRound,
     PET_HATS,
     PARK_DECORS,
+    PARTY_SHOP_ITEMS,
+    FERRY_TIERS,
+    rollGoldenEggPet,
     normalizePlacedDecors,
     decorRefundAmount,
     isValidDecorSpot,
@@ -2217,6 +2271,7 @@ if (typeof module !== 'undefined') {
     TANK_FRONTS,
     TANK_DECALS,
     TANK_TRAILS,
+    TANK_SHELLS,
     PARK_MAX_VISIBLE,
     normalizeParkAnimal,
     crownCoinValue,

@@ -58,7 +58,261 @@ const PARK_ANIMALS_ART = (() => {
     return 'idle';
   }
 
+  // 😊 表情大头模式（6 大动态微表情：happy眨眼 / laugh月牙大笑 / sleep吹呼噜泡 / yummy吐舌馋嘴 / starry金星眼 / wow惊喜圆眼）
+  function resolveHeadMood(s, opts = {}) {
+    if (opts.mood) return opts.mood;
+    if (s.demoMood) return s.demoMood;
+    const pose = resolvePose(s);
+    if (pose === 'sleep') return 'sleep';
+    if (pose === 'eat') return 'yummy';
+    if (opts.isLed || s.activity?.kind === 'ferry') return 'starry';
+    if (pose === 'swim' || (s.hop || 0) > 0.36) return 'wow';
+    if (pose === 'wave' || pose === 'cheer') return 'laugh';
+    return 'happy';
+  }
+
+  function drawHeadOnlyAnimal(ctx, s, nowSec, opts = {}) {
+    const lv = Math.max(1, Math.min(5, Math.floor(s.lv || 1)));
+    const sp = SPECIES[s.icon] || SPECIES['🐰'];
+    const pose = resolvePose(s);
+    const mood = resolveHeadMood(s, opts);
+    const isSleep = mood === 'sleep';
+    const isSwim = pose === 'swim';
+    const isWalk = pose === 'walk';
+
+    const pop = (s.evolvePop || 0) > 0 ? (1 + Math.sin(s.evolvePop * Math.PI) * 0.22) : 1;
+    const sc = TIER_SCALE[lv] * pop;
+    const bounce = isWalk ? Math.abs(Math.sin(nowSec * 9 + s.phase)) * 6 : (mood === 'laugh' ? Math.abs(Math.sin(nowSec * 10 + s.phase)) * 12 : Math.sin(nowSec * 3.5 + s.phase) * 1.8);
+    const tilt = isWalk ? Math.sin(nowSec * 9 + s.phase) * 0.09 : (mood === 'yummy' ? Math.sin(nowSec * 8 + s.phase) * 0.1 : 0);
+    const baseY = s.y - bounce + (isSleep ? 5 : 0);
+
+    // 地面影子 / 游泳水波纹
+    if (isSwim) {
+      ell(ctx, s.x, s.y + 8, 22 * sc, 9 * sc, 'rgba(186, 230, 253, 0.5)', '#bae6fd', 1.8);
+    } else {
+      ell(ctx, s.x, s.y + 15 * sc, 15 * sc, 5.5 * sc, 'rgba(36, 78, 71, 0.24)', '', 0);
+    }
+    if (opts.isLed) {
+      ctx.save(); ctx.setLineDash([5, 4]);
+      ell(ctx, s.x, s.y + 10 * sc, 22 * sc, 9 * sc, 'rgba(255, 223, 73, 0.18)', '#ffdf49', 2.4);
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.translate(s.x, baseY - 2 * sc);
+    ctx.scale(sc, sc);
+    ctx.rotate(tilt);
+
+    // 背后的高阶翅膀/光环装扮（🪽 天使翼 / 🦋 蝴蝶仙子翅 / 🌈 彩虹幸运环）
+    if (s.hat === '🪽' || s.hat === '🦋' || s.hat === '🌈') {
+      const fl = Math.sin(nowSec * 10 + s.phase) * 3;
+      if (s.hat === '🌈') {
+        ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.arc(0, -14, 18, Math.PI, 0); ctx.stroke();
+        ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(0, -14, 15, Math.PI, 0); ctx.stroke();
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(0, -14, 12, Math.PI, 0); ctx.stroke();
+      } else {
+        const wCol = s.hat === '🦋' ? '#f472b6' : '#fffdf5';
+        ell(ctx, -18, -2 + fl, 8, 11, wCol, INK, 1.8);
+        ell(ctx, 18, -2 + fl, 8, 11, wCol, INK, 1.8);
+      }
+    }
+
+    // 狮子鬃毛
+    if (sp.lion) {
+      for (let i = 0; i < 12; i++) {
+        const a = (i * Math.PI * 2) / 12;
+        circ(ctx, Math.cos(a) * 16, Math.sin(a) * 16, 6.5, '#b45309', INK, 1.6);
+      }
+    }
+
+    // 16 物种标志性耳朵 / 鹿角 / 龙角 / 鸡冠
+    if (sp.ear === 'long') {
+      ell(ctx, -7, -21, 5, 13, sp.body, INK, 2); ell(ctx, -7, -21, 2.4, 8.5, sp.earIn, '', 0);
+      ell(ctx, 7, -21, 5, 13, sp.body, INK, 2);  ell(ctx, 7, -21, 2.4, 8.5, sp.earIn, '', 0);
+    } else if (sp.ear === 'tri') {
+      for (const ox of [-9, 9]) {
+        ctx.fillStyle = sp.body; ctx.strokeStyle = INK; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(ox - 6, -9); ctx.lineTo(ox * 1.15, -23); ctx.lineTo(ox + 6, -9); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+    } else if (sp.ear === 'flop') {
+      ell(ctx, -16, 1, 6, 11, sp.earCol, INK, 2);
+      ell(ctx, 16, 1, 6, 11, sp.earCol, INK, 2);
+    } else if (sp.ear === 'round' || sp.ear === 'koala' || sp.ear === 'monkey') {
+      const er = sp.ear === 'koala' ? 8.5 : 6.5;
+      circ(ctx, -13, -12, er, sp.earCol || sp.body, INK, 2);
+      circ(ctx, 13, -12, er, sp.earCol || sp.body, INK, 2);
+      if (sp.earIn) { circ(ctx, -13, -12, er * 0.52, sp.earIn); circ(ctx, 13, -12, er * 0.52, sp.earIn); }
+    } else if (sp.ear === 'pig') {
+      ell(ctx, -11, -13, 6, 4.5, sp.body, INK, 1.9); ell(ctx, 11, -13, 6, 4.5, sp.body, INK, 1.9);
+    } else if (sp.ear === 'giraffe') {
+      ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(-6, -12); ctx.lineTo(-8, -22); ctx.moveTo(6, -12); ctx.lineTo(8, -22); ctx.stroke();
+      circ(ctx, -8, -23, 3, '#7c2d12'); circ(ctx, 8, -23, 3, '#7c2d12');
+    } else if (sp.ear === 'elephant') {
+      ell(ctx, -19, 0, 9.5, 13, '#cbd5e1', INK, 2); ell(ctx, -19, 0, 5.2, 8, '#f9a8d4', '', 0);
+      ell(ctx, 19, 0, 9.5, 13, '#cbd5e1', INK, 2);  ell(ctx, 19, 0, 5.2, 8, '#f9a8d4', '', 0);
+    } else if (sp.ear === 'dragon') {
+      ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-7, -12); ctx.lineTo(-12, -23); ctx.moveTo(7, -12); ctx.lineTo(12, -23); ctx.stroke();
+    } else if (sp.ear === 'deer') {
+      ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-6, -12); ctx.lineTo(-11, -24); ctx.moveTo(-8, -19); ctx.lineTo(-15, -21);
+      ctx.moveTo(6, -12);  ctx.lineTo(11, -24);  ctx.moveTo(8, -19);  ctx.lineTo(15, -21);
+      ctx.stroke();
+    } else if (sp.ear === 'owl') {
+      for (const ox of [-10, 10]) {
+        ctx.fillStyle = '#7c4a21'; ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.moveTo(ox - 4, -10); ctx.lineTo(ox, -20); ctx.lineTo(ox + 4, -10); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+    } else if (sp.ear === 'chick') {
+      circ(ctx, -2, -16, 4, '#ef4444', INK, 1.5); circ(ctx, 4, -17, 4.2, '#ef4444', INK, 1.5);
+    }
+
+    // 圆润 Q 弹大头主体
+    const hr = 16.5;
+    circ(ctx, 0, 0, hr, sp.body, INK, 2.4);
+    if (sp.faceMask) ell(ctx, 0, 3, 12, 10.5, sp.faceMask, '', 0);
+    if (sp.stripes) {
+      ctx.strokeStyle = sp.stripes; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(-5, -14); ctx.lineTo(-3, -8); ctx.moveTo(0, -15); ctx.lineTo(0, -8); ctx.moveTo(5, -14); ctx.lineTo(3, -8); ctx.stroke();
+    }
+    if (sp.unicorn) {
+      ctx.fillStyle = '#fde047'; ctx.strokeStyle = '#db2777'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(-3, -13); ctx.lineTo(0, -27); ctx.lineTo(4, -13); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    if (sp.panda) {
+      ell(ctx, -6.5, -2, 5.2, 6, '#1e293b', '', 0);
+      ell(ctx, 6.5, -2, 5.2, 6, '#1e293b', '', 0);
+    }
+
+    // 粉嫩腮红
+    const cheekCol = sp.cheek || '#fda4af88';
+    circ(ctx, -10.5, 4, 3.6, cheekCol);
+    circ(ctx, 10.5, 4, 3.6, cheekCol);
+
+    // === 6 种超丰富动态微表情眼睛 + 嘴巴！ ===
+    const eyeInk = sp.panda ? '#fff' : '#1e293b';
+    const blink = Math.sin(nowSec * 2.1 + s.phase * 3) > 0.96;
+    if (mood === 'sleep') {
+      // 😴 甜甜闭眼 + 伸缩透明呼噜泡泡！
+      ctx.strokeStyle = eyeInk; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(-6, -1.5, 3.6, 0.15, Math.PI - 0.15);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(6, -1.5, 3.6, 0.15, Math.PI - 0.15);
+      ctx.stroke();
+      // 小圆嘴 + 随呼吸变大的透明鼻涕泡
+      circ(ctx, 0, 6.5, 2.2, '#f472b6');
+      const br = 4.2 + Math.sin(nowSec * 3.2 + s.phase) * 2.6;
+      circ(ctx, 4.5, 7, br, 'rgba(186, 230, 253, 0.65)', '#38bdf8', 1.4);
+      circ(ctx, 3.2, 5.5, br * 0.28, '#fff');
+    } else if (mood === 'laugh') {
+      // 😆 弯弯月牙大笑眼 + 开心张嘴大笑！
+      ctx.strokeStyle = eyeInk; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(-6, -1, 3.8, Math.PI + 0.2, -0.2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(6, -1, 3.8, Math.PI + 0.2, -0.2); ctx.stroke();
+      ctx.fillStyle = '#fb7185'; ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(0, 4.5, 5.2, 0, Math.PI); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (mood === 'starry') {
+      // 😍 旋转金色星星闪闪眼！
+      for (const ex of [-6, 6]) {
+        ctx.save(); ctx.translate(ex, -2); ctx.rotate(nowSec * 2.5);
+        txt(ctx, '★', 0, 0.5, 11, '#facc15', '#b45309');
+        ctx.restore();
+      }
+      ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(0, 5, 4.2, 0.15, Math.PI - 0.15); ctx.stroke();
+    } else if (mood === 'yummy') {
+      // 😋 俏皮眨一只眼 + 晃动吐出粉红小舌头！
+      circ(ctx, -6, -2, 3.0, eyeInk); circ(ctx, -7, -3.2, 1.1, '#fff');
+      ctx.strokeStyle = eyeInk; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(6, -1, 3.5, Math.PI + 0.2, -0.2); ctx.stroke();
+      ctx.strokeStyle = INK; ctx.lineWidth = 1.9;
+      ctx.beginPath(); ctx.arc(0, 4.5, 4.5, 0.1, Math.PI - 0.1); ctx.stroke();
+      const tw = Math.sin(nowSec * 12) * 1.4;
+      ell(ctx, 2 + tw, 9.2, 3.2, 4.2, '#fb7185', '#be123c', 1.3);
+    } else if (mood === 'wow') {
+      // 😮 亮晶晶大圆惊喜眼 + 可爱 O 型嘴！
+      for (const ex of [-6, 6]) {
+        circ(ctx, ex, -2.5, 3.9, eyeInk);
+        circ(ctx, ex - 1.2, -3.8, 1.5, '#fff');
+        circ(ctx, ex + 1.2, -1.2, 0.8, '#fff');
+      }
+      ell(ctx, 0, 7.2, 3.2, 4.0, '#fb7185', INK, 1.6);
+    } else {
+      // 😊 乖巧自然眨眼 + 温柔微笑
+      if (blink) {
+        ctx.strokeStyle = eyeInk; ctx.lineWidth = 2.1;
+        ctx.beginPath(); ctx.moveTo(-8.5, -2); ctx.lineTo(-3.5, -2); ctx.moveTo(3.5, -2); ctx.lineTo(8.5, -2); ctx.stroke();
+      } else {
+        for (const ex of [-6, 6]) {
+          circ(ctx, ex, -2, 3.1, eyeInk);
+          circ(ctx, ex - 1, -3.2, 1.2, '#fff');
+        }
+      }
+      ctx.strokeStyle = INK; ctx.lineWidth = 1.9; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(-2.2, 5.2, 2.5, 0.1, Math.PI - 0.1); ctx.stroke();
+      ctx.beginPath(); ctx.arc(2.2, 5.2, 2.5, 0.1, Math.PI - 0.1); ctx.stroke();
+    }
+
+    // 鼻子 / 鸟喙 / 猪鼻 / 象鼻
+    if (sp.pig) {
+      ell(ctx, 0, 3.5, 5.4, 3.8, '#f472b6', INK, 1.5);
+      circ(ctx, -1.8, 3.5, 1, '#9d174d'); circ(ctx, 1.8, 3.5, 1, '#9d174d');
+    } else if (sp.duck || sp.penguin || sp.chick || sp.owl) {
+      ell(ctx, 0, 3.5, 5, 3, '#f59e0b', INK, 1.5);
+    } else if (sp.elephant) {
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 4.6; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(0, 3); ctx.quadraticCurveTo(8, 12, 3, 16); ctx.stroke();
+    } else if (mood !== 'wow') {
+      circ(ctx, 0, 2.4, sp.bigNose ? 3.8 : 2.3, sp.nose || INK);
+    }
+
+    // 宠物帽子（含 6 款全新梦幻装扮！）
+    if (s.hat && s.hat !== '🪽' && s.hat !== '🦋' && s.hat !== '🌈') {
+      const hY = (s.hat === '🕶️' || s.hat === '🧣' || s.hat === '🦸') ? 2 : -18;
+      txt(ctx, s.hat, 0, hY, 16, '#fff', '');
+    }
+    if (isSwim) {
+      ell(ctx, 0, 12, 20, 7, '#ff6b81', INK, 2);
+    }
+    ctx.restore();
+
+    // 浮动小表情图标（💤 / ❤️ / 🍓 / ✨）
+    if (isSleep) {
+      const zp = (nowSec * 0.7 + s.phase) % 1;
+      ctx.globalAlpha = 1 - zp;
+      txt(ctx, '💤', s.x + 16 + zp * 8, baseY - 12 - zp * 16, 12 + zp * 4, '#38bdf8', '#1e3a8a');
+      ctx.globalAlpha = 1;
+    } else if (mood === 'laugh') {
+      txt(ctx, '❤️', s.x + 18, baseY - 14 + Math.sin(nowSec * 10) * 3, 13, '#ef4444', '');
+    } else if (mood === 'yummy') {
+      txt(ctx, s.snack || sp.fav || '🎂', s.x + 20, baseY + 2, 15, '#fff', '');
+    }
+
+    if (!opts.hideBadge) {
+      const tm = TIER_META[lv];
+      const badgeY = baseY - 32 * sc;
+      rRect(ctx, s.x - 19, badgeY - 9, 38, 18, 9, tm.bg, tm.edge, 1.8);
+      txt(ctx, `${tm.sym}${tm.num}`, s.x, badgeY + 0.5, 11.5, tm.col, '');
+    }
+    if (s.demoTag) {
+      rRect(ctx, s.x - 40, s.y + 24, 80, 20, 10, '#fffdf6', INK, 1.8);
+      txt(ctx, s.demoTag, s.x, s.y + 34, 11.5, '#3f220f', '');
+    }
+  }
+
   function drawFullBodyAnimal(ctx, s, nowSec, opts = {}) {
+    const mode = opts.mode || (typeof save !== 'undefined' ? save.animalStyle : 'body');
+    if (mode === 'head') {
+      drawHeadOnlyAnimal(ctx, s, nowSec, opts);
+      return;
+    }
     const lv = Math.max(1, Math.min(5, Math.floor(s.lv || 1)));
     const sp = SPECIES[s.icon] || SPECIES['🐰'];
     const pose = resolvePose(s);
@@ -443,6 +697,6 @@ const PARK_ANIMALS_ART = (() => {
     }
   }
 
-  return { drawFullBodyAnimal, resolvePose, SPECIES, TIER_META };
+  return { drawFullBodyAnimal, drawHeadOnlyAnimal, resolvePose, resolveHeadMood, SPECIES, TIER_META };
 })();
 if (typeof module !== 'undefined') module.exports = PARK_ANIMALS_ART;

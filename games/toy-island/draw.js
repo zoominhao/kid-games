@@ -1581,16 +1581,52 @@ function draw() {
   drawSonicPulses();
   drawRescueAnims();
 
+  const shellStyle = (typeof save !== 'undefined' && save.tankShell) || 'classic';
   for (const b of shots) {
-    const tail = shift(b, b.a, -20);
-    line(tail.x, tail.y, b.x, b.y, b.hostile ? '#f54037aa' : b.color + 'bb', b.hostile ? 7 : 10);
+    const tail = shift(b, b.a, -24);
     if (b.hostile) {
+      line(tail.x, tail.y, b.x, b.y, '#f54037aa', 7);
       circle(b.x, b.y, 8, '#ff443b', cream, 2);
-    } else {
-      circle(b.x, b.y, 13, b.color, cream, 2.5);
-      const bTxt = b.pinyinShell ? (PINYIN_SHELLS[b.pinyinShell]?.badge || '拼') : String(b.power);
-      text(bTxt, b.x, b.y + 1, 13, b.pinyinShell ? '#fff' : '#15304a', '');
+      continue;
     }
+    // 💥 8 款坦克炮弹装饰真实战场飞行特效（中心始终保留清晰数字或拼音字标！）
+    if (shellStyle === 'rainbow') {
+      ['#ef4444cc', '#facc15cc', '#38bdf8cc'].forEach((rc, ri) => {
+        const off = (ri - 1) * 5;
+        const px = -Math.sin(b.a) * off, py = Math.cos(b.a) * off;
+        line(tail.x + px, tail.y + py, b.x + px, b.y + py, rc, 5);
+      });
+      circle(b.x, b.y, 16, `hsl(${Math.floor(t * 360) % 360}, 92%, 65%)`, '#fffdf5', 2.8);
+    } else if (shellStyle === 'flame') {
+      line(tail.x, tail.y, b.x, b.y, '#ef4444cc', 13);
+      line(shift(b, b.a, -16).x, shift(b, b.a, -16).y, b.x, b.y, '#fde047dd', 7);
+      circle(b.x, b.y, 15, '#fb923c', '#fef08a', 2.8);
+    } else if (shellStyle === 'frost') {
+      line(tail.x, tail.y, b.x, b.y, '#7dd3fccc', 11);
+      circle(b.x, b.y, 16, '#bae6fd', '#0284c7', 2.8);
+      text('❄️', tail.x, tail.y, 12, '#fff', '');
+    } else if (shellStyle === 'star') {
+      line(tail.x, tail.y, b.x, b.y, '#fde047cc', 11);
+      circle(b.x, b.y, 16, '#fef08a', '#f59e0b', 2.8);
+      text('✨', tail.x, tail.y, 13, '#fde047', '');
+    } else if (shellStyle === 'candy') {
+      line(tail.x, tail.y, b.x, b.y, '#f472b6cc', 11);
+      circle(b.x, b.y, 15, '#f472b6', '#fef08a', 3);
+      circle(b.x, b.y, 11, '#38bdf8', '#fffdf5', 1.8);
+    } else if (shellStyle === 'heart') {
+      line(tail.x, tail.y, b.x, b.y, '#fb7185cc', 11);
+      circle(b.x, b.y, 15, '#fda4af', '#be123c', 2.8);
+      text('💖', tail.x, tail.y, 12, '#fff', '');
+    } else if (shellStyle === 'dragon') {
+      line(tail.x, tail.y, b.x, b.y, '#10b981cc', 13);
+      line(tail.x, tail.y, b.x, b.y, '#fde047dd', 5);
+      circle(b.x, b.y, 16, '#10b981', '#fde047', 3);
+    } else {
+      line(tail.x, tail.y, b.x, b.y, b.color + 'bb', 10);
+      circle(b.x, b.y, 13, b.color, cream, 2.5);
+    }
+    const bTxt = b.pinyinShell ? (PINYIN_SHELLS[b.pinyinShell]?.badge || '拼') : String(b.power);
+    text(bTxt, b.x, b.y + 1, 13, (b.pinyinShell || shellStyle === 'dragon' || shellStyle === 'flame') ? '#fff' : '#15304a', '');
   }
 
   for (const f of fx) {

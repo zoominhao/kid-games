@@ -24,6 +24,8 @@ const TANK_GARAGE = (() => {
     if (!save.ownedDecals.includes('none')) save.ownedDecals.push('none');
     if (!Array.isArray(save.ownedTrails)) save.ownedTrails = ['none'];
     if (!save.ownedTrails.includes('none')) save.ownedTrails.push('none');
+    if (!Array.isArray(save.ownedShells)) save.ownedShells = ['classic'];
+    if (!save.ownedShells.includes('classic')) save.ownedShells.push('classic');
 
     // 平滑迁移老存档：旧版 bumper / unicorn 顶饰自动移入车头装甲槽！
     for (const legacyFront of ['bumper', 'unicorn']) {
@@ -40,6 +42,7 @@ const TANK_GARAGE = (() => {
     if (!save.tankFront) save.tankFront = 'none';
     if (!save.tankDecal) save.tankDecal = 'none';
     if (!save.tankTrail) save.tankTrail = 'none';
+    if (!save.tankShell) save.tankShell = 'classic';
   }
 
   const SLOTS = [
@@ -49,6 +52,7 @@ const TANK_GARAGE = (() => {
     { key: 'front',  label: '车头', icon: '🛡️', pin: [386, 178], anchor: [324, 166], saveKey: 'tankFront',  ownedKey: 'ownedFronts',  list: () => TANK_FRONTS },
     { key: 'decal',  label: '贴花', icon: '🏷️', pin: [148, 212], anchor: [232, 168], saveKey: 'tankDecal',  ownedKey: 'ownedDecals',  list: () => TANK_DECALS },
     { key: 'trail',  label: '尾焰', icon: '✨', pin: [76, 180],  anchor: [158, 184], saveKey: 'tankTrail',  ownedKey: 'ownedTrails',  list: () => TANK_TRAILS },
+    { key: 'shell',  label: '炮弹', icon: '💥', pin: [410, 124], anchor: [344, 140], saveKey: 'tankShell',  ownedKey: 'ownedShells',  list: () => TANK_SHELLS },
   ];
 
   function open(api, initialSlot = 'topper') {
@@ -72,6 +76,7 @@ const TANK_GARAGE = (() => {
         front: save.tankFront || 'none',
         decal: save.tankDecal || 'none',
         trail: save.tankTrail || 'none',
+        shell: save.tankShell || 'classic',
       },
       drag: null,      // { item, x, y, moved, pid }
       mist: [],        // 喷漆/安装火花
@@ -124,6 +129,7 @@ const TANK_GARAGE = (() => {
       } else {
         AUDIO.playSfx('sfx-select', 0.72);
       }
+      if (slot.key === 'shell' || slot.key === 'barrel') fireTestShot();
     }
 
     function buyPreviewed() {
@@ -154,8 +160,16 @@ const TANK_GARAGE = (() => {
     function fireTestShot() {
       st.kick = 1;
       const barMeta = TANK_BARRELS.find((b) => b.id === st.preview.barrel) || TANK_BARRELS[0];
-      st.shells.push({ x: TANK_X + 74, y: TANK_Y - 26, vx: 420, col: barMeta.tip || '#fde047', barrel: barMeta.id });
-      spawnSparks(TANK_X + 76, TANK_Y - 26, barMeta.tip || '#fde047', 10);
+      const shMeta = TANK_SHELLS.find((s) => s.id === st.preview.shell) || TANK_SHELLS[0];
+      st.shells.push({
+        x: TANK_X + 74, y: TANK_Y - 26, vx: 400,
+        col: shMeta.id !== 'classic' ? shMeta.col : (barMeta.tip || '#fde047'),
+        trail: shMeta.trail || '#f59e0b',
+        shellId: shMeta.id,
+        barrel: barMeta.id,
+        age: 0,
+      });
+      spawnSparks(TANK_X + 76, TANK_Y - 26, shMeta.col || barMeta.tip || '#fde047', 12);
       AUDIO.playSfx('sfx-shoot', 0.75);
     }
 
@@ -383,14 +397,45 @@ const TANK_GARAGE = (() => {
       txt(g, '点我试射', 0, 46, 11, '#fef08a', '#0f172a');
       g.restore();
 
-      // 试射炮弹动画
+      // 试射炮弹动画（实时展示 8 款炮弹装饰专属外形与尾迹！）
       for (const sh of st.shells) {
         sh.x += sh.vx * dt;
-        circ(g, sh.x, sh.y, 8, sh.col, '#4f2a10', 2);
+        sh.age = (sh.age || 0) + dt;
+        const sid = sh.shellId || 'classic';
+        // 尾焰拖尾
+        if (sid === 'rainbow') {
+          ['#ef4444', '#facc15', '#4ade80', '#38bdf8', '#c084fc'].forEach((rc, ri) => {
+            rRect(g, sh.x - 42, sh.y - 8 + ri * 3.5, 36, 3.2, 2, rc);
+          });
+        } else {
+          rRect(g, sh.x - 36, sh.y - 5, 34, 10, 5, sh.trail + 'bb');
+        }
+        if (sid === 'star') {
+          circ(g, sh.x, sh.y, 12, '#fef08a', '#b45309', 2);
+          txt(g, '⭐', sh.x, sh.y + 1, 16, '#fff', '');
+        } else if (sid === 'candy') {
+          circ(g, sh.x, sh.y, 12, '#f472b6', '#4f2a10', 2.2);
+          circ(g, sh.x, sh.y, 6, '#38bdf8', '#fef08a', 2);
+        } else if (sid === 'heart') {
+          circ(g, sh.x, sh.y, 11, '#fda4af', '#be123c', 2);
+          txt(g, '💖', sh.x, sh.y + 1, 15, '#fff', '');
+        } else if (sid === 'flame') {
+          circ(g, sh.x - 6, sh.y, 11, '#ef4444cc');
+          circ(g, sh.x, sh.y, 11, '#fb923c', '#7c2d12', 2);
+          circ(g, sh.x + 2, sh.y, 5, '#fef08a');
+        } else if (sid === 'frost') {
+          circ(g, sh.x, sh.y, 12, '#bae6fd', '#0284c7', 2.2);
+          txt(g, '❄️', sh.x, sh.y + 1, 15, '#fff', '');
+        } else if (sid === 'dragon') {
+          circ(g, sh.x, sh.y, 13, '#10b981', '#fde047', 2.6);
+          txt(g, '🐉', sh.x, sh.y + 1, 15, '#fff', '');
+        } else {
+          circ(g, sh.x, sh.y, 10, sh.col, '#4f2a10', 2);
+        }
         if (sh.x >= TARGET_X - 24) {
           sh.done = true;
           st.targetWob = 1;
-          spawnSparks(TARGET_X - 8, TARGET_Y, sh.col, 16);
+          spawnSparks(TARGET_X - 8, TARGET_Y, sh.col, 18);
           AUDIO.playSfx('sfx-hit', 0.8);
         }
       }

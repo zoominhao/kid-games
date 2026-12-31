@@ -439,6 +439,41 @@
       <rect x="27" y="30" width="13" height="5" rx="2" fill="#67e8f9"/>
       <path d="M12 52 Q24 48 36 52 Q46 55 54 51" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/>
     `,
+    'car-1': `
+      <circle cx="32" cy="32" r="26" fill="#fef3c7" stroke="#d97706" stroke-width="2.5"/>
+      <path d="M10 38 L15 28 L31 24 L45 29 L54 35 L52 43 L12 43 Z" fill="#f59e0b" stroke="#78350f" stroke-width="2.4" stroke-linejoin="round"/>
+      <polygon points="22,28 31,25 40,29 22,30" fill="#bae6fd" stroke="#0c4a6e" stroke-width="1.6"/>
+      <rect x="16" y="34" width="32" height="3.5" rx="1.5" fill="#fef08a"/>
+      <circle cx="20" cy="44" r="5.5" fill="#1e293b" stroke="#fde047" stroke-width="2"/>
+      <circle cx="44" cy="44" r="5.5" fill="#1e293b" stroke="#fde047" stroke-width="2"/>
+    `,
+    'car-2': `
+      <circle cx="32" cy="32" r="26" fill="#fdf2f8" stroke="#db2777" stroke-width="2.5"/>
+      <rect x="11" y="18" width="42" height="25" rx="6" fill="#ec4899" stroke="#831843" stroke-width="2.4"/>
+      <rect x="13" y="29" width="38" height="4" fill="#fde047"/>
+      <rect x="15" y="21" width="9" height="6.5" rx="2" fill="#bae6fd"/><rect x="27" y="21" width="9" height="6.5" rx="2" fill="#bae6fd"/><rect x="39" y="21" width="10" height="6.5" rx="2" fill="#bae6fd"/>
+      <rect x="15" y="34" width="9" height="6" rx="2" fill="#e0f2fe"/><rect x="27" y="34" width="9" height="6" rx="2" fill="#e0f2fe"/>
+      <circle cx="20" cy="45" r="5.2" fill="#1e293b" stroke="#fde047" stroke-width="2"/>
+      <circle cx="44" cy="45" r="5.2" fill="#1e293b" stroke="#fde047" stroke-width="2"/>
+    `,
+    'heli-1': `
+      <circle cx="32" cy="32" r="26" fill="#fef9c3" stroke="#ca8a04" stroke-width="2.5"/>
+      <line x1="12" y1="18" x2="52" y2="18" stroke="#78350f" stroke-width="3.6" stroke-linecap="round"/>
+      <line x1="32" y1="18" x2="32" y2="25" stroke="#78350f" stroke-width="3"/>
+      <path d="M18 35 C18 25 28 24 38 25 C46 26 48 33 46 39 L20 39 Z" fill="#f59e0b" stroke="#78350f" stroke-width="2.4"/>
+      <path d="M32 26 C40 26 44 29 44 35 L32 35 Z" fill="#bae6fd" stroke="#0c4a6e" stroke-width="1.8"/>
+      <line x1="19" y1="32" x2="9" y2="29" stroke="#b45309" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="9" cy="29" r="3.5" fill="#fde047" stroke="#78350f" stroke-width="1.6"/>
+      <line x1="18" y1="45" x2="46" y2="45" stroke="#78350f" stroke-width="3" stroke-linecap="round"/>
+      <line x1="25" y1="39" x2="24" y2="45" stroke="#78350f" stroke-width="2.4"/><line x1="39" y1="39" x2="40" y2="45" stroke="#78350f" stroke-width="2.4"/>
+    `,
+    'heli-2': `
+      <circle cx="32" cy="32" r="26" fill="#0f172a" stroke="#38bdf8" stroke-width="2.5"/>
+      <path d="M22 30 A10 10 0 0 1 42 30 Z" fill="#bae6fd" stroke="#38bdf8" stroke-width="2.2"/>
+      <ellipse cx="32" cy="34" rx="22" ry="8.5" fill="#c084fc" stroke="#fde047" stroke-width="2.5"/>
+      <circle cx="19" cy="34" r="2.6" fill="#fde047"/><circle cx="32" cy="36" r="3" fill="#38bdf8"/><circle cx="45" cy="34" r="2.6" fill="#f472b6"/>
+      <polygon points="24,42 40,42 45,52 19,52" fill="#38bdf8" opacity="0.45"/>
+    `,
 
     // ================= 🌤️ 10 种梦幻天气图标 =================
     'weather-sunny': `<circle cx="32" cy="32" r="26" fill="#fef9c3" stroke="#eab308" stroke-width="2.5"/><circle cx="32" cy="32" r="12" fill="#facc15" stroke="#b45309" stroke-width="2.4"/><g stroke="#f59e0b" stroke-width="3.2" stroke-linecap="round"><line x1="32" y1="10" x2="32" y2="15"/><line x1="32" y1="49" x2="32" y2="54"/><line x1="10" y1="32" x2="15" y2="32"/><line x1="49" y1="32" x2="54" y2="32"/><line x1="16" y1="16" x2="20" y2="20"/><line x1="44" y1="44" x2="48" y2="48"/><line x1="48" y1="16" x2="44" y2="20"/><line x1="20" y1="44" x2="16" y2="48"/></g>`,

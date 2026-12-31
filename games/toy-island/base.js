@@ -1,14 +1,19 @@
-// 活态可拖动探索「三岛连海 · 小动物乐园群岛」(3200×1560 跨海大桥 + 可开船轮渡)
-// - 主岛（动物乐园与9座建筑）← 🌉跨海彩虹悬索大桥 → 东岛（🧁英语糖果屋 + 🎡拼音风车工坊）
-// - 主岛东南码头 ← ⛵可点击开船过海轮渡 → 东南竹林仙岛（🏮竹林古诗茶亭）
+// 活态可拖动探索「四岛连海 · 海陆空三栖小动物乐园群岛」(3200×2260 跨海汽车桥 + 游船轮渡 + 直升机空岛)
+// - 主岛（动物乐园与9座建筑）← 🚗跨海汽车大桥 → 东岛（🧁英语糖果屋 + 🎡拼音风车工坊）
+// - 主岛东南码头 ← ⛵可升级游船轮渡 → 东南竹林仙岛（🏮竹林古诗茶亭）
+// - 主岛南岸 H 停机坪 ← 🚁可升级直升飞机 → 正南第四座独立空岛（100% 留白自由建造岛！）
 
 const BASE_PARK = (() => {
-  const PW = 3200, PH = 1560;     // 三岛连海超大群岛世界尺寸
+  const PW = 3200, PH = 2260;     // 四岛连海超大群岛世界尺寸
   const VW = 1100, VH = 660;      // 视口画布逻辑尺寸（2x Retina 渲染）
   const TANK_X = 1100, TANK_Y = 1045;
   const BRIDGE_X1 = 1945, BRIDGE_X2 = 2325, BRIDGE_Y = 560;
+  const CAR_STOP_A = { x: 1930, y: 560 };
+  const CAR_STOP_B = { x: 2345, y: 560 };
   const FERRY_DOCK_A = { x: 1905, y: 1060 };
   const FERRY_DOCK_B = { x: 2335, y: 1185 };
+  const HELI_PAD_A = { x: 1100, y: 1110 };
+  const HELI_PAD_B = { x: 1100, y: 1565 };
 
   // 岛上自带互动设施、3 大花钱小铺与 3 座跨海游学实体馆（零底栏按钮！）
   const PROPS = {
@@ -63,9 +68,13 @@ const BASE_PARK = (() => {
     return { x: f.ax, y: f.ay, ang: f.ang };
   }
 
-  // ⛵ 可驾乘跨海轮渡小船状态（side: 'main' | 'poem'，点击即吹笛开船划出尾浪渡海！）
+  // ⛵ 海路：跨海轮渡小船（主岛 ⇄ 东南古诗岛）
   const ferry = { side: 'main', sailing: false, from: 'main', to: 'poem', t: 0, dur: 2.1, x: FERRY_DOCK_A.x, y: FERRY_DOCK_A.y, dir: 1 };
-  let camGlide = null; // 点彩虹大桥时镜头自动平滑滑行过桥 { tx, ty, age, dur, sx, sy }
+  // 🚗 陆路：跨海大桥汽车（主岛 ⇄ 东侧糖果英语/拼音岛）
+  const crossCar = { side: 'main', driving: false, from: 'main', to: 'east', t: 0, dur: 2.15, x: CAR_STOP_A.x, y: CAR_STOP_A.y, dir: 1 };
+  // 🚁 空路：跨海直升飞机（主岛南岸 H 停机坪 ⇄ 第四座独立纯空梦想岛）
+  const heli = { side: 'main', flying: false, from: 'main', to: 'sky', t: 0, dur: 2.25, x: HELI_PAD_A.x, y: HELI_PAD_A.y, alt: 0, dir: 1 };
+  let camGlide = null;
 
   let rafId = 0;
   let parkCanvas = null;
@@ -143,20 +152,18 @@ const BASE_PARK = (() => {
     camY = clamp(camY, 0, Math.max(0, PH - VH / z));
   }
 
-  // 三岛陆地与跨海彩虹桥面物理边界（严禁小动物踏进海面或睡在海里！）
+  // 四岛陆地物理边界（严禁小动物踏进海峡或睡在海里！过海全靠汽车/游船/直升机！）
   function islandOfPoint(x, y) {
     const inLake = Math.pow((x - 1480) / 150, 2) + Math.pow((y - 560) / 86, 2) <= 1;
     if (x >= 230 && x <= 1945 && y >= 185 && y <= 1095 && !inLake) return 'main';
     if (Math.pow((x - 2650) / 345, 2) + Math.pow((y - 560) / 265, 2) <= 1) return 'east';
     if (Math.pow((x - 2640) / 320, 2) + Math.pow((y - 1210) / 185, 2) <= 1) return 'poem';
+    if (Math.pow((x - 1100) / 730, 2) + Math.pow((y - 1810) / 250, 2) <= 1) return 'sky';
     return null;
   }
 
   function isWalkableLand(x, y) {
-    if (islandOfPoint(x, y)) return true;
-    // 允许沿跨海彩虹大桥桥面行走往返主岛 ↔ 东岛
-    if (x >= BRIDGE_X1 - 24 && x <= BRIDGE_X2 + 24 && Math.abs(y - BRIDGE_Y) <= 22) return true;
-    return false;
+    return Boolean(islandOfPoint(x, y));
   }
 
   function pickMeadowSpot(island = 'main') {
@@ -164,11 +171,13 @@ const BASE_PARK = (() => {
       ? [[2480, 580], [2640, 480], [2740, 520], [2600, 680], [2820, 470]]
       : island === 'poem'
         ? [[2470, 1180], [2580, 1280], [2740, 1120], [2830, 1260], [2540, 1110]]
-        : [
-            [720, 720], [980, 680], [1220, 680], [960, 890], [1240, 890],
-            [620, 560], [880, 440], [1320, 460], [1620, 540], [1640, 820],
-            [540, 740], [1100, 430], [1380, 640], [1360, 960],
-          ];
+        : island === 'sky'
+          ? [[720, 1760], [920, 1840], [1100, 1820], [1290, 1840], [1480, 1760], [860, 1700], [1340, 1700]]
+          : [
+              [720, 720], [980, 680], [1220, 680], [960, 890], [1240, 890],
+              [620, 560], [880, 440], [1320, 460], [1620, 540], [1640, 820],
+              [540, 740], [1100, 430], [1380, 640], [1360, 960],
+            ];
     const [bx, by] = pool[Math.floor(Math.random() * pool.length)];
     for (let tries = 0; tries < 8; tries++) {
       const cx = bx + (Math.random() - 0.5) * 90;
@@ -400,6 +409,17 @@ const BASE_PARK = (() => {
     ctx.closePath();
   }
 
+  // 🏝️ 第四座独立纯空梦想岛（主岛正南隔海相望，100% 留白超大草坪，只靠直升飞机往返！）
+  function traceSkyEmptyIsland(ctx, dy = 0) {
+    ctx.beginPath();
+    ctx.moveTo(395, 1615 + dy);
+    ctx.bezierCurveTo(640, 1475 + dy, 1560, 1475 + dy, 1805, 1615 + dy);
+    ctx.bezierCurveTo(1975, 1715 + dy, 1965, 1955 + dy, 1785, 2055 + dy);
+    ctx.bezierCurveTo(1525, 2180 + dy, 675, 2180 + dy, 415, 2055 + dy);
+    ctx.bezierCurveTo(235, 1955 + dy, 225, 1715 + dy, 395, 1615 + dy);
+    ctx.closePath();
+  }
+
   // 🌉 跨海彩虹悬索大桥（连接主岛东岸 ↔ 东侧糖果英语/拼音风车岛，支持直接点桥滑行过海！）
   function drawCrossSeaBridge(ctx, nowSec) {
     ctx.save();
@@ -555,6 +575,203 @@ const BASE_PARK = (() => {
     AUDIO.playTrainWhistle();
     const crewMsg = candidates.length ? `带着 ${candidates.map((c) => c.icon).join('')} ` : '';
     notify(ferry.to === 'poem' ? `⛵ 鸣笛起航！${crewMsg}驶向【竹林古诗仙岛】…` : `⛵ 鸣笛返航！${crewMsg}驶回【动物乐园主岛】…`);
+  }
+
+  // 🚗 绘制跨海汽车（3 档：复古甲壳虫 / 黄金敞篷跑车 / 彩虹双层梦想巴士）
+  function drawCrossSeaCar(ctx, nowSec) {
+    const cTier = Math.max(0, Math.min(2, Number(save.carTier) || 0));
+    const tierMeta = CAR_TIERS[cTier] || CAR_TIERS[0];
+    ctx.save();
+    const bounce = crossCar.driving ? Math.sin(nowSec * 24) * 2 : Math.sin(nowSec * 3.2) * 0.8;
+    if (crossCar.driving) {
+      // 疾驰尾流
+      const trailCol = cTier === 2 ? 'rgba(244, 114, 182, 0.7)' : cTier === 1 ? 'rgba(253, 224, 71, 0.75)' : 'rgba(255, 255, 255, 0.65)';
+      ctx.strokeStyle = trailCol; ctx.lineWidth = cTier === 2 ? 7 : 4.5;
+      ctx.beginPath();
+      ctx.moveTo(crossCar.x - crossCar.dir * 28, crossCar.y + 4);
+      ctx.lineTo(crossCar.x - crossCar.dir * 72, crossCar.y + 4);
+      ctx.stroke();
+    }
+    ctx.translate(crossCar.x, crossCar.y + bounce);
+    ctx.scale(crossCar.dir, 1);
+    circ(ctx, 0, 14, cTier === 2 ? 36 : 28, 'rgba(15, 23, 42, 0.22)');
+    if (cTier === 2) {
+      // 🚌 彩虹双层梦想巴士
+      rRect(ctx, -38, -28, 76, 38, 9, '#ec4899', '#831843', 2.8);
+      rRect(ctx, -35, -11, 70, 6, 2, '#fde047');
+      for (let wx = -28; wx <= 16; wx += 20) {
+        rRect(ctx, wx, -24, 15, 10, 3, '#bae6fd', '#0c4a6e', 1.6);
+        rRect(ctx, wx, -3, 15, 9, 3, '#e0f2fe', '#0c4a6e', 1.5);
+      }
+      circ(ctx, -22, 11, 8.5, '#1e293b', '#fde047', 2.4);
+      circ(ctx, 22, 11, 8.5, '#1e293b', '#fde047', 2.4);
+    } else if (cTier === 1) {
+      // 🏎️ 黄金敞篷跑车
+      ctx.fillStyle = '#f59e0b'; ctx.strokeStyle = '#78350f'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(-36, 8); ctx.lineTo(-30, -9); ctx.lineTo(2, -14); ctx.lineTo(24, -6); ctx.lineTo(38, 0); ctx.lineTo(35, 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+      rRect(ctx, -24, -2, 48, 5, 2, '#fef08a');
+      ctx.fillStyle = '#bae6fd'; ctx.strokeStyle = '#0c4a6e'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(-12, -9); ctx.lineTo(2, -13); ctx.lineTo(14, -7); ctx.lineTo(-10, -7); ctx.closePath(); ctx.fill(); ctx.stroke();
+      circ(ctx, -20, 10, 8, '#1e293b', '#fde047', 2.3);
+      circ(ctx, 21, 10, 8, '#1e293b', '#fde047', 2.3);
+    } else {
+      // 🚗 复古小红甲壳虫车
+      rRect(ctx, -28, -5, 56, 16, 7, '#ef4444', '#7f1d1d', 2.6);
+      ctx.fillStyle = '#f87171'; ctx.strokeStyle = '#7f1d1d'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(-2, -5, 17, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#bae6fd';
+      ctx.beginPath(); ctx.arc(-1, -6, 11, Math.PI, 0); ctx.closePath(); ctx.fill();
+      circ(ctx, -16, 11, 7.5, '#1e293b', '#fffdf6', 2);
+      circ(ctx, 16, 11, 7.5, '#1e293b', '#fffdf6', 2);
+    }
+    ctx.restore();
+    if (!crossCar.driving) {
+      rRect(ctx, crossCar.x - 54, crossCar.y - 48, 108, 22, 10, '#fffbebee', '#4f2a10', 2);
+      txt(ctx, `🚗 开${tierMeta.name.slice(0, 4)}过桥`, crossCar.x, crossCar.y - 36.5, 10.8, '#7c2d12', '');
+    }
+  }
+
+  function launchCarTrip() {
+    if (crossCar.driving) return;
+    const cTier = Math.max(0, Math.min(2, Number(save.carTier) || 0));
+    const tierMeta = CAR_TIERS[cTier] || CAR_TIERS[0];
+    crossCar.from = crossCar.side;
+    crossCar.to = crossCar.side === 'main' ? 'east' : 'main';
+    crossCar.dir = crossCar.to === 'east' ? 1 : -1;
+    crossCar.dur = tierMeta.dur;
+    crossCar.driving = true;
+    crossCar.t = 0;
+
+    const stopPos = crossCar.from === 'main' ? CAR_STOP_A : CAR_STOP_B;
+    const candidates = sprites
+      .filter((s) => !s.activity && (islandOfPoint(s.x, s.y) === crossCar.from || Math.hypot(s.x - stopPos.x, s.y - stopPos.y) < 380))
+      .sort((a, b) => (a === ledSprite ? -1 : b === ledSprite ? 1 : Math.hypot(a.x - stopPos.x, a.y - stopPos.y) - Math.hypot(b.x - stopPos.x, b.y - stopPos.y)))
+      .slice(0, tierMeta.cap);
+    candidates.forEach((s, seatIdx) => {
+      if (ledSprite === s) ledSprite = null;
+      s.activity = { kind: 'car', seatIdx };
+      s.pose = 'wave';
+      s.poseTimer = crossCar.dur + 0.5;
+      s.wait = 0; s.hop = 0.5;
+      spawnConfetti(s.x, s.y, 8);
+    });
+    AUDIO.playSfx('sfx-coin', 0.8);
+    const crewMsg = candidates.length ? `载着 ${candidates.map((c) => c.icon).join('')} ` : '';
+    notify(crossCar.to === 'east' ? `🚗 嘀嘀！${tierMeta.name} ${crewMsg}疾驰过桥前往【糖果英语 & 拼音岛】…` : `🚗 嘀嘀！${tierMeta.name} ${crewMsg}开回【动物乐园主岛】…`);
+  }
+
+  // 🚁 绘制双 H 停机坪 + 跨海直升飞机（3 档：红白直升机 / 黄金皇家直升机 / 银河星际飞碟舰）
+  function drawHeliPads(ctx, nowSec) {
+    ctx.save();
+    // 空中虚线航线
+    ctx.setLineDash([10, 10]);
+    ctx.strokeStyle = 'rgba(254, 240, 138, 0.58)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(HELI_PAD_A.x, HELI_PAD_A.y);
+    ctx.lineTo(HELI_PAD_B.x, HELI_PAD_B.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    for (const [pad, lbl] of [[HELI_PAD_A, '🚁 飞去第四空岛'], [HELI_PAD_B, '🚁 飞回主岛']]) {
+      circ(ctx, pad.x, pad.y, 44, '#475569', '#1e293b', 3);
+      circ(ctx, pad.x, pad.y, 35, '#64748b', '#fde047', 2.8);
+      txt(ctx, 'H', pad.x, pad.y + 1, 28, '#fef08a', '#1e293b');
+      rRect(ctx, pad.x - 58, pad.y + 42, 116, 22, 10, '#fffbebee', '#4f2a10', 2);
+      txt(ctx, lbl, pad.x, pad.y + 53.5, 11, '#7c2d12', '');
+    }
+    ctx.restore();
+  }
+
+  function drawCrossSeaHeli(ctx, nowSec) {
+    const hTier = Math.max(0, Math.min(2, Number(save.heliTier) || 0));
+    const tierMeta = HELI_TIERS[hTier] || HELI_TIERS[0];
+    const alt = heli.alt || 0;
+    const sc = 1 + alt * 0.28;
+    const hy = heli.y - alt * 54 + Math.sin(nowSec * (heli.flying ? 12 : 3.5)) * (heli.flying ? 3 : 1.5);
+    ctx.save();
+    // 地面/海面投影（起飞后投影缩小偏移，瞬间有凌空立体感！）
+    circ(ctx, heli.x + alt * 26, heli.y + 20, Math.max(14, 34 - alt * 12), `rgba(15, 23, 42, ${0.28 - alt * 0.12})`);
+    ctx.translate(heli.x, hy);
+    ctx.scale(sc, sc);
+
+    if (hTier === 2) {
+      // 🛸 银河星际飞碟舰（七彩极光光柱 + 紫金飞碟盘 + 跑马彩灯）
+      if (heli.flying) {
+        const hue = (nowSec * 120) % 360;
+        ctx.fillStyle = `hsla(${hue}, 95%, 68%, 0.35)`;
+        ctx.beginPath(); ctx.moveTo(-22, 10); ctx.lineTo(22, 10); ctx.lineTo(34, 48); ctx.lineTo(-34, 48); ctx.closePath(); ctx.fill();
+      }
+      ctx.fillStyle = '#bae6fd'; ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(0, -4, 18, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#a855f7'; ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.8;
+      ctx.beginPath(); ctx.ellipse(0, 3, 40, 14, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      for (let i = -2; i <= 2; i++) {
+        const cols = ['#fde047', '#38bdf8', '#f472b6', '#4ade80', '#fb923c'];
+        circ(ctx, i * 14, 4, 3.6, cols[(i + 2 + Math.floor(nowSec * 8)) % 5], '#fff', 1);
+      }
+    } else {
+      const bodyCol = hTier === 1 ? '#f59e0b' : '#ef4444';
+      const trimCol = hTier === 1 ? '#fef08a' : '#fffdf6';
+      const edgeCol = hTier === 1 ? '#78350f' : '#7f1d1d';
+      // 尾梁 + 尾桨
+      ctx.strokeStyle = bodyCol; ctx.lineWidth = 6.5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-16, -2); ctx.lineTo(-42, -9); ctx.stroke();
+      circ(ctx, -43, -9, 6, trimCol, edgeCol, 1.8);
+      // 起落滑撬
+      ctx.strokeStyle = '#334155'; ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.moveTo(-22, 20); ctx.lineTo(24, 20);
+      ctx.moveTo(-10, 12); ctx.lineTo(-12, 20); ctx.moveTo(12, 12); ctx.lineTo(14, 20); ctx.stroke();
+      // 主机身 + 玻璃驾驶舱
+      rRect(ctx, -20, -14, 46, 26, 12, bodyCol, edgeCol, 2.6);
+      rRect(ctx, 2, -11, 20, 15, 7, '#bae6fd', '#0c4a6e', 2);
+      rRect(ctx, -15, 1, 24, 5, 2, trimCol);
+      // 高速旋转顶部主旋翼
+      const rotorW = heli.flying ? 32 + Math.sin(nowSec * 48) * 16 : 36;
+      ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(0, -23); ctx.stroke();
+      ctx.strokeStyle = hTier === 1 ? '#fde047' : '#334155'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(-rotorW, -23); ctx.lineTo(rotorW, -23); ctx.stroke();
+      if (heli.flying) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.48)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(0, -23, 44, 7, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+    ctx.restore();
+    if (!heli.flying) {
+      rRect(ctx, heli.x - 58, hy - 52, 116, 22, 10, '#fffbebee', '#4f2a10', 2);
+      txt(ctx, `🚁 乘${tierMeta.name.slice(0, 5)}`, heli.x, hy - 40.5, 10.8, '#7c2d12', '');
+    }
+  }
+
+  function launchHeliTrip() {
+    if (heli.flying) return;
+    const hTier = Math.max(0, Math.min(2, Number(save.heliTier) || 0));
+    const tierMeta = HELI_TIERS[hTier] || HELI_TIERS[0];
+    heli.from = heli.side;
+    heli.to = heli.side === 'main' ? 'sky' : 'main';
+    heli.dir = heli.to === 'sky' ? 1 : -1;
+    heli.dur = tierMeta.dur;
+    heli.flying = true;
+    heli.t = 0;
+    heli.alt = 0;
+
+    const padPos = heli.from === 'main' ? HELI_PAD_A : HELI_PAD_B;
+    const candidates = sprites
+      .filter((s) => !s.activity && (islandOfPoint(s.x, s.y) === heli.from || Math.hypot(s.x - padPos.x, s.y - padPos.y) < 420))
+      .sort((a, b) => (a === ledSprite ? -1 : b === ledSprite ? 1 : Math.hypot(a.x - padPos.x, a.y - padPos.y) - Math.hypot(b.x - padPos.x, b.y - padPos.y)))
+      .slice(0, tierMeta.cap);
+    candidates.forEach((s, seatIdx) => {
+      if (ledSprite === s) ledSprite = null;
+      s.activity = { kind: 'heli', seatIdx };
+      s.pose = 'wave';
+      s.poseTimer = heli.dur + 0.5;
+      s.wait = 0; s.hop = 0.55;
+      spawnConfetti(s.x, s.y, 10);
+    });
+    AUDIO.playSfx('sfx-win', 0.85);
+    const crewMsg = candidates.length ? `载着 ${candidates.map((c) => c.icon).join('')} ` : '';
+    notify(heli.to === 'sky' ? `🚁 旋翼轰鸣起飞！${tierMeta.name} ${crewMsg}飞往【第四座独立自由空岛】…` : `🚁 返航起飞！${tierMeta.name} ${crewMsg}飞回【动物乐园主岛】…`);
   }
 
   // 绘制岛上 4 处自带免费互动设施（图鉴木牌 / 野餐餐篮亭 / 喷泉泡泡机 / 码头魔法分类火车站）+ 进化祭坛
@@ -1894,32 +2111,38 @@ const BASE_PARK = (() => {
   }
 
   function drawMinimap(ctx) {
-    const mw = 178, mh = 90;
+    const mw = 178, mh = 114;
     const mx = VW - mw - 14, my = 12;
     ctx.save();
     rRect(ctx, mx, my, mw, mh, 12, 'rgba(30, 114, 145, 0.88)', '#4f2a10', 2.5);
-    // 三座岛屿简缩轮廓
+    // 四座岛屿简缩轮廓（主岛 + 东糖果拼音岛 + 东南古诗岛 + 正南独立空岛）
     ctx.fillStyle = '#88d26c';
     ctx.beginPath(); ctx.ellipse(mx + (1080 / PW) * mw, my + (640 / PH) * mh, (940 / PW) * mw, (530 / PH) * mh, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#a7f3d0';
     ctx.beginPath(); ctx.ellipse(mx + (2650 / PW) * mw, my + (560 / PH) * mh, (380 / PW) * mw, (300 / PH) * mh, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#86efac';
     ctx.beginPath(); ctx.ellipse(mx + (2640 / PW) * mw, my + (1210 / PH) * mh, (360 / PW) * mw, (220 / PH) * mh, 0, 0, Math.PI * 2); ctx.fill();
-    // 跨海彩虹大桥金线 + 轮渡虚线航道
+    ctx.fillStyle = '#bef264';
+    ctx.beginPath(); ctx.ellipse(mx + (1100 / PW) * mw, my + (1810 / PH) * mh, (760 / PW) * mw, (285 / PH) * mh, 0, 0, Math.PI * 2); ctx.fill();
+    // 🚗 跨海大桥金线 + ⛵ 轮渡虚线 + 🚁 直升机航线
     ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(mx + (BRIDGE_X1 / PW) * mw, my + (BRIDGE_Y / PH) * mh); ctx.lineTo(mx + (BRIDGE_X2 / PW) * mw, my + (BRIDGE_Y / PH) * mh); ctx.stroke();
     ctx.setLineDash([3, 3]); ctx.strokeStyle = '#fffdf5'; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.moveTo(mx + (FERRY_DOCK_A.x / PW) * mw, my + (FERRY_DOCK_A.y / PH) * mh); ctx.lineTo(mx + (FERRY_DOCK_B.x / PW) * mw, my + (FERRY_DOCK_B.y / PH) * mh); ctx.stroke();
+    ctx.strokeStyle = '#fef08a';
+    ctx.beginPath(); ctx.moveTo(mx + (HELI_PAD_A.x / PW) * mw, my + (HELI_PAD_A.y / PH) * mh); ctx.lineTo(mx + (HELI_PAD_B.x / PW) * mw, my + (HELI_PAD_B.y / PH) * mh); ctx.stroke();
     ctx.setLineDash([]);
-    // 建筑点位（已建金色、未建灰白）+ 3 座新游学馆（亮粉色）+ 实时小船白点
+    // 建筑点位 + 3 座游学馆 + 海陆空三栖实时载具点（蓝船/橙车/红机）
     for (const b of BASE_BUILDINGS) {
-      circ(ctx, mx + (b.x / PW) * mw, my + (b.y / PH) * mh, 3.0, save.homes.includes(b.id) ? '#ffdf49' : '#ffffffaa', '#4f2a10', 0.9);
+      circ(ctx, mx + (b.x / PW) * mw, my + (b.y / PH) * mh, 2.8, save.homes.includes(b.id) ? '#ffdf49' : '#ffffffaa', '#4f2a10', 0.9);
     }
     for (const key of ['english', 'pylab', 'poemtea']) {
       const pr = PROPS[key];
-      circ(ctx, mx + (pr.x / PW) * mw, my + (pr.y / PH) * mh, 3.8, '#f472b6', '#fffdf6', 1.3);
+      circ(ctx, mx + (pr.x / PW) * mw, my + (pr.y / PH) * mh, 3.5, '#f472b6', '#fffdf6', 1.2);
     }
     circ(ctx, mx + (ferry.x / PW) * mw, my + (ferry.y / PH) * mh, 3.2, '#38bdf8', '#fff', 1.2);
+    circ(ctx, mx + (crossCar.x / PW) * mw, my + (crossCar.y / PH) * mh, 3.2, '#fb923c', '#fff', 1.2);
+    circ(ctx, mx + (heli.x / PW) * mw, my + (heli.y / PH) * mh, 3.4, '#ef4444', '#fef08a', 1.3);
     // 当前视野白框
     const vx = mx + (camX / PW) * mw;
     const vy = my + (camY / PH) * mh;
@@ -1974,6 +2197,66 @@ const BASE_PARK = (() => {
         AUDIO.playSfx('sfx-coin', 0.8);
         if (ferry.side === 'poem') notify('🏮 靠岸啦！欢迎登上【竹林古诗仙岛】，点茶亭对诗吧！');
       }
+    } else if (crossCar.driving) {
+      crossCar.t += dt;
+      const k = clamp(crossCar.t / crossCar.dur, 0, 1);
+      const ease = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      const a = crossCar.from === 'main' ? CAR_STOP_A : CAR_STOP_B;
+      const b = crossCar.to === 'east' ? CAR_STOP_B : CAR_STOP_A;
+      crossCar.x = a.x + (b.x - a.x) * ease;
+      crossCar.y = BRIDGE_Y;
+      camX = clamp(crossCar.x - VW / 2 + crossCar.dir * 120, 0, PW - VW);
+      camY = clamp(crossCar.y - VH / 2, 0, PH - VH);
+      if (k >= 1) {
+        crossCar.driving = false;
+        crossCar.side = crossCar.to;
+        const riders = sprites.filter((s) => s.activity?.kind === 'car');
+        riders.forEach((s) => {
+          s.activity = null;
+          const landPt = pickMeadowSpot(crossCar.side);
+          const shoreX = crossCar.side === 'east' ? 2420 : 1850;
+          s.x = shoreX + (Math.random() - 0.5) * 44;
+          s.y = BRIDGE_Y + (Math.random() - 0.5) * 56;
+          s.tx = landPt.x; s.ty = landPt.y;
+          s.hop = 0.6; s.wait = 0; s.pose = 'cheer'; s.poseTimer = 1.0;
+          spawnConfetti(s.x, s.y, 10);
+          spawnGlyph(s.x, s.y - 18, '🚗 下车啦!');
+        });
+        spawnConfetti(crossCar.x, crossCar.y - 16, 22);
+        AUDIO.playSfx('sfx-coin', 0.8);
+        notify(crossCar.side === 'east' ? '🚗 抵达【糖果英语 & 拼音风车岛】！' : '🚗 回到【动物乐园主岛】！');
+      }
+    } else if (heli.flying) {
+      heli.t += dt;
+      const k = clamp(heli.t / heli.dur, 0, 1);
+      const ease = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      const a = heli.from === 'main' ? HELI_PAD_A : HELI_PAD_B;
+      const b = heli.to === 'sky' ? HELI_PAD_B : HELI_PAD_A;
+      heli.x = a.x + (b.x - a.x) * ease;
+      heli.y = a.y + (b.y - a.y) * ease;
+      heli.alt = Math.sin(k * Math.PI);
+      camX = clamp(heli.x - VW / 2, 0, PW - VW);
+      camY = clamp(heli.y - VH / 2 + heli.dir * 90, 0, PH - VH);
+      if (k >= 1) {
+        heli.flying = false;
+        heli.alt = 0;
+        heli.side = heli.to;
+        const riders = sprites.filter((s) => s.activity?.kind === 'heli');
+        riders.forEach((s) => {
+          s.activity = null;
+          const landPt = pickMeadowSpot(heli.side);
+          const pad = heli.side === 'sky' ? HELI_PAD_B : HELI_PAD_A;
+          s.x = pad.x + (Math.random() - 0.5) * 86;
+          s.y = pad.y + (heli.side === 'sky' ? 68 : -64) + (Math.random() - 0.5) * 32;
+          s.tx = landPt.x; s.ty = landPt.y;
+          s.hop = 0.65; s.wait = 0; s.pose = 'cheer'; s.poseTimer = 1.2;
+          spawnConfetti(s.x, s.y, 12);
+          spawnGlyph(s.x, s.y - 20, '🚁 降落啦!');
+        });
+        spawnConfetti(heli.x, heli.y - 18, 28);
+        AUDIO.playSfx('sfx-win', 0.85);
+        notify(heli.side === 'sky' ? '🏝️ 安全降落【第四座独立自由空岛】！整座大草坪随你自由摆放传奇纪念碑与奇观！' : '🚁 飞回【动物乐园主岛】停机坪！');
+      }
     } else if (camGlide) {
       camGlide.age += dt;
       const k = clamp(camGlide.age / camGlide.dur, 0, 1);
@@ -2014,6 +2297,7 @@ const BASE_PARK = (() => {
       [traceIslandPath, '#88d26c'],
       [traceEastIsland, '#a7e88a'],
       [tracePoemIsland, '#7bd48f'],
+      [traceSkyEmptyIsland, '#96de75'],
     ]) {
       tracer(ctx, 18);
       ctx.fillStyle = '#c49052'; ctx.fill();
@@ -2092,7 +2376,9 @@ const BASE_PARK = (() => {
 
     drawCrossSeaBridge(ctx, nowSec);
     drawCrossSeaFerry(ctx, nowSec);
+    drawHeliPads(ctx, nowSec);
     drawTourTrain(ctx, dt, nowSec);
+    drawCrossSeaCar(ctx, nowSec);
 
     // 东北「天鹅湖」+ 跨湖木桥 + 白天鹅 (1480, 560)
     ctx.save();
@@ -2230,6 +2516,22 @@ const BASE_PARK = (() => {
             s.dir = ferry.dir;
             s.pose = 'wave';
             act.timer = 99;
+          } else if (act.kind === 'car') {
+            // 🚗 坐在跨海汽车/巴士上兜风挥手！
+            const seatOff = ((act.seatIdx || 0) - 1) * 14;
+            s.x = crossCar.x + seatOff;
+            s.y = crossCar.y - 16;
+            s.dir = crossCar.dir;
+            s.pose = 'wave';
+            act.timer = 99;
+          } else if (act.kind === 'heli') {
+            // 🚁 乘直升机/星际飞碟凌空飞向第四空岛！
+            const seatOff = ((act.seatIdx || 0) - 1) * 14;
+            s.x = heli.x + seatOff;
+            s.y = heli.y - (heli.alt || 0) * 54 - 6;
+            s.dir = 1;
+            s.pose = 'wave';
+            act.timer = 99;
           } else if (act.kind === 'swim') {
             act.angle += dt * 0.85;
             s.x = 1480 + Math.cos(act.angle) * 86;
@@ -2287,7 +2589,7 @@ const BASE_PARK = (() => {
             const curIsl = islandOfPoint(s.x, s.y);
             // 安全兜底：若不在陆地或桥面上，瞬间送回最近安全草地，绝不滞留海面！
             if (!isWalkableLand(s.x, s.y)) {
-              const safe = pickMeadowSpot(s.x > 2200 ? (s.y > 950 ? 'poem' : 'east') : 'main');
+              const safe = pickMeadowSpot(s.y > 1380 && s.x <= 2200 ? 'sky' : (s.x > 2200 ? (s.y > 950 ? 'poem' : 'east') : 'main'));
               s.x = safe.x; s.y = safe.y; s.tx = safe.x; s.ty = safe.y;
             } else if (d < 10) {
               s.wait = 1.4 + Math.random() * 2.2;
@@ -2417,6 +2719,9 @@ const BASE_PARK = (() => {
     }
     partyProps = partyProps.filter((pp) => !pp.popped && pp.age < pp.life);
 
+    // 5.8 🚁 在最顶层绘制凌空跨海直升飞机/星际飞碟（飞越海峡时稳稳悬浮在所有岛屿与装饰之上！）
+    drawCrossSeaHeli(ctx, nowSec);
+
     // 6. 3合1 彩虹进化旋涡（旋涡合体后直接在祭坛正中央弹出变大的大动物，绝不瞬移消失！）
     if (evolveAnim) {
       evolveAnim.age += dt;
@@ -2523,7 +2828,7 @@ const BASE_PARK = (() => {
       for (const [cx, cy, sx, sy] of [[m, m, 1, 1], [VW - m, m, -1, 1], [m, VH - m, 1, -1], [VW - m, VH - m, -1, -1]]) {
         ctx.beginPath(); ctx.moveTo(cx, cy + sy * len); ctx.lineTo(cx, cy); ctx.lineTo(cx + sx * len, cy); ctx.stroke();
       }
-      const modeLbl = photoZoom < 0.5 ? '🚁 三岛全景航拍' : photoZoom > 1.15 ? '🔍 特写镜头 · 拖动微调构图' : '📷 标准取景 · 拖动选你最爱的风景';
+      const modeLbl = photoZoom < 0.5 ? '🚁 四岛全景航拍' : photoZoom > 1.15 ? '🔍 特写镜头 · 拖动微调构图' : '📷 标准取景 · 拖动选你最爱的风景';
       rRect(ctx, VW / 2 - 190, 16, 380, 36, 18, 'rgba(30, 41, 59, 0.82)', '#fde047', 2.4);
       txt(ctx, modeLbl, VW / 2, 34.5, 13.5, '#fef08a', '');
       ctx.restore();
@@ -3067,40 +3372,67 @@ const BASE_PARK = (() => {
         grid.append(card);
       }
 
-      // 🪄 10 种全岛天气魔法棒入口卡
+      panel.append(grid);
+
+      // 🪄 10 种全岛天气魔法棒全宽横幅入口（让上面 9 款派对 3×3 齐平，下面 6 款三栖载具 3×2 齐平！）
       const curWObj = PARK_WEATHERS.find((x) => x.id === (save.parkWeather || 'sunny')) || PARK_WEATHERS[0];
       const wCard = document.createElement('button');
       wCard.type = 'button';
-      wCard.className = 'decor-card';
-      wCard.innerHTML = `${gameIconHtml('wand', '🪄', 48)}<b>全岛天气魔法棒</b><small>10 种梦幻天气任选 · 当前 ${curWObj.name}</small><span class="decor-price">${money(WEATHER_WAND_PRICE)}/次</span>`;
+      wCard.className = 'decor-card wand-banner-card';
+      wCard.innerHTML = `${gameIconHtml('wand', '🪄', 46)}<div class="wand-banner-txt"><b>全岛天气魔法棒（10 种梦幻天气任选）</b><small>当前天气：${curWObj.name} · 点我挥棒切换晴天/樱花/飘雪/流星雨…</small></div><span class="decor-price">${money(WEATHER_WAND_PRICE)}/次</span>`;
       wCard.onclick = () => openWeatherWandModal();
-      grid.append(wCard);
+      panel.append(wCard);
 
-      const curTier = Math.max(0, Math.min(2, Number(save.ferryTier) || 0));
-      for (const ft of FERRY_TIERS.slice(1)) {
-        const owned = curTier >= ft.tier;
-        const card = document.createElement('button');
-        card.type = 'button';
-        card.className = 'decor-card' + (owned ? ' owned' : '');
-        card.innerHTML = `${gameIconHtml(`ferry-${ft.tier}`, ft.icon, 48)}<b>${ft.name}</b><small>${ft.desc}</small><span class="decor-price">${owned ? '✅ 已拥有' : money(ft.price)}</span>`;
-        card.onclick = () => {
-          if (owned) { notify(`✅ 你已经拥有【${ft.name}】啦，去东南码头开船吧！`); return; }
-          if (save.cash < ft.price) {
-            AUDIO.playSfx('sfx-bounce', 0.7);
-            AUDIO.playVoice('v-base-need-money', { force: true });
-            notify(`💰 升级 ${ft.name} 还需要 ${money(ft.price - save.cash)}！`);
-            return;
-          }
-          checkout(
-            `升级 ${ft.name}`, gameIconHtml(`ferry-${ft.tier}`, ft.icon, 42), ft.price,
-            () => { save.ferryTier = ft.tier; store(); },
-            () => { open(backFn, -1); panTo(2120, 1130); spawnConfetti(ferry.x, ferry.y, 38); notify(`${ft.icon} 成功升级为【${ft.name}】，一次能载 ${ft.cap} 只小动物渡海！`); },
-          );
-        };
-        grid.append(card);
-      }
+      // 🚀 海陆空三栖载具升级行（2 款游船 + 2 款跨海汽车 + 2 款直升飞机 = 6 张卡 3×2 齐平！）
+      const vTitle = document.createElement('div');
+      vTitle.className = 'monument-hall-title';
+      vTitle.textContent = '🚀 海陆空载具升级行（⛵ 游船 · 🚗 跨海汽车 · 🚁 直升飞机）';
+      panel.append(vTitle);
+      const vGrid = document.createElement('div');
+      vGrid.className = 'decor-grid';
 
-      panel.append(grid);
+      const appendVehicleUpgrades = (tiers, saveKey, iconPrefix, panPt, readyMsg, doneMsg) => {
+        const curTier = Math.max(0, Math.min(2, Number(save[saveKey]) || 0));
+        for (const tItem of tiers.slice(1)) {
+          const owned = curTier >= tItem.tier;
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'decor-card' + (owned ? ' owned' : '');
+          card.innerHTML = `${gameIconHtml(`${iconPrefix}-${tItem.tier}`, tItem.icon, 48)}<b>${tItem.name}</b><small>${tItem.desc}</small><span class="decor-price">${owned ? '✅ 已拥有' : money(tItem.price)}</span>`;
+          card.onclick = () => {
+            if (owned) { notify(readyMsg(tItem)); return; }
+            if (save.cash < tItem.price) {
+              AUDIO.playSfx('sfx-bounce', 0.7);
+              AUDIO.playVoice('v-base-need-money', { force: true });
+              notify(`💰 升级 ${tItem.name} 还需要 ${money(tItem.price - save.cash)}！`);
+              return;
+            }
+            checkout(
+              `升级 ${tItem.name}`, gameIconHtml(`${iconPrefix}-${tItem.tier}`, tItem.icon, 42), tItem.price,
+              () => { save[saveKey] = tItem.tier; store(); },
+              () => { open(backFn, -1); panTo(panPt[0], panPt[1]); spawnConfetti(panPt[0], panPt[1], 38); notify(doneMsg(tItem)); },
+            );
+          };
+          vGrid.append(card);
+        }
+      };
+
+      appendVehicleUpgrades(
+        FERRY_TIERS, 'ferryTier', 'ferry', [2120, 1130],
+        (t) => `✅ 你已经拥有【${t.name}】啦，去东南码头开船吧！`,
+        (t) => `${t.icon} 成功升级为【${t.name}】，一次能载 ${t.cap} 只小动物渡海！`,
+      );
+      appendVehicleUpgrades(
+        CAR_TIERS, 'carTier', 'car', [2135, 560],
+        (t) => `✅ 你已经拥有【${t.name}】啦，去彩虹跨海大桥开车兜风吧！`,
+        (t) => `${t.icon} 成功升级为【${t.name}】，一次能载 ${t.cap} 只小动物飞驰过桥！`,
+      );
+      appendVehicleUpgrades(
+        HELI_TIERS, 'heliTier', 'heli', [1100, 1340],
+        (t) => `✅ 你已经拥有【${t.name}】啦，去南岸 H 停机坪飞往第四空岛吧！`,
+        (t) => `${t.icon} 成功升级为【${t.name}】，一次能载 ${t.cap} 只小动物直飞第四空岛！`,
+      );
+      panel.append(vGrid);
       const actions = document.createElement('div');
       actions.className = 'dialog-actions';
       btn(actions, '⬅️ 回乐园', () => open(backFn, -1), true);
@@ -3597,17 +3929,18 @@ const BASE_PARK = (() => {
       return;
     }
 
-    // 5.6 🌉 点跨海彩虹悬索大桥 -> 镜头平滑滑行跨桥到东侧糖果英语/拼音岛或返回主岛！
-    if (x >= BRIDGE_X1 - 16 && x <= BRIDGE_X2 + 16 && Math.abs(y - BRIDGE_Y) < 62) {
-      const goEast = (camX + VW / 2) < (BRIDGE_X1 + BRIDGE_X2) / 2;
-      camGlide = {
-        sx: camX, sy: camY,
-        tx: clamp((goEast ? 2650 : 1480) - VW / 2, 0, PW - VW),
-        ty: clamp((goEast ? 560 : 620) - VH / 2, 0, PH - VH),
-        age: 0, dur: 0.9,
-      };
-      AUDIO.playSfx('sfx-select', 0.8);
-      notify(goEast ? '🌉 滑过彩虹跨海大桥，来到【糖果英语 & 拼音风车岛】！' : '🌉 跨桥回到【动物乐园主岛】！');
+    // 5.6 🚗 点跨海汽车或彩虹跨海大桥 -> 嘀嘀发车开过跨海大桥去东侧糖果英语/拼音岛或返回主岛！
+    if (Math.hypot(x - crossCar.x, y - crossCar.y) < 76
+      || (x >= BRIDGE_X1 - 24 && x <= BRIDGE_X2 + 24 && Math.abs(y - BRIDGE_Y) < 62)) {
+      launchCarTrip();
+      return;
+    }
+
+    // 5.7 🚁 点跨海直升飞机或任意 H 停机坪 -> 旋翼起飞跨越海峡前往第四独立空岛或返回主岛！
+    if (Math.hypot(x - heli.x, y - heli.y) < 82
+      || Math.hypot(x - HELI_PAD_A.x, y - HELI_PAD_A.y) < 64
+      || Math.hypot(x - HELI_PAD_B.x, y - HELI_PAD_B.y) < 64) {
+      launchHeliTrip();
       return;
     }
 
@@ -3706,11 +4039,10 @@ const BASE_PARK = (() => {
         ledSprite.wait = 0; ledSprite.hop = 0.5;
       } else if (tapIsland === 'poem' || petIsland === 'poem') {
         notify('⛵ 点东南码头的小帆船，带小动物坐船渡海去古诗岛哦！');
+      } else if (tapIsland === 'sky' || petIsland === 'sky') {
+        notify('🚁 点南岸 H 停机坪的直升飞机，带小动物飞往第四空岛哦！');
       } else {
-        // 主岛 ↔ 东岛：引导走向彩虹大桥桥头
-        ledSprite.tx = petIsland === 'main' ? BRIDGE_X1 : BRIDGE_X2;
-        ledSprite.ty = BRIDGE_Y;
-        ledSprite.wait = 0; ledSprite.hop = 0.5;
+        notify('🚗 点彩虹大桥上的跨海汽车，带小动物坐车过桥去东岛哦！');
       }
       return;
     }
@@ -3980,7 +4312,7 @@ const BASE_PARK = (() => {
     pBar.append(
       mkCamBtn('🔍 特写', 1.38, () => { AUDIO.playSfx('sfx-select', 0.6); setPhotoZoom(1.38); }),
       mkCamBtn('📷 标准', 1.0,  () => { AUDIO.playSfx('sfx-select', 0.6); setPhotoZoom(1.0); }),
-      mkCamBtn('🚁 三岛全景', 0.34, () => { AUDIO.playSfx('sfx-select', 0.6); setPhotoZoom(0.34); }),
+      mkCamBtn('🚁 四岛全景', 0.28, () => { AUDIO.playSfx('sfx-select', 0.6); setPhotoZoom(0.28); }),
       mkCamBtn('📸 咔嚓拍照', null, () => captureCleanPhoto(), true),
       mkCamBtn('✕ 退出', null, () => { AUDIO.playSfx('sfx-select', 0.5); exitPhotoMode(); }),
     );

@@ -464,6 +464,20 @@ const FERRY_TIERS = [
   { tier: 2, icon: '🛥️', name: '彩虹豪华游艇', price: 5000, cap: 8, dur: 1.2, desc: '极速双尾浪游艇 · 一次载 8 只小动物！' },
 ];
 
+// 🚗 跨海大桥汽车 3 档升级（主岛 ⇄ 东侧英语拼音岛，沿彩虹跨海大桥疾驰！）
+const CAR_TIERS = [
+  { tier: 0, icon: '🚗', name: '复古甲壳虫车',   price: 0,    cap: 3, dur: 2.15, desc: '经典小红汽车 · 一次载 3 只小动物过桥' },
+  { tier: 1, icon: '🏎️', name: '黄金敞篷跑车',   price: 2500, cap: 6, dur: 1.5,  desc: '流线黄金超跑 · 一次载 6 只极速过桥！' },
+  { tier: 2, icon: '🚌', name: '彩虹双层梦想巴士', price: 5000, cap: 9, dur: 1.15, desc: '双层敞篷彩虹巴士 · 一次载 9 只欢呼兜风！' },
+];
+
+// 🚁 跨海直升飞机 3 档升级（主岛南岸 H 停机坪 ⇄ 第四座独立空岛，直飞跨越海峡！）
+const HELI_TIERS = [
+  { tier: 0, icon: '🚁', name: '经典红白直升机', price: 0,    cap: 3,  dur: 2.25, desc: '原装螺旋桨直升机 · 一次载 3 只飞空岛' },
+  { tier: 1, icon: '🚁', name: '黄金皇家直升机', price: 3000, cap: 6,  dur: 1.55, desc: '纯金涂装疾风桨 · 一次载 6 只金光飞跃！' },
+  { tier: 2, icon: '🛸', name: '银河星际飞碟舰', price: 6000, cap: 10, dur: 1.15, desc: '七彩极光星际飞碟 · 一次载 10 只瞬飞空岛！' },
+];
+
 function rollGoldenEggPet() {
   const rare = [
     ...CLAW_RARE_PETS,
@@ -510,11 +524,14 @@ function isValidDecorSpot(decorId, x, y, buildings = BASE_BUILDINGS, props = [])
   const inLake = Math.pow((x - 1480) / 165, 2) + Math.pow((y - 560) / 102, 2) <= 1;
   if (decorId === 'duckboat') return inLake;
   if (inLake) return false;
-  // 三岛连海群岛（3200×1560）：支持在主岛、东侧英语拼音岛、东南竹林古诗岛三座绿岛上自由摆设，禁止摆在海峡水面！
+  // 四岛连海群岛（3200×2260）：主岛、东侧糖果拼音岛、东南竹林古诗岛、正南独立纯空梦想岛，禁止摆在海峡水面！
   const onMain = x >= 230 && x <= 1970 && y >= 170 && y <= 1110;
   const onEast = Math.pow((x - 2650) / 370, 2) + Math.pow((y - 560) / 295, 2) <= 1;
   const onPoem = Math.pow((x - 2640) / 345, 2) + Math.pow((y - 1210) / 215, 2) <= 1;
-  if (!onMain && !onEast && !onPoem) return false;
+  const onSky  = Math.pow((x - 1100) / 760, 2) + Math.pow((y - 1810) / 275, 2) <= 1;
+  if (!onMain && !onEast && !onPoem && !onSky) return false;
+  // 留出正南空岛北岸直升机 H 停机坪安全区（1100, 1565）
+  if (Math.hypot(x - 1100, y - 1565) < 76 || Math.hypot(x - 1100, y - 1110) < 76) return false;
   for (const b of (buildings || [])) {
     if (Math.hypot(x - b.x, y - b.y) < 76) return false;
   }
@@ -556,6 +573,7 @@ function findSafeDecorSpot(decorId, existingDecors = [], buildings = BASE_BUILDI
   const backups = [
     [980, 640], [1220, 640], [820, 620], [1620, 740], [660, 720],
     [2640, 540], [2560, 680], [2540, 1220], [2780, 1180],
+    [820, 1780], [1100, 1810], [1380, 1780], [640, 1820], [1560, 1820],
   ];
   for (const [bx, by] of backups) {
     if (isValidDecorSpot(decorId, bx, by, buildings, props) && freeFromOthers(bx, by)) return { x: bx, y: by };
@@ -2420,6 +2438,8 @@ if (typeof module !== 'undefined') {
     enemyStageDamage,
     PARTY_SHOP_ITEMS,
     FERRY_TIERS,
+    CAR_TIERS,
+    HELI_TIERS,
     rollGoldenEggPet,
     normalizePlacedDecors,
     decorRefundAmount,

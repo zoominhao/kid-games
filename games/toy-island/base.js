@@ -70,11 +70,13 @@ const BASE_PARK = (() => {
   }
 
   // ⛵ 海路：跨海轮渡小船（主岛 ⇄ 东南古诗岛）
-  const ferry = { side: 'main', sailing: false, from: 'main', to: 'poem', t: 0, dur: 2.1, x: FERRY_DOCK_A.x, y: FERRY_DOCK_A.y, dir: 1 };
+  const ferry = { side: 'main', boarding: false, waitT: 0, sailing: false, from: 'main', to: 'poem', t: 0, dur: 2.1, x: FERRY_DOCK_A.x, y: FERRY_DOCK_A.y, dir: 1 };
   // 🚗 陆路：跨海大桥汽车（主岛 ⇄ 东侧糖果英语/拼音岛）
-  const crossCar = { side: 'main', driving: false, from: 'main', to: 'east', t: 0, dur: 2.15, x: CAR_STOP_A.x, y: CAR_STOP_A.y, dir: 1 };
+  const crossCar = { side: 'main', boarding: false, waitT: 0, driving: false, from: 'main', to: 'east', t: 0, dur: 2.15, x: CAR_STOP_A.x, y: CAR_STOP_A.y, dir: 1 };
   // 🚁 空路：跨海直升飞机（主岛南岸 H 停机坪 ⇄ 第四座独立纯空梦想岛）
-  const heli = { side: 'main', flying: false, from: 'main', to: 'sky', t: 0, dur: 2.25, x: HELI_PAD_A.x, y: HELI_PAD_A.y, alt: 0, dir: 1 };
+  const heli = { side: 'main', boarding: false, waitT: 0, flying: false, from: 'main', to: 'sky', t: 0, dur: 2.25, x: HELI_PAD_A.x, y: HELI_PAD_A.y, alt: 0, dir: 1 };
+  // ⛵ 桥底海峡穿梭观光小游船（在双层公铁大桥两座红塔海面桥墩正中央往返穿行！）
+  const canalBoat = { x: 2135, y: 420, dir: 1 };
   let camGlide = null;
 
   let rafId = 0;
@@ -421,6 +423,44 @@ const BASE_PARK = (() => {
     ctx.closePath();
   }
 
+  // ⛵ 双层公铁大桥桥底穿梭小游船（在红塔桥墩正中海峡水道往返巡航，真正从桥底穿过去！）
+  function drawUnderBridgeBoat(ctx, nowSec) {
+    const span = 580; // y: 270 ↔ 850
+    const cyc = (nowSec * 0.14) % 2;
+    const goingSouth = cyc < 1;
+    const k = goingSouth ? cyc : 2 - cyc;
+    canalBoat.dir = goingSouth ? 1 : -1;
+    canalBoat.x = 2135 + Math.sin(nowSec * 1.4) * 10;
+    canalBoat.y = 270 + k * span;
+    const bx = canalBoat.x, by = canalBoat.y, d = canalBoat.dir;
+
+    ctx.save();
+    // 白色 V 形破浪尾迹
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)'; ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(bx - 5, by - d * 20); ctx.lineTo(bx - 19, by - d * 56);
+    ctx.moveTo(bx + 5, by - d * 20); ctx.lineTo(bx + 19, by - d * 56);
+    ctx.stroke();
+
+    ctx.translate(bx, by);
+    ctx.rotate(Math.sin(nowSec * 3.8) * 0.06);
+    // 蓝白观光小游船船身 + 甲板 + 彩旗红白帆
+    ctx.fillStyle = '#fffdf6'; ctx.strokeStyle = '#1e3a8a'; ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(0, d * 24);
+    ctx.quadraticCurveTo(15, d * 8, 12, -d * 18);
+    ctx.lineTo(-12, -d * 18);
+    ctx.quadraticCurveTo(-15, d * 8, 0, d * 24);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    rRect(ctx, -8, -10, 16, 18, 4, '#38bdf8', '#0c4a6e', 1.6);
+    // 顶部俏皮小彩帆
+    ctx.fillStyle = '#ef4444'; ctx.strokeStyle = '#7f1d1d'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(15, -2); ctx.lineTo(0, 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath(); ctx.moveTo(-2, -12); ctx.lineTo(-12, -2); ctx.lineTo(-2, 3); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
   // 🌉 双层公铁两用彩虹跨海大桥：下层铁路桥（供观光小火车专属穿行）
   function drawBridgeLowerRailDeck(ctx, nowSec) {
     ctx.save();
@@ -581,36 +621,52 @@ const BASE_PARK = (() => {
     ctx.restore();
   }
 
+  // 🐾 真实招手集结登乘：仅招呼同一座岛、距离可见范围内的空闲小动物迈腿跑过来逐个登乘（绝不瞬移乱抓！）
+  function summonRidersToBoard(kind, fromIsland, stopPos, cap) {
+    const candidates = sprites
+      .filter((s) => !s.activity && islandOfPoint(s.x, s.y) === fromIsland && (s === ledSprite || Math.hypot(s.x - stopPos.x, s.y - stopPos.y) <= 520))
+      .sort((a, b) => (a === ledSprite ? -1 : b === ledSprite ? 1 : Math.hypot(a.x - stopPos.x, a.y - stopPos.y) - Math.hypot(b.x - stopPos.x, b.y - stopPos.y)))
+      .slice(0, cap);
+    candidates.forEach((s, seatIdx) => {
+      if (ledSprite === s) ledSprite = null;
+      s.activity = { kind: 'walkTo', targetKind: `board_${kind}`, tx: stopPos.x, ty: stopPos.y, seatIdx };
+      s.pose = 'walk';
+      s.wait = 0;
+      s.hop = 0.45;
+      spawnGlyph(s.x, s.y - 18, '🏃 来了!');
+    });
+    return candidates;
+  }
+
+  function startFerrySailNow() {
+    ferry.boarding = false;
+    ferry.sailing = true;
+    ferry.t = 0;
+    const onboard = sprites.filter((s) => s.activity?.kind === 'ferry');
+    AUDIO.playTrainWhistle();
+    const crewMsg = onboard.length ? `载着 ${onboard.map((c) => c.icon).join('')} ` : '';
+    notify(ferry.to === 'poem' ? `⛵ 鸣笛起航！${crewMsg}驶向【竹林古诗仙岛】…` : `⛵ 鸣笛返航！${crewMsg}驶回【动物乐园主岛】…`);
+  }
+
   function launchFerryVoyage() {
-    if (ferry.sailing) return;
+    if (ferry.sailing || ferry.boarding) return;
     const fTier = Math.max(0, Math.min(2, Number(save.ferryTier) || 0));
     const tierMeta = FERRY_TIERS[fTier] || FERRY_TIERS[0];
     ferry.from = ferry.side;
     ferry.to = ferry.side === 'main' ? 'poem' : 'main';
     ferry.dir = ferry.to === 'poem' ? 1 : -1;
     ferry.dur = tierMeta.dur;
-    ferry.sailing = true;
-    ferry.t = 0;
 
-    // 🐾 按船型载客上限（3 / 6 / 8 只）招呼出发岸小动物欢快登船一起渡海！
     const dockPos = ferry.from === 'main' ? FERRY_DOCK_A : FERRY_DOCK_B;
-    const candidates = sprites
-      .filter((s) => !s.activity && (islandOfPoint(s.x, s.y) === ferry.from || Math.hypot(s.x - dockPos.x, s.y - dockPos.y) < 380))
-      .sort((a, b) => (a === ledSprite ? -1 : b === ledSprite ? 1 : Math.hypot(a.x - dockPos.x, a.y - dockPos.y) - Math.hypot(b.x - dockPos.x, b.y - dockPos.y)))
-      .slice(0, tierMeta.cap);
-    candidates.forEach((s, seatIdx) => {
-      if (ledSprite === s) ledSprite = null;
-      s.activity = { kind: 'ferry', seatIdx };
-      s.pose = 'wave';
-      s.poseTimer = ferry.dur + 0.5;
-      s.wait = 0;
-      s.hop = 0.55;
-      spawnConfetti(s.x, s.y, 10);
-    });
-
-    AUDIO.playTrainWhistle();
-    const crewMsg = candidates.length ? `带着 ${candidates.map((c) => c.icon).join('')} ` : '';
-    notify(ferry.to === 'poem' ? `⛵ 鸣笛起航！${crewMsg}驶向【竹林古诗仙岛】…` : `⛵ 鸣笛返航！${crewMsg}驶回【动物乐园主岛】…`);
+    const called = summonRidersToBoard('ferry', ferry.from, dockPos, tierMeta.cap);
+    if (called.length > 0) {
+      ferry.boarding = true;
+      ferry.waitT = 0;
+      AUDIO.playSfx('sfx-select', 0.8);
+      notify(`📣 吹哨啦！等 ${called.map((c) => c.icon).join('')} 跑过来上船后开航…`);
+    } else {
+      startFerrySailNow();
+    }
   }
 
   // 🚗 绘制跨海汽车（3 档：复古甲壳虫 / 黄金敞篷跑车 / 彩虹双层梦想巴士）
@@ -662,39 +718,43 @@ const BASE_PARK = (() => {
     }
     ctx.restore();
     if (!crossCar.driving) {
-      const carLbl = cTier === 2 ? '🚌 开巴士过桥' : cTier === 1 ? '🏎️ 开跑车过桥' : '🚗 开车过桥';
-      rRect(ctx, crossCar.x - 52, crossCar.y - 48, 104, 22, 10, '#fffbebee', '#4f2a10', 2);
-      txt(ctx, carLbl, crossCar.x, crossCar.y - 36.5, 11, '#7c2d12', '');
+      const carLbl = crossCar.boarding ? '📣 等小动物上车…' : (cTier === 2 ? '🚌 开巴士过桥' : cTier === 1 ? '🏎️ 开跑车过桥' : '🚗 开车过桥');
+      rRect(ctx, crossCar.x - 56, crossCar.y - 48, 112, 22, 10, '#fffbebee', '#4f2a10', 2);
+      txt(ctx, carLbl, crossCar.x, crossCar.y - 36.5, 10.8, '#7c2d12', '');
     }
   }
 
+  function startCarDriveNow() {
+    const cTier = Math.max(0, Math.min(2, Number(save.carTier) || 0));
+    const tierMeta = CAR_TIERS[cTier] || CAR_TIERS[0];
+    crossCar.boarding = false;
+    crossCar.driving = true;
+    crossCar.t = 0;
+    const onboard = sprites.filter((s) => s.activity?.kind === 'car');
+    AUDIO.playSfx('sfx-coin', 0.8);
+    const crewMsg = onboard.length ? `载着 ${onboard.map((c) => c.icon).join('')} ` : '';
+    notify(crossCar.to === 'east' ? `🚗 嘀嘀！${tierMeta.name} ${crewMsg}疾驰过桥前往【糖果英语 & 拼音岛】…` : `🚗 嘀嘀！${tierMeta.name} ${crewMsg}开回【动物乐园主岛】…`);
+  }
+
   function launchCarTrip() {
-    if (crossCar.driving) return;
+    if (crossCar.driving || crossCar.boarding) return;
     const cTier = Math.max(0, Math.min(2, Number(save.carTier) || 0));
     const tierMeta = CAR_TIERS[cTier] || CAR_TIERS[0];
     crossCar.from = crossCar.side;
     crossCar.to = crossCar.side === 'main' ? 'east' : 'main';
     crossCar.dir = crossCar.to === 'east' ? 1 : -1;
     crossCar.dur = tierMeta.dur;
-    crossCar.driving = true;
-    crossCar.t = 0;
 
     const stopPos = crossCar.from === 'main' ? CAR_STOP_A : CAR_STOP_B;
-    const candidates = sprites
-      .filter((s) => !s.activity && (islandOfPoint(s.x, s.y) === crossCar.from || Math.hypot(s.x - stopPos.x, s.y - stopPos.y) < 380))
-      .sort((a, b) => (a === ledSprite ? -1 : b === ledSprite ? 1 : Math.hypot(a.x - stopPos.x, a.y - stopPos.y) - Math.hypot(b.x - stopPos.x, b.y - stopPos.y)))
-      .slice(0, tierMeta.cap);
-    candidates.forEach((s, seatIdx) => {
-      if (ledSprite === s) ledSprite = null;
-      s.activity = { kind: 'car', seatIdx };
-      s.pose = 'wave';
-      s.poseTimer = crossCar.dur + 0.5;
-      s.wait = 0; s.hop = 0.5;
-      spawnConfetti(s.x, s.y, 8);
-    });
-    AUDIO.playSfx('sfx-coin', 0.8);
-    const crewMsg = candidates.length ? `载着 ${candidates.map((c) => c.icon).join('')} ` : '';
-    notify(crossCar.to === 'east' ? `🚗 嘀嘀！${tierMeta.name} ${crewMsg}疾驰过桥前往【糖果英语 & 拼音岛】…` : `🚗 嘀嘀！${tierMeta.name} ${crewMsg}开回【动物乐园主岛】…`);
+    const called = summonRidersToBoard('car', crossCar.from, stopPos, tierMeta.cap);
+    if (called.length > 0) {
+      crossCar.boarding = true;
+      crossCar.waitT = 0;
+      AUDIO.playSfx('sfx-select', 0.8);
+      notify(`📣 招手啦！等 ${called.map((c) => c.icon).join('')} 跑过来上车后出发…`);
+    } else {
+      startCarDriveNow();
+    }
   }
 
   // 🚁 绘制双 H 停机坪 + 跨海直升飞机（3 档：红白直升机 / 黄金皇家直升机 / 银河星际飞碟舰）
@@ -776,39 +836,44 @@ const BASE_PARK = (() => {
     }
     ctx.restore();
     if (!heli.flying) {
-      rRect(ctx, heli.x - 58, hy - 52, 116, 22, 10, '#fffbebee', '#4f2a10', 2);
-      txt(ctx, `🚁 乘${tierMeta.name.slice(0, 5)}`, heli.x, hy - 40.5, 10.8, '#7c2d12', '');
+      const hLbl = heli.boarding ? '📣 等小动物登机…' : `🚁 乘${tierMeta.name.slice(0, 5)}`;
+      rRect(ctx, heli.x - 60, hy - 52, 120, 22, 10, '#fffbebee', '#4f2a10', 2);
+      txt(ctx, hLbl, heli.x, hy - 40.5, 10.8, '#7c2d12', '');
     }
   }
 
+  function startHeliFlyNow() {
+    const hTier = Math.max(0, Math.min(2, Number(save.heliTier) || 0));
+    const tierMeta = HELI_TIERS[hTier] || HELI_TIERS[0];
+    heli.boarding = false;
+    heli.flying = true;
+    heli.t = 0;
+    heli.alt = 0;
+    const onboard = sprites.filter((s) => s.activity?.kind === 'heli');
+    AUDIO.playSfx('sfx-win', 0.85);
+    const crewMsg = onboard.length ? `载着 ${onboard.map((c) => c.icon).join('')} ` : '';
+    notify(heli.to === 'sky' ? `🚁 旋翼轰鸣起飞！${tierMeta.name} ${crewMsg}飞往【第四座独立自由空岛】…` : `🚁 返航起飞！${tierMeta.name} ${crewMsg}飞回【动物乐园主岛】…`);
+  }
+
   function launchHeliTrip() {
-    if (heli.flying) return;
+    if (heli.flying || heli.boarding) return;
     const hTier = Math.max(0, Math.min(2, Number(save.heliTier) || 0));
     const tierMeta = HELI_TIERS[hTier] || HELI_TIERS[0];
     heli.from = heli.side;
     heli.to = heli.side === 'main' ? 'sky' : 'main';
     heli.dir = heli.to === 'sky' ? 1 : -1;
     heli.dur = tierMeta.dur;
-    heli.flying = true;
-    heli.t = 0;
-    heli.alt = 0;
 
     const padPos = heli.from === 'main' ? HELI_PAD_A : HELI_PAD_B;
-    const candidates = sprites
-      .filter((s) => !s.activity && (islandOfPoint(s.x, s.y) === heli.from || Math.hypot(s.x - padPos.x, s.y - padPos.y) < 420))
-      .sort((a, b) => (a === ledSprite ? -1 : b === ledSprite ? 1 : Math.hypot(a.x - padPos.x, a.y - padPos.y) - Math.hypot(b.x - padPos.x, b.y - padPos.y)))
-      .slice(0, tierMeta.cap);
-    candidates.forEach((s, seatIdx) => {
-      if (ledSprite === s) ledSprite = null;
-      s.activity = { kind: 'heli', seatIdx };
-      s.pose = 'wave';
-      s.poseTimer = heli.dur + 0.5;
-      s.wait = 0; s.hop = 0.55;
-      spawnConfetti(s.x, s.y, 10);
-    });
-    AUDIO.playSfx('sfx-win', 0.85);
-    const crewMsg = candidates.length ? `载着 ${candidates.map((c) => c.icon).join('')} ` : '';
-    notify(heli.to === 'sky' ? `🚁 旋翼轰鸣起飞！${tierMeta.name} ${crewMsg}飞往【第四座独立自由空岛】…` : `🚁 返航起飞！${tierMeta.name} ${crewMsg}飞回【动物乐园主岛】…`);
+    const called = summonRidersToBoard('heli', heli.from, padPos, tierMeta.cap);
+    if (called.length > 0) {
+      heli.boarding = true;
+      heli.waitT = 0;
+      AUDIO.playSfx('sfx-select', 0.8);
+      notify(`📣 停机坪集合！等 ${called.map((c) => c.icon).join('')} 跑过来登机后起飞…`);
+    } else {
+      startHeliFlyNow();
+    }
   }
 
   // 绘制岛上 4 处自带免费互动设施（图鉴木牌 / 野餐餐篮亭 / 喷泉泡泡机 / 码头魔法分类火车站）+ 进化祭坛
@@ -2201,7 +2266,24 @@ const BASE_PARK = (() => {
 
   function drawParkFrame(ctx, dt, nowSec) {
 
-    // ⛵ 更新跨海轮渡航行与镜头自动跟拍 + 🌉 大桥滑行镜头
+    // 📣 等待小动物跑过来登乘（全部上车/船/飞机或 3.2s 兜底后自动正式出发，绝不瞬移！）
+    for (const [veh, kind, starter] of [
+      [ferry, 'ferry', startFerrySailNow],
+      [crossCar, 'car', startCarDriveNow],
+      [heli, 'heli', startHeliFlyNow],
+    ]) {
+      if (veh.boarding) {
+        veh.waitT += dt;
+        const stillWalking = sprites.filter((s) => s.activity?.kind === 'walkTo' && s.activity.targetKind === `board_${kind}`);
+        if (stillWalking.length === 0 || veh.waitT >= 3.2) {
+          // 超过 3.2s 仍未跑到的留在原地继续玩耍，绝不莫名瞬移！
+          stillWalking.forEach((s) => { s.activity = null; s.pose = null; });
+          starter();
+        }
+      }
+    }
+
+    // ⛵ 更新跨海轮渡航行与镜头自动跟拍 + 🚗 汽车过桥 + 🚁 直升机飞第四空岛
     if (ferry.sailing) {
       ferry.t += dt;
       const k = clamp(ferry.t / ferry.dur, 0, 1);
@@ -2411,7 +2493,8 @@ const BASE_PARK = (() => {
     drawPaths('#f5dba0', 28);
     ctx.restore();
 
-    // 渲染分层：下层铁路桥 → 观光小火车(走下层) → 上层公路桥 + 悬索桥塔 → 跨海汽车(走上层)！
+    // 渲染分层：桥底穿梭小游船 → 下层铁路桥 → 观光小火车(走下层) → 上层公路桥 + 贯通红塔 → 跨海汽车(走上层)！
+    drawUnderBridgeBoat(ctx, nowSec);
     drawBridgeLowerRailDeck(ctx, nowSec);
     drawCrossSeaFerry(ctx, nowSec);
     drawHeliPads(ctx, nowSec);
@@ -2518,8 +2601,18 @@ const BASE_PARK = (() => {
         const act = s.activity;
         if (act.kind === 'walkTo') {
           const dx = act.tx - s.x, dy = act.ty - s.y, d = Math.hypot(dx, dy);
-          if (d < 16) {
-            if (act.targetKind === 'swim') {
+          if (Math.abs(dx) > 1) s.dir = dx >= 0 ? 1 : -1;
+          const isBoard = act.targetKind && act.targetKind.startsWith('board_');
+          if (d < (isBoard ? 26 : 16)) {
+            if (isBoard) {
+              const vehKind = act.targetKind.slice(6);
+              s.activity = { kind: vehKind, seatIdx: act.seatIdx || 0 };
+              s.pose = 'wave'; s.hop = 0.55; s.wait = 0;
+              spawnConfetti(s.x, s.y, 10);
+              const tag = vehKind === 'ferry' ? '⛵ 上船咯!' : vehKind === 'car' ? '🚗 上车咯!' : '🚁 登机咯!';
+              spawnGlyph(s.x, s.y - 18, tag);
+              AUDIO.playSfx('sfx-select', 0.72);
+            } else if (act.targetKind === 'swim') {
               s.activity = { kind: 'swim', timer: 7.5, angle: Math.random() * Math.PI * 2 };
               spawnConfetti(s.x, s.y, 12);
               spawnGlyph(s.x, s.y - 16, '💦 扑通!');
@@ -3965,6 +4058,14 @@ const BASE_PARK = (() => {
       || Math.hypot(x - FERRY_DOCK_A.x, y - FERRY_DOCK_A.y) < 56
       || Math.hypot(x - FERRY_DOCK_B.x, y - FERRY_DOCK_B.y) < 56) {
       launchFerryVoyage();
+      return;
+    }
+
+    // 5.55 ⛵ 点双层桥下穿行的观光小游船 -> 鸣笛溅水花！
+    if (Math.hypot(x - canalBoat.x, y - canalBoat.y) < 42) {
+      AUDIO.playTrainWhistle();
+      spawnConfetti(canalBoat.x, canalBoat.y, 18);
+      spawnGlyph(canalBoat.x, canalBoat.y - 24, '⛵ 穿过双层大桥底!');
       return;
     }
 

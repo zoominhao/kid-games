@@ -1735,7 +1735,7 @@ function pauseGame() {
   // 隐藏入口：极低调的版本号小字，连点 5 下开启家长测试作弊面板（小朋友不易误触）
   const verEl = document.createElement('div');
   verEl.className = 'pause-ver-tap';
-  verEl.textContent = 'v39 · 玩具岛';
+  verEl.textContent = 'v40 · 玩具岛';
   verEl.onclick = () => {
     const now = Date.now();
     verTapCount = (now - verTapAt < 1800) ? verTapCount + 1 : 1;

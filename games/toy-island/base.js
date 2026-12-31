@@ -7,8 +7,8 @@ const BASE_PARK = (() => {
   const PW = 3200, PH = 2260;     // 四岛连海超大群岛世界尺寸
   const VW = 1100, VH = 660;      // 视口画布逻辑尺寸（2x Retina 渲染）
   const TANK_X = 1100, TANK_Y = 1045;
-  const BRIDGE_X1 = 1945, BRIDGE_X2 = 2325, BRIDGE_Y = 532; // 上层公路桥面中心（跑汽车）
-  const RAIL_BRIDGE_Y = 594;                                // 下层铁路桥面中心（跑观光小火车）
+  const BRIDGE_X1 = 1945, BRIDGE_X2 = 2325, BRIDGE_Y = 524; // 上层公路桥面中心（跑汽车）
+  const RAIL_BRIDGE_Y = 602;                                // 下层铁路桥面中心（跑观光小火车）
   const CAR_STOP_A = { x: 1930, y: BRIDGE_Y };
   const CAR_STOP_B = { x: 2345, y: BRIDGE_Y };
   const FERRY_DOCK_A = { x: 1905, y: 1060 };
@@ -462,7 +462,7 @@ const BASE_PARK = (() => {
     ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 2.6; ctx.setLineDash([14, 12]);
     ctx.beginPath(); ctx.moveTo(BRIDGE_X1 + 18, BRIDGE_Y); ctx.lineTo(BRIDGE_X2 - 18, BRIDGE_Y); ctx.stroke();
     ctx.restore();
-    // 左右双红木悬索桥塔（贯通上下两层）+ 金色钢索 + 彩色三角旗
+    // 左右双红木悬索桥塔（一柱贯通上层公路 + 中层钢桁架 + 下层铁桥，直扎碧海混凝土桥墩！）
     const towers = [BRIDGE_X1 + 65, BRIDGE_X2 - 65];
     ctx.strokeStyle = '#facc15'; ctx.lineWidth = 4;
     ctx.beginPath();
@@ -478,9 +478,22 @@ const BASE_PARK = (() => {
       ctx.fillStyle = ['#ef4444', '#f59e0b', '#22c55e', '#38bdf8', '#a855f7'][fi % 5];
       ctx.beginPath(); ctx.moveTo(fx - 7, fy); ctx.lineTo(fx + 7, fy); ctx.lineTo(fx + fl, fy + 14); ctx.closePath(); ctx.fill();
     }
+    const pierBottom = RAIL_BRIDGE_Y + 34;
+    const towerTop = BRIDGE_Y - 78;
     for (const tx of towers) {
-      rRect(ctx, tx - 9, BRIDGE_Y - 78, 18, 102, 5, '#dc2626', '#4f2a10', 2.8);
-      circ(ctx, tx, BRIDGE_Y - 80, 7, '#fde047', '#4f2a10', 2);
+      // 海面白色浪花圈 + 灰色混凝土桥墩基座
+      ctx.fillStyle = 'rgba(255,255,255,0.68)';
+      ctx.beginPath(); ctx.ellipse(tx, pierBottom + 4, 22, 6.5, 0, 0, Math.PI * 2); ctx.fill();
+      rRect(ctx, tx - 14, RAIL_BRIDGE_Y + 14, 28, 22, 5, '#64748b', '#1e293b', 2.4);
+      // 贯通上下两层的宏伟红色主桥塔（上段到上层公路 + 中下段立柱穿下层）
+      rRect(ctx, tx - 10, towerTop, 20, pierBottom - towerTop - 16, 5, '#dc2626', '#4f2a10', 2.8);
+      // 上层公路与下层铁桥处的红金横向加强梁，强化“双层一体结构”立体感！
+      rRect(ctx, tx - 12, BRIDGE_Y + 15, 24, 7, 2.5, '#b91c1c', '#4f2a10', 1.8);
+      rRect(ctx, tx - 12, RAIL_BRIDGE_Y - 21, 24, 7, 2.5, '#b91c1c', '#4f2a10', 1.8);
+      // 下层铁桥火车穿行的小拱门阴影
+      rRect(ctx, tx - 6, RAIL_BRIDGE_Y - 12, 12, 24, 5, 'rgba(30, 41, 59, 0.42)', '#7f1d1d', 1.4);
+      // 塔顶鎏金圆球
+      circ(ctx, tx, towerTop - 2, 7.5, '#fde047', '#4f2a10', 2);
     }
     ctx.restore();
   }

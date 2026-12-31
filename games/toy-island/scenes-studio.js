@@ -78,8 +78,10 @@ const PARK_SCENES_STUDIO = (() => {
       stopScene();
       const gh = save.greenhouse;
       const plant = GREENHOUSE_PLANTS.find((x) => x.id === gh.plantId);
+      const pUnit = plant?.unit || 'cm';
+      const pUnitLabel = pUnit === 'm' ? '米' : '厘米';
       if (plant && gh.stage === 1 && !rulerQ) {
-        rulerQ = generateRulerQuestion(plant.heights[1]);
+        rulerQ = generateRulerQuestion(plant.heights[1], pUnit);
         growCm = rulerQ.cm;
         caliperCm = rulerQ.cm;
       }
@@ -111,7 +113,8 @@ const PARK_SCENES_STUDIO = (() => {
           pb.type = 'button';
           pb.className = 'plant-pick-btn' + (unlocked ? '' : ' locked');
           pb.disabled = !unlocked;
-          pb.innerHTML = `<span>${pl.icon}</span><b>${unlocked ? `种 ${pl.name} · ${money(seedCost)}` : `🔒 ${pl.name}（打木箱）`}</b>`;
+          const uTag = pl.unit === 'm' ? '📏米' : '📏厘米';
+          pb.innerHTML = `<span>${pl.icon}</span><b>${unlocked ? `种 ${pl.name} · ${uTag} · ${money(seedCost)}` : `🔒 ${pl.name}（打木箱）`}</b>`;
           pb.onclick = () => {
             if (save.cash < seedCost) {
               AUDIO.playSfx('sfx-bounce', 0.7);
@@ -166,8 +169,8 @@ const PARK_SCENES_STUDIO = (() => {
               timers.push(setTimeout(() => {
                 save.greenhouse.stage = 1;
                 store();
-                rulerQ = generateRulerQuestion(plant.heights[1]);
-                growCm = 4;
+                rulerQ = generateRulerQuestion(plant.heights[1], plant.unit || 'cm');
+                growCm = 2;
                 caliperCm = rulerQ.cm;
                 AUDIO.playSfx('sfx-coin', 0.85);
                 renderModal();
@@ -188,7 +191,7 @@ const PARK_SCENES_STUDIO = (() => {
           const b = document.createElement('button');
           b.type = 'button';
           b.className = 'big-choice-btn';
-          b.innerHTML = `<b>${cmOpt} cm</b><small>${cmOpt} 厘米</small>`;
+          b.innerHTML = `<b>${cmOpt} ${pUnit}</b><small>${cmOpt} ${pUnitLabel}</small>`;
           b.onclick = () => {
             if (cmOpt === rulerQ.cm) {
               save.greenhouse.harvested = (save.greenhouse.harvested || 0) + 1;
@@ -260,9 +263,10 @@ const PARK_SCENES_STUDIO = (() => {
         // 木质花架工作台
         rRect(g, 14, BASE_Y - 2, W - 28, 38, 8, '#b8783f', '#4f2a10', 2.8);
 
-        // 左侧实体 0~20cm 手绘黄铜木尺
+        // 左侧实体 0~20 刻度手绘标尺（花草为黄铜厘米木尺 cm；大树自动升级为鎏金米尺测高仪 m！）
+        const isTree = pUnit === 'm';
         const rTop = BASE_Y - 20 * PX_CM - 10;
-        rRect(g, 48, rTop, 64, 20 * PX_CM + 18, 8, '#f5d487', '#4f2a10', 2.6);
+        rRect(g, 48, rTop, 64, 20 * PX_CM + 18, 8, isTree ? '#fef08a' : '#f5d487', isTree ? '#92400e' : '#4f2a10', 2.6);
         g.font = '900 11px system-ui, sans-serif';
         g.textAlign = 'right'; g.textBaseline = 'middle';
         for (let cm = 0; cm <= 20; cm++) {
@@ -272,20 +276,36 @@ const PARK_SCENES_STUDIO = (() => {
           g.beginPath(); g.moveTo(112 - (major ? 20 : 11), y); g.lineTo(112, y); g.stroke();
           if (major) { g.fillStyle = '#4f2a10'; g.fillText(String(cm), 86, y); }
         }
-        txt(g, 'cm', 80, rTop - 8, 11, '#7c4a21', '');
+        txt(g, isTree ? 'm (米)' : 'cm', 80, rTop - 8, 11, isTree ? '#b45309' : '#7c4a21', '');
 
-        // 中央陶土花盆
+        // 中央陶土花盆 / 大树树坑
         const potX = 278;
         if (plant) {
           const topY = BASE_Y - growCm * PX_CM;
-          // 拔节生长的植物茎叶 + 花朵
-          g.strokeStyle = '#16a34a'; g.lineWidth = 9; g.lineCap = 'round';
-          g.beginPath(); g.moveTo(potX, BASE_Y); g.lineTo(potX, topY + 12); g.stroke();
-          g.fillStyle = '#22c55e';
-          g.beginPath(); g.ellipse(potX - 18, (BASE_Y + topY) / 2 + 8, 18, 8, -0.45, 0, Math.PI * 2); g.fill();
-          g.beginPath(); g.ellipse(potX + 18, (BASE_Y + topY) / 2 - 2, 18, 8, 0.45, 0, Math.PI * 2); g.fill();
-          const sway = Math.sin(now * 3) * 2;
-          txt(g, gh.stage === 0 ? plant.sprout : plant.icon, potX + sway, topY + 8, gh.stage === 0 ? 32 : 38, '#fff', '');
+          if (isTree && gh.stage === 1) {
+            // 参天大树棕色粗壮树干 + 郁郁葱葱多层树冠
+            g.strokeStyle = '#78350f'; g.lineWidth = 15; g.lineCap = 'round';
+            g.beginPath(); g.moveTo(potX, BASE_Y); g.lineTo(potX, topY + 26); g.stroke();
+            g.strokeStyle = '#92400e'; g.lineWidth = 5;
+            g.beginPath(); g.moveTo(potX, topY + 46); g.lineTo(potX - 24, topY + 32);
+            g.moveTo(potX, topY + 42); g.lineTo(potX + 24, topY + 28); g.stroke();
+            const crownCol = plant.id === 'ginkgo' ? '#facc15' : plant.id === 'cherrytree' ? '#f9a8d4' : plant.id === 'redwood' ? '#16a34a' : '#22c55e';
+            const crownEdge = plant.id === 'ginkgo' ? '#b45309' : plant.id === 'cherrytree' ? '#db2777' : '#14532d';
+            circ(g, potX - 24, topY + 24, 20, crownCol, crownEdge, 2.2);
+            circ(g, potX + 24, topY + 24, 20, crownCol, crownEdge, 2.2);
+            circ(g, potX, topY + 14, 24, crownCol, crownEdge, 2.4);
+            txt(g, plant.icon, potX, topY + 14, 30, '#fff', '');
+            txt(g, '💡 1 米 = 100 厘米', 428, 30, 11.5, '#7c2d12', '');
+          } else {
+            // 拔节生长的花草嫩芽与枝叶
+            g.strokeStyle = '#16a34a'; g.lineWidth = 9; g.lineCap = 'round';
+            g.beginPath(); g.moveTo(potX, BASE_Y); g.lineTo(potX, topY + 12); g.stroke();
+            g.fillStyle = '#22c55e';
+            g.beginPath(); g.ellipse(potX - 18, (BASE_Y + topY) / 2 + 8, 18, 8, -0.45, 0, Math.PI * 2); g.fill();
+            g.beginPath(); g.ellipse(potX + 18, (BASE_Y + topY) / 2 - 2, 18, 8, 0.45, 0, Math.PI * 2); g.fill();
+            const sway = Math.sin(now * 3) * 2;
+            txt(g, gh.stage === 0 ? plant.sprout : plant.icon, potX + sway, topY + 8, gh.stage === 0 ? 32 : 38, '#fff', '');
+          }
 
           if (gh.stage === 1 && rulerQ) {
             // 精准红色对准虚线 + 左侧木尺可上下拖动的黄铜游标卡尺指针！

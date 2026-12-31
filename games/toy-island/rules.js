@@ -360,6 +360,7 @@ const PARK_DECORS = [
   { id: 'castle',     icon: '🏰', name: '水晶梦幻城堡', price: 5000, x: 2630, y: 680,  desc: '点我响起王室礼乐绽放彩虹光' },
   { id: 'coaster',    icon: '🎢', name: '过山车乐园塔', price: 6000,  x: 740,  y: 520,  desc: '点我小车沿大回环极速俯冲！' },
   { id: 'rocket',     icon: '🚀', name: '太空火箭发射塔', price: 8000, x: 1680, y: 660,  desc: '点我倒数点火喷焰直冲云霄！' },
+  { id: 'treehouse',  icon: '🌳', name: '精灵树屋',     price: 2800, x: 520,  y: 780,  desc: '点我摇响树屋风铃飘起萤火虫！' },
   // 🏛️ 6 档钞票传奇纪念碑（50 / 100 / 200 / 300 / 500 / 1000 元，精准对应真实纸币 · 豪华铭牌刻名 + 专属流光特效！）
   { id: 'monument_dragon', icon: '🐉', name: '翡翠飞龙浮空碑', plaque: '翡翠飞龙', price: 5000,   x: 760,  y: 560,  isMonument: true, billVal: 5000,  billCount: 1,  desc: '50元绿钞传奇！翡翠盘龙展翅吐灵气，常驻翠绿流光星芒' },
   { id: 'monument',        icon: '👑', name: '黄金坦克纪念碑', plaque: '黄金坦克', price: 10000,  x: 920,  y: 560,  isMonument: true, billVal: 10000, billCount: 1,  desc: '100元百元传奇！纯金英雄坦克加冕太阳圣光轮与闪耀金星' },
@@ -444,11 +445,17 @@ function enemyStageDamage(stageNum = 1, baseDmg = 11) {
   return Math.round(baseDmg + (n - 1) * 1.5);
 }
 
-// 🎉 乐园派对、黄金动物盲盒蛋与跨海游艇升级（可重复趣味花钱去处！）
+// 🎉 乐园派对、黄金动物盲盒蛋与跨海游艇升级（9 款全岛惊喜派对 + 天气魔法棒 + 2 款游艇 = 12 张 3×4 齐平！）
 const PARTY_SHOP_ITEMS = [
-  { id: 'cake',      icon: '🎂', name: '豪华蛋糕派对', price: 500,  desc: '请全岛小动物吃蛋糕，全员😋开心涨经验！' },
-  { id: 'superfire', icon: '🎆', name: '全岛超级烟花秀', price: 800, desc: '全岛连放 10 朵巨型彩虹烟花，小动物欢呼！' },
-  { id: 'goldegg',   icon: '🥚', name: '砸黄金盲盒蛋', price: 1500, desc: '必出 1 只珍稀小动物，有机会直出 2~3 阶！' },
+  { id: 'cake',       icon: '🎂', name: '豪华蛋糕派对',   price: 500,  desc: '请全岛小动物吃蛋糕，全员😋开心涨经验！' },
+  { id: 'superfire',  icon: '🎆', name: '全岛超级烟花秀', price: 800,  desc: '全岛连放 10 朵巨型彩虹烟花，小动物欢呼！' },
+  { id: 'goldegg',    icon: '🥚', name: '砸黄金盲盒蛋',   price: 1500, desc: '必出 1 只珍稀小动物，有机会直出 2~3 阶！' },
+  { id: 'bubblefest', icon: '🫧', name: '彩虹泡泡狂欢节', price: 800,  desc: '满屏飘浮 16 颗巨型七彩泡泡，点破爆彩花！' },
+  { id: 'balloons',   icon: '🎈', name: '热气球大巡游',   price: 1000, desc: '全岛升起 8 只五彩热气球，沿途撒星光彩纸！' },
+  { id: 'rockfest',   icon: '🎸', name: '动物摇滚音乐节', price: 1200, desc: '奏响摇滚八连奏，全岛小动物跳舞欢呼涨经验！' },
+  { id: 'airdrop',    icon: '🎁', name: '天空空投大礼包', price: 1500, desc: '天降 6 只降落伞礼物盒，砸出彩花与全员经验！' },
+  { id: 'lanterns',   icon: '🏮', name: '海上许愿花灯会', price: 2000, desc: '三岛海面与天鹅湖飘满发光金色许愿莲花灯！' },
+  { id: 'parade',     icon: '👑', name: '全岛皇室大巡游', price: 3000, desc: '凯旋交响礼乐 + 双层彩虹波，全员直升 2 点经验！' },
 ];
 
 const FERRY_TIERS = [
@@ -461,6 +468,7 @@ function rollGoldenEggPet() {
   const rare = [
     ...CLAW_RARE_PETS,
     { icon: '🐲', name: '小龙' }, { icon: '🐘', name: '小象' }, { icon: '🦉', name: '猫头鹰' }, { icon: '🦌', name: '梅花鹿' },
+    { icon: '🐭', name: '黄金小鼠' }, { icon: '🐑', name: '绵绵小羊' }, { icon: '🐢', name: '慢吞小龟' },
   ];
   const picked = rare[Math.floor(Math.random() * rare.length)] || CLAW_RARE_PETS[0];
   const r = Math.random();
@@ -572,16 +580,25 @@ function accrueBankOnStageClear(bank) {
   return { bank: cur, gained };
 }
 
-// 🌱 魔法温室：8 种科普植物（前4种初始可种，后4种可通过战场打木箱/清波捡回神秘种子解锁！）+ 0~20 厘米木尺测量
+// 🌱 魔法温室：16 种科普植物（8 种厘米花草 + 8 种米级参天大树！支持厘米 cm 与 米 m 双刻度测高仪！）
 const GREENHOUSE_PLANTS = [
-  { id: 'sunflower', voice: 'v-plant-q-sunflower', icon: '🌻', sprout: '🌱', bud: '🌿', name: '向日葵',   careQ: '向日葵最喜欢什么？',   good: '☀️ 多晒太阳', bad: '🧊 放进冰箱', heights: [6, 14], starter: true,  fact: '向日葵的花盘会跟着太阳转方向' },
-  { id: 'berry',     voice: 'v-plant-q-berry',     icon: '🍓', sprout: '🌱', bud: '🪴', name: '草莓树',   careQ: '草莓苗口渴了怎么办？', good: '💧 浇点清水', bad: '🥤 倒冰可乐', heights: [5, 12], starter: true,  fact: '草莓表面小芝麻其实是真正的果实' },
-  { id: 'tulip',     voice: 'v-plant-q-tulip',     icon: '🌷', sprout: '🌱', bud: '🌿', name: '彩虹郁金香', careQ: '郁金香需要什么营养？', good: '🪴 松土施肥', bad: '🪨 压大石头', heights: [7, 16], starter: true,  fact: '郁金香花瓣晚上会轻轻合拢睡觉' },
-  { id: 'cactus',    voice: 'v-plant-q-cactus',    icon: '🌵', sprout: '🌱', bud: '🌵', name: '沙漠仙人掌', careQ: '仙人掌怎么照顾才对？', good: '☀️ 少水多晒', bad: '🌊 天天泡水', heights: [4, 11], starter: true,  fact: '仙人掌的尖刺是为了减少水分蒸发' },
-  { id: 'pumpkin',   voice: 'v-plant-q-pumpkin',   icon: '🎃', sprout: '🌱', bud: '🌿', name: '黄金大南瓜', careQ: '大南瓜爬藤需要什么？', good: '☀️ 充足阳光', bad: '❄️ 盖上冰雪', heights: [8, 17], starter: false, fact: '南瓜藤能沿着地面爬出好几米远' },
-  { id: 'mushroom',  voice: 'v-plant-q-mushroom',  icon: '🍄', sprout: '🌱', bud: '🍄', name: '荧光小蘑菇', careQ: '小蘑菇最爱哪里？',   good: '🌧️ 湿润树荫', bad: '🔥 烈日暴晒', heights: [4, 9],  starter: false, fact: '蘑菇不是植物，而是神奇的真菌王国' },
-  { id: 'melon',     voice: 'v-plant-q-melon',     icon: '🍉', sprout: '🌱', bud: '🌿', name: '夏日冰西瓜', careQ: '西瓜变甜需要什么？', good: '☀️ 白天晒太阳', bad: '🌑 关进黑屋', heights: [7, 15], starter: false, fact: '西瓜里超过 90% 都是解渴的水分' },
-  { id: 'lotus',     voice: 'v-plant-q-lotus',     icon: '🪷', sprout: '🌱', bud: '🌿', name: '荷塘睡莲',   careQ: '小睡莲长在哪里？',   good: '💧 清澈池水', bad: '🏜️ 干燥沙堆', heights: [6, 13], starter: false, fact: '荷叶表面有微小蜡质，水珠会滚来滚去' },
+  { id: 'sunflower',  voice: 'v-plant-q-sunflower',  icon: '🌻', sprout: '🌱', bud: '🌿', name: '向日葵',     unit: 'cm', careQ: '向日葵最喜欢什么？',   good: '☀️ 多晒太阳',   bad: '🧊 放进冰箱', heights: [6, 14],  starter: true,  fact: '向日葵的花盘会跟着太阳转方向' },
+  { id: 'berry',      voice: 'v-plant-q-berry',      icon: '🍓', sprout: '🌱', bud: '🪴', name: '草莓树',     unit: 'cm', careQ: '草莓苗口渴了怎么办？', good: '💧 浇点清水',   bad: '🥤 倒冰可乐', heights: [5, 12],  starter: true,  fact: '草莓表面小芝麻其实是真正的果实' },
+  { id: 'tulip',      voice: 'v-plant-q-tulip',      icon: '🌷', sprout: '🌱', bud: '🌿', name: '彩虹郁金香', unit: 'cm', careQ: '郁金香需要什么营养？', good: '🪴 松土施肥',   bad: '🪨 压大石头', heights: [7, 16],  starter: true,  fact: '郁金香花瓣晚上会轻轻合拢睡觉' },
+  { id: 'cactus',     voice: 'v-plant-q-cactus',     icon: '🌵', sprout: '🌱', bud: '🌵', name: '沙漠仙人掌', unit: 'cm', careQ: '仙人掌怎么照顾才对？', good: '☀️ 少水多晒',   bad: '🌊 天天泡水', heights: [4, 11],  starter: true,  fact: '仙人掌的尖刺是为了减少水分蒸发' },
+  { id: 'pumpkin',    voice: 'v-plant-q-pumpkin',    icon: '🎃', sprout: '🌱', bud: '🌿', name: '黄金大南瓜', unit: 'cm', careQ: '大南瓜爬藤需要什么？', good: '☀️ 充足阳光',   bad: '❄️ 盖上冰雪', heights: [8, 17],  starter: false, fact: '南瓜藤能沿着地面爬出好几米远' },
+  { id: 'mushroom',   voice: 'v-plant-q-mushroom',   icon: '🍄', sprout: '🌱', bud: '🍄', name: '荧光小蘑菇', unit: 'cm', careQ: '小蘑菇最爱哪里？',   good: '🌧️ 湿润树荫',  bad: '🔥 烈日暴晒', heights: [4, 9],   starter: false, fact: '蘑菇不是植物，而是神奇的真菌王国' },
+  { id: 'melon',      voice: 'v-plant-q-melon',      icon: '🍉', sprout: '🌱', bud: '🌿', name: '夏日冰西瓜', unit: 'cm', careQ: '西瓜变甜需要什么？', good: '☀️ 白天晒太阳', bad: '🌑 关进黑屋', heights: [7, 15],  starter: false, fact: '西瓜里超过 90% 都是解渴的水分' },
+  { id: 'lotus',      voice: 'v-plant-q-lotus',      icon: '🪷', sprout: '🌱', bud: '🌿', name: '荷塘睡莲',   unit: 'cm', careQ: '小睡莲长在哪里？',   good: '💧 清澈池水',   bad: '🏜️ 干燥沙堆', heights: [6, 13],  starter: false, fact: '荷叶表面有微小蜡质，水珠会滚来滚去' },
+  // 🌳 8 种参天大树与巨型植物（单位：米 m！让小朋友同步认识 1米 = 100厘米！）
+  { id: 'ginkgo',     voice: 'v-plant-q-ginkgo',     icon: '🍂', sprout: '🌱', bud: '🪴', name: '金秋银杏树', unit: 'm',  careQ: '金秋银杏树的扇形叶子在秋天会变成什么颜色？', good: '💛 闪亮金黄色', bad: '💜 深紫色',   heights: [2, 4],   starter: true,  fact: '银杏树是亿年前的活化石，秋天满树金黄扇叶' },
+  { id: 'coconut',    voice: 'v-plant-q-coconut',    icon: '🌴', sprout: '🌱', bud: '🌿', name: '热带椰子树', unit: 'm',  careQ: '热带椰子树最喜欢长在哪里？',                 good: '🏖️ 阳光海滩边', bad: '❄️ 冰雪山顶', heights: [3, 7],   starter: true,  fact: '椰子壳能漂在海面上旅行几百公里去生根发芽' },
+  { id: 'pine',       voice: 'v-plant-q-pine',       icon: '🌲', sprout: '🌱', bud: '🌲', name: '参天雪松树', unit: 'm',  careQ: '参天雪松树冬天叶子会掉光吗？',               good: '🌲 四季常青不掉', bad: '🍂 冬天全掉光', heights: [4, 10], starter: true,  fact: '松树的针形叶不怕严寒，整个冬天都绿油油的' },
+  { id: 'orange',     voice: 'v-plant-q-orange',     icon: '🍊', sprout: '🌱', bud: '🌿', name: '黄金桔子树', unit: 'm',  careQ: '黄金桔子树要结出甜橘子需要什么？',           good: '☀️ 阳光和蜜蜂授粉', bad: '🌑 盖黑布不见光', heights: [1, 3], starter: true, fact: '桔子花香香的，蜜蜂帮它授粉后就会结出大甜橘' },
+  { id: 'cherrytree', voice: 'v-plant-q-cherrytree', icon: '🌸', sprout: '🌱', bud: '🌿', name: '千年巨樱树', unit: 'm',  careQ: '千年巨樱树什么时候开满粉色花朵？',           good: '🌸 温暖的春天', bad: '❄️ 冰冷的寒冬', heights: [4, 8],   starter: false, fact: '春天樱花先开花后长叶，风一吹就下起粉色花雨' },
+  { id: 'bamboo',     voice: 'v-plant-q-bamboo',     icon: '🎋', sprout: '🌱', bud: '🎋', name: '翡翠大竹林', unit: 'm',  careQ: '翡翠大竹林长得飞快，最需要什么营养？',       good: '🌧️ 春雨和肥沃土', bad: '🪨 全是碎石块', heights: [5, 12], starter: false, fact: '竹子是长最快的植物之一，春雨后一天能窜高 1 米' },
+  { id: 'baobab',     voice: 'v-plant-q-baobab',     icon: '🌳', sprout: '🌱', bud: '🪴', name: '非洲猴面包树', unit: 'm', careQ: '非洲猴面包树粗壮的树干里藏着什么秘密？',     good: '💧 能储存海量淡水', bad: '🍬 全是棉花糖', heights: [6, 15], starter: false, fact: '猴面包树像天然大水塔，雨季时粗树干能存上万升水' },
+  { id: 'redwood',    voice: 'v-plant-q-redwood',    icon: '🌲', sprout: '🌱', bud: '🌲', name: '彩虹参天巨杉', unit: 'm', careQ: '彩虹参天巨杉最高能长到多少米？',             good: '🏔️ 高过几十层大楼', bad: '📏 只有一本书高', heights: [8, 18], starter: false, fact: '世界最高的红杉树超过 100 米，比三十层楼还要高' },
 ];
 
 // 💎 8 种自然科普宝石矿石收藏馆（战场击破敌车/Boss 随机掉落搜藏，未来可围绕硬度/颜色/对称拓展玩法）
@@ -596,12 +613,13 @@ const GEM_CATALOG = [
   { id: 'rose',     icon: '🩷',  badge: '🩷', name: '粉红晶石', hardness: 7,  color: '#ec4899', fact: '带着柔和樱花粉色的温柔石英晶体' },
 ];
 
-function generateRulerQuestion(targetCm) {
-  const cm = Math.max(3, Math.min(19, Math.round(targetCm || 10)));
-  const alt1 = cm > 4 ? cm - 2 : cm + 3;
-  const alt2 = cm < 18 ? cm + 2 : cm - 3;
+function generateRulerQuestion(targetVal, unit = 'cm') {
+  const cm = Math.max(2, Math.min(19, Math.round(targetVal || 10)));
+  const step = unit === 'm' && cm <= 5 ? 1 : 2;
+  const alt1 = cm > step + 1 ? cm - step : cm + step + 1;
+  const alt2 = cm < 19 - step ? cm + step : cm - step - 1;
   const choices = [cm, alt1, alt2].sort(() => Math.random() - 0.5);
-  return { cm, choices };
+  return { cm, val: cm, unit, unitLabel: unit === 'm' ? '米' : '厘米', choices };
 }
 
 // 🐾 小动物活态互动心愿池（仅抽取当前大岛已建成或自带设施可满足的心愿，永不卡关）
@@ -1480,6 +1498,15 @@ const waveAnimals = [
   { icon: '🐘', name: '小象' },
   { icon: '🦉', name: '猫头鹰' },
   { icon: '🦌', name: '梅花鹿' },
+  // 🐾 新增 8 种萌宠（共 24 种，3×8 图鉴满格齐平，全员支持全身走动与 6 表情头！）
+  { icon: '🐸', name: '小青蛙' },
+  { icon: '🐷', name: '粉小猪' },
+  { icon: '🐵', name: '调皮小猴' },
+  { icon: '🐯', name: '虎皮小虎' },
+  { icon: '🦆', name: '小黄鸭' },
+  { icon: '🐭', name: '黄金小鼠' },
+  { icon: '🐑', name: '绵绵小羊' },
+  { icon: '🐢', name: '慢吞小龟' },
 ];
 
 const places = [

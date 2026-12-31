@@ -26,6 +26,9 @@ const PARK_ANIMALS_ART = (() => {
     '🐘': { body: '#94a3b8', belly: '#e2e8f0', ear: 'elephant', tail: 'wag',     nose: '#64748b', elephant: true, gait: 'walk', fav: '🍌' },
     '🦉': { body: '#9a5828', belly: '#fef3c7', ear: 'owl',     tail: 'stub',     nose: '#f59e0b', owl: true, gait: 'waddle', fav: '🍓' },
     '🦌': { body: '#d97706', belly: '#fef3c7', ear: 'deer',    tail: 'puff',     nose: '#3f220f', deer: true, gait: 'hop', fav: '🥕' },
+    '🐭': { body: '#facc15', belly: '#fef9c3', ear: 'koala',   earIn: '#fda4af', tail: 'curl',     nose: '#f43f5e', cheek: '#fca5a5', mouse: true, gait: 'hop', fav: '🧀' },
+    '🐑': { body: '#fffdf8', belly: '#f1f5f9', ear: 'flop',    earCol: '#fbcfe8', tail: 'puff',     nose: '#f472b6', cheek: '#fbcfe8', sheep: true, gait: 'walk', fav: '🍀' },
+    '🐢': { body: '#4ade80', belly: '#dcfce7', ear: 'none',    tail: 'stub',     nose: '#15803d', cheek: '#fca5a5', turtle: true, gait: 'waddle', fav: '🍓' },
   };
 
   const TIER_META = [
@@ -481,6 +484,17 @@ const PARK_ANIMALS_ART = (() => {
         // 小龙背部金色棘刺与萌萌小翼
         for (const sx of [-9, -3, 3]) {
           ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.moveTo(sx - 2.5, -5); ctx.lineTo(sx, -11); ctx.lineTo(sx + 2.5, -5); ctx.closePath(); ctx.fill();
+        }
+      }
+      if (sp.turtle) {
+        // 慢吞小龟背上的翠绿圆穹龟壳与纹路
+        ell(ctx, -3, 1, 14, 10, '#15803d', INK, 2.2);
+        ell(ctx, -3, 0, 8, 5.5, '#22c55e', '#14532d', 1.4);
+      }
+      if (sp.sheep) {
+        // 绵绵小羊身上软乎乎的蓬松云朵毛球
+        for (const [wx, wy] of [[-10, 0], [-2, -4], [6, 0], [-6, 6], [2, 6]]) {
+          circ(ctx, wx, wy, 5.2, '#ffffff', '#cbd5e1', 1.3);
         }
       }
     }

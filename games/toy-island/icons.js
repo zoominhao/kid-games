@@ -276,6 +276,17 @@
       <circle cx="32" cy="26" r="5" fill="#38bdf8" stroke="#0369a1" stroke-width="2"/>
       <polygon points="27,42 37,42 32,55" fill="#f97316"/><polygon points="29.5,42 34.5,42 32,50" fill="#fde047"/>
     `,
+    treehouse: `
+      <circle cx="32" cy="32" r="26" fill="#dcfce7" stroke="#15803d" stroke-width="2.5"/>
+      <rect x="26" y="36" width="12" height="17" rx="3" fill="#92400e" stroke="#451a03" stroke-width="2.2"/>
+      <circle cx="32" cy="24" r="15" fill="#22c55e" stroke="#14532d" stroke-width="2.3"/>
+      <circle cx="20" cy="28" r="9.5" fill="#4ade80" stroke="#14532d" stroke-width="2"/>
+      <circle cx="44" cy="28" r="9.5" fill="#4ade80" stroke="#14532d" stroke-width="2"/>
+      <rect x="22" y="23" width="20" height="15" rx="3" fill="#f59e0b" stroke="#78350f" stroke-width="2.2"/>
+      <polygon points="19,24 32,13 45,24" fill="#dc2626" stroke="#7f1d1d" stroke-width="2.1" stroke-linejoin="round"/>
+      <circle cx="32" cy="30" r="3.6" fill="#fef08a" stroke="#78350f" stroke-width="1.6"/>
+      <circle cx="48" cy="38" r="3.2" fill="#fde047"/>
+    `,
 
     // ================= 🛒 炮弹仓库 / 强化 / 火车 / 派对 / 游艇 / 天气 =================
     'extra-heal': `
@@ -362,6 +373,52 @@
       <path d="M32 11 C43 11 48 26 48 37 C48 47 41 53 32 53 C23 53 16 47 16 37 C16 26 21 11 32 11 Z" fill="#facc15" stroke="#92400e" stroke-width="2.6"/>
       <path d="M24 23 Q27 17 31 19" fill="none" stroke="#fffdf6" stroke-width="3" stroke-linecap="round"/>
       <polyline points="20,34 27,30 33,36 40,31 45,35" fill="none" stroke="#b45309" stroke-width="2.2" stroke-linecap="round"/>
+    `,
+    bubblefest: `
+      <circle cx="32" cy="32" r="26" fill="#e0f2fe" stroke="#0284c7" stroke-width="2.5"/>
+      <circle cx="26" cy="34" r="13" fill="#bae6fd" stroke="#0284c7" stroke-width="2.3" opacity="0.88"/>
+      <circle cx="42" cy="24" r="9.5" fill="#fbcfe8" stroke="#db2777" stroke-width="2.2" opacity="0.9"/>
+      <circle cx="43" cy="43" r="6.5" fill="#fef08a" stroke="#ca8a04" stroke-width="2"/>
+      <path d="M20 27 Q23 23 27 25" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/>
+      <circle cx="39" cy="20" r="2.2" fill="#fff"/>
+    `,
+    balloons: `
+      <circle cx="32" cy="32" r="26" fill="#e0f2fe" stroke="#38bdf8" stroke-width="2.5"/>
+      <ellipse cx="22" cy="26" rx="9" ry="11" fill="#f43f5e" stroke="#881337" stroke-width="2.2"/>
+      <ellipse cx="42" cy="24" rx="9" ry="11" fill="#facc15" stroke="#92400e" stroke-width="2.2"/>
+      <ellipse cx="32" cy="20" rx="10" ry="12" fill="#a855f7" stroke="#581c87" stroke-width="2.3"/>
+      <path d="M22 37 Q24 44 26 51 M32 32 Q32 42 32 52 M42 35 Q40 43 38 51" fill="none" stroke="#78350f" stroke-width="2" stroke-linecap="round"/>
+    `,
+    rockfest: `
+      <circle cx="32" cy="32" r="26" fill="#fae8ff" stroke="#a855f7" stroke-width="2.5"/>
+      <line x1="25" y1="39" x2="46" y2="18" stroke="#78350f" stroke-width="4.5" stroke-linecap="round"/>
+      <circle cx="23" cy="41" r="10.5" fill="#ef4444" stroke="#7f1d1d" stroke-width="2.4"/>
+      <circle cx="23" cy="41" r="4" fill="#fde047" stroke="#78350f" stroke-width="1.6"/>
+      <polygon points="44,12 52,16 48,22 42,18" fill="#facc15" stroke="#92400e" stroke-width="1.8"/>
+      <path d="M16 17 L16 25 M24 14 L24 22 M16 17 L24 14" stroke="#9333ea" stroke-width="2.4" stroke-linecap="round"/>
+    `,
+    airdrop: `
+      <circle cx="32" cy="32" r="26" fill="#eff6ff" stroke="#2563eb" stroke-width="2.5"/>
+      <path d="M14 25 A18 14 0 0 1 50 25 Z" fill="#f97316" stroke="#7c2d12" stroke-width="2.3"/>
+      <path d="M24 25 A8 14 0 0 1 40 25 Z" fill="#fde047"/>
+      <line x1="17" y1="25" x2="25" y2="38" stroke="#475569" stroke-width="1.8"/>
+      <line x1="47" y1="25" x2="39" y2="38" stroke="#475569" stroke-width="1.8"/>
+      <rect x="22" y="36" width="20" height="16" rx="4" fill="#ef4444" stroke="#7f1d1d" stroke-width="2.2"/>
+      <rect x="30" y="36" width="4" height="16" fill="#fde047"/><rect x="22" y="42" width="20" height="4" fill="#fde047"/>
+    `,
+    lanterns: `
+      <circle cx="32" cy="32" r="26" fill="#1e1b4b" stroke="#facc15" stroke-width="2.5"/>
+      <path d="M12 45 Q22 41 32 45 Q42 49 52 45" fill="none" stroke="#38bdf8" stroke-width="2.8" stroke-linecap="round"/>
+      <path d="M16 40 Q22 24 32 34 Q42 24 48 40 Z" fill="#f472b6" stroke="#9d174d" stroke-width="2.2"/>
+      <path d="M22 40 Q32 16 42 40 Z" fill="#fde047" stroke="#b45309" stroke-width="2.2"/>
+      <circle cx="32" cy="31" r="4.5" fill="#fffdf6"/>
+    `,
+    parade: `
+      <circle cx="32" cy="32" r="26" fill="#451a03" stroke="#fde047" stroke-width="2.5"/>
+      <path d="M14 42 L11 22 L23 30 L32 14 L41 30 L53 22 L50 42 Z" fill="#facc15" stroke="#92400e" stroke-width="2.6" stroke-linejoin="round"/>
+      <rect x="14" y="42" width="36" height="7" rx="3" fill="#dc2626" stroke="#7f1d1d" stroke-width="2"/>
+      <circle cx="32" cy="29" r="3.6" fill="#ef4444" stroke="#7f1d1d" stroke-width="1.4"/>
+      <circle cx="20" cy="35" r="2.6" fill="#38bdf8"/><circle cx="44" cy="35" r="2.6" fill="#38bdf8"/>
     `,
     wand: `
       <circle cx="32" cy="32" r="26" fill="#312e81" stroke="#c084fc" stroke-width="2.5"/>

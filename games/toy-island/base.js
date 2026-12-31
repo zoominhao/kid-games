@@ -2867,12 +2867,18 @@ const BASE_PARK = (() => {
           }
         }
       } else if (pp.kind === 'lantern') {
+        pp.y += 7 * dt;
+        const remain = pp.life - pp.age;
+        const alpha = remain < 2.5 ? clamp(remain / 2.5, 0, 1) : 1;
         const lx = pp.x + Math.sin(nowSec * 1.4 + pp.ph) * 14;
         const ly = pp.y + Math.cos(nowSec * 1.8 + pp.ph) * 5;
+        ctx.save();
+        ctx.globalAlpha = alpha;
         circ(ctx, lx, ly, 22, 'rgba(254, 240, 138, 0.32)', '', 0);
         ctx.fillStyle = '#f472b6'; ctx.strokeStyle = '#9d174d'; ctx.lineWidth = 1.8;
         ctx.beginPath(); ctx.moveTo(lx - 13, ly + 4); ctx.quadraticCurveTo(lx, ly - 10, lx + 13, ly + 4); ctx.closePath(); ctx.fill(); ctx.stroke();
         circ(ctx, lx, ly - 2, 5.5, '#fef08a', '#d97706', 1.4);
+        ctx.restore();
       }
     }
     partyProps = partyProps.filter((pp) => !pp.popped && pp.age < pp.life);
@@ -3461,6 +3467,7 @@ const BASE_PARK = (() => {
                 spawnConfetti(camX + VW / 2, camY + VH / 2, 42);
                 AUDIO.playSfx('sfx-win', 0.95);
               } else if (item.id === 'bubblefest') {
+                partyProps = partyProps.filter((pp) => pp.kind !== 'partyBubble');
                 for (let i = 0; i < 16; i++) {
                   partyProps.push({
                     kind: 'partyBubble',
@@ -3471,12 +3478,13 @@ const BASE_PARK = (() => {
                     r: 22 + Math.random() * 14,
                     col: palette[i % palette.length],
                     ph: Math.random() * 6,
-                    age: 0, life: 16,
+                    age: 0, life: 12,
                   });
                 }
                 AUDIO.playSfx('sfx-win', 0.85);
                 sprites.forEach((sp) => { sp.pose = 'cheer'; sp.poseTimer = 4.0; sp.wait = 4.0; });
               } else if (item.id === 'balloons') {
+                partyProps = partyProps.filter((pp) => pp.kind !== 'balloon');
                 for (let i = 0; i < 8; i++) {
                   partyProps.push({
                     kind: 'balloon',
@@ -3485,7 +3493,7 @@ const BASE_PARK = (() => {
                     vy: 52 + (i % 3) * 14,
                     col: palette[i % palette.length],
                     ph: i * 0.9,
-                    age: 0, life: 12,
+                    age: 0, life: 10,
                   });
                 }
                 spawnConfetti(camX + VW / 2, camY + VH / 2, 36);
@@ -3494,6 +3502,7 @@ const BASE_PARK = (() => {
                 [0, 2, 4, 7, 4, 7, 9, 11].forEach((n, i) => setTimeout(() => AUDIO.playNote(MUSIC_NOTES[n % MUSIC_NOTES.length].freq, 0.22), i * 115));
                 sprites.forEach((sp) => { sp.pose = 'cheer'; sp.poseTimer = 5.5; sp.wait = 5.5; spawnConfetti(sp.x, sp.y - 12, 12); spawnGlyph(sp.x, sp.y - 34, '🎵'); });
               } else if (item.id === 'airdrop') {
+                partyProps = partyProps.filter((pp) => pp.kind !== 'gift');
                 for (let i = 0; i < 6; i++) {
                   const tx = camX + 130 + (i / 5) * (VW - 260);
                   const ty = camY + 260 + (i % 2) * 130;
@@ -3504,6 +3513,7 @@ const BASE_PARK = (() => {
                 }
                 AUDIO.playSfx('sfx-select', 0.85);
               } else if (item.id === 'lanterns') {
+                partyProps = partyProps.filter((pp) => pp.kind !== 'lantern');
                 panTo(1560, 620);
                 for (let i = 0; i < 16; i++) {
                   const onLake = i < 8;
@@ -3511,7 +3521,7 @@ const BASE_PARK = (() => {
                     kind: 'lantern',
                     x: onLake ? 1380 + Math.random() * 210 : 1960 + Math.random() * 280,
                     y: onLake ? 495 + Math.random() * 125 : 420 + Math.random() * 520,
-                    ph: i * 0.7, age: 0, life: 18,
+                    ph: i * 0.7, age: 0, life: 10,
                   });
                 }
                 [0, 2, 4, 7, 9].forEach((n, i) => setTimeout(() => AUDIO.playNote(MUSIC_NOTES[n % MUSIC_NOTES.length].freq, 0.28), i * 140));
@@ -3956,15 +3966,15 @@ const BASE_PARK = (() => {
     const x = vx + camX;
     const y = vy + camY;
 
-    // 0.8 点到彩虹泡泡狂欢节的巨型七彩泡泡 -> 啵！爆出彩花！
-    const pbIdx = partyProps.findIndex((pp) => pp.kind === 'partyBubble' && !pp.popped && Math.hypot(x - pp.x, y - pp.y) < pp.r + 12);
+    // 0.8 点到彩虹泡泡或海上许愿花灯 -> 啵！爆彩花 / 许愿成功提前消散！
+    const pbIdx = partyProps.findIndex((pp) => (pp.kind === 'partyBubble' || pp.kind === 'lantern') && !pp.popped && Math.hypot(x - pp.x, y - pp.y) < (pp.r || 24) + 12);
     if (pbIdx >= 0) {
       const pp = partyProps[pbIdx];
       pp.popped = true;
       AUDIO.playSfx('sfx-coin', 0.72);
       spawnConfetti(pp.x, pp.y, 18);
-      spawnRing(pp.x, pp.y, pp.col);
-      spawnGlyph(pp.x, pp.y - 12, '🫧 啵!');
+      spawnRing(pp.x, pp.y, pp.col || '#fde047');
+      spawnGlyph(pp.x, pp.y - 12, pp.kind === 'lantern' ? '🏮 许愿成功!' : '🫧 啵!');
       return;
     }
 
@@ -4460,7 +4470,7 @@ const BASE_PARK = (() => {
     closeBtn.type = 'button';
     closeBtn.className = 'park-close-btn';
     closeBtn.textContent = '✕ 回战场';
-    closeBtn.onclick = () => { placingDecor = null; removeDecorMode = false; photoMode = false; photoZoom = 1.0; stopLoop(); AUDIO.setBgmMode('battle'); backFn(); };
+    closeBtn.onclick = () => { placingDecor = null; removeDecorMode = false; photoMode = false; photoZoom = 1.0; partyProps = []; stopLoop(); AUDIO.setBgmMode('battle'); backFn(); };
     rightBtns.append(closeBtn);
     head.append(left, rightBtns);
     panel.append(head);

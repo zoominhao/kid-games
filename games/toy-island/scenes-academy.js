@@ -1230,5 +1230,252 @@ const PARK_SCENES_ACADEMY = (() => {
     });
   }
 
-  return { openEnglishVending, openPinyinWindmill, openPoemTeaHouse, stopScene };
+  // =========================================================================
+  // 4. 🎙️ 第四空岛《英语口语绘本剧场》：5 大实景原图 × 26 句标准句型（全说完过关！）
+  // =========================================================================
+  function openEnglishSpeakTheater({ onReward, onBack, onAllClear }) {
+    stopScene();
+    let activeRec = null;
+    const stopRec = () => {
+      if (activeRec) {
+        try { activeRec.onend = null; activeRec.stop(); } catch {}
+        activeRec = null;
+      }
+    };
+
+    const clearedSet = new Set(Array.isArray(save.engSpeakCleared) ? save.engSpeakCleared : []);
+
+    const renderGallery = (bannerMsg = '') => {
+      stopRec();
+      show('🎙️ 英语口语绘本剧场', `选一幅画，看金色聚光灯开口把整幅画的英语句子全说完就过关赢 5元！（已完成 ${clearedSet.size}/${ENGLISH_SPEAK_SCENES.length}）`);
+      panel.append(makeWalletStrip());
+      if (bannerMsg) {
+        const bn = document.createElement('div');
+        bn.className = 'speak-banner-ok';
+        bn.textContent = bannerMsg;
+        panel.append(bn);
+      }
+      const grid = document.createElement('div');
+      grid.className = 'speak-gallery';
+      for (const sc of ENGLISH_SPEAK_SCENES) {
+        const done = clearedSet.has(sc.id);
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'speak-card' + (done ? ' done' : '');
+        card.innerHTML = `
+          <div class="speak-thumb-wrap">
+            <img src="${sc.img}" alt="${sc.title}">
+            ${done ? '<span class="speak-medal">🏆 已通关</span>' : `<span class="speak-count">${sc.items.length} 句</span>`}
+          </div>
+          <b>${sc.icon} ${sc.title}</b>
+          <small>${sc.pattern}</small>
+        `;
+        card.onclick = () => {
+          AUDIO.playSfx('sfx-select', 0.65);
+          renderStage(sc);
+        };
+        grid.append(card);
+      }
+      // 补齐第 6 格：🎲 随机抽一幅画挑战，让 3×2 画廊满格齐平零缺口！
+      const randCard = document.createElement('button');
+      randCard.type = 'button';
+      randCard.className = 'speak-card speak-rand-card';
+      randCard.innerHTML = `
+        <div class="speak-thumb-wrap speak-rand-box"><span>🎲</span></div>
+        <b>🎲 随机抽一幅</b>
+        <small>全部 5 幅通关额外奖 20元！</small>
+      `;
+      randCard.onclick = () => {
+        const todo = ENGLISH_SPEAK_SCENES.filter((s) => !clearedSet.has(s.id));
+        const pool = todo.length ? todo : ENGLISH_SPEAK_SCENES;
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+        AUDIO.playSfx('sfx-select', 0.65);
+        renderStage(pick);
+      };
+      grid.append(randCard);
+      panel.append(grid);
+      const actions = document.createElement('div');
+      actions.className = 'dialog-actions';
+      btn(actions, '⬅️ 回第四空岛', () => { stopRec(); onBack(); }, true);
+      panel.append(actions);
+    };
+
+    const renderStage = (scene) => {
+      let curIdx = 0;
+      const doneFlags = scene.items.map(() => false);
+      let listening = false;
+      let heard = '';
+      let showHint = false;
+      let statusTip = '👇 看金色框里的图案，点大按钮大声说出英语句子！';
+
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+      const passCurrentItem = (spokenLabel = '') => {
+        if (doneFlags[curIdx]) return;
+        stopRec();
+        listening = false;
+        doneFlags[curIdx] = true;
+        AUDIO.playSfx('sfx-win', 0.88);
+        const doneAll = doneFlags.every(Boolean);
+        if (doneAll) {
+          const isNew = !clearedSet.has(scene.id);
+          clearedSet.add(scene.id);
+          save.engSpeakCleared = [...clearedSet];
+          const allDoneBonus = (isNew && clearedSet.size === ENGLISH_SPEAK_SCENES.length && !save.engSpeakMasterPaid);
+          if (allDoneBonus) save.engSpeakMasterPaid = true;
+          const totalCash = scene.reward + (allDoneBonus ? 2000 : 0);
+          save.cash += totalCash;
+          store();
+          hud();
+          if (onReward) onReward(totalCash, scene.title);
+          if (allDoneBonus && onAllClear) onAllClear();
+          const msg = allDoneBonus
+            ? `🏆 太牛啦！《${scene.title}》全部说完 + 5 幅画大满贯，奖励 ${money(totalCash)}！`
+            : `🎉 恭喜过关！整幅《${scene.title}》${scene.items.length} 句全说完啦，奖励 ${money(scene.reward)}！`;
+          renderGallery(msg);
+          return;
+        }
+        curIdx = doneFlags.findIndex((f) => !f);
+        heard = '';
+        showHint = false;
+        statusTip = spokenLabel ? `⭐ 说得太棒啦（${spokenLabel}）！继续说下一个金色框！` : '⭐ 太棒啦！继续说下一个金色框！';
+        redrawStage();
+      };
+
+      const toggleMic = () => {
+        if (listening) {
+          stopRec();
+          listening = false;
+          statusTip = '已停止收音，随时再点麦克风开口说哦！';
+          redrawStage();
+          return;
+        }
+        if (!SR) {
+          statusTip = '🔇 当前浏览器不支持英文语音识别，可先点「🔊 听范读」跟读后点「✅ 跟读通过」！';
+          redrawStage();
+          return;
+        }
+        try {
+          AUDIO.stopVoice();
+          const rec = new SR();
+          rec.lang = 'en-US';
+          rec.continuous = true;
+          rec.interimResults = true;
+          rec.maxAlternatives = 3;
+          rec.onresult = (ev) => {
+            const item = scene.items[curIdx];
+            if (!item || doneFlags[curIdx]) return;
+            let bestText = '';
+            for (let i = ev.resultIndex; i < ev.results.length; i++) {
+              const res = ev.results[i];
+              for (let alt = 0; alt < res.length; alt++) {
+                const txtHeard = (res[alt]?.transcript || '').trim();
+                if (!bestText) bestText = txtHeard;
+                const chk = matchEnglishSentence(txtHeard, item);
+                if (chk.matched) {
+                  passCurrentItem(txtHeard);
+                  return;
+                }
+              }
+            }
+            if (bestText) {
+              heard = bestText;
+              const el = panel.querySelector('.speak-heard');
+              if (el) el.textContent = `👂 听见：“${heard}”`;
+            }
+          };
+          rec.onerror = (ev) => {
+            listening = false;
+            statusTip = ev?.error === 'not-allowed'
+              ? '🔇 未开启麦克风权限，可先点「🔊 听范读」跟读，再点「✅ 跟读通过」'
+              : '🎙️ 没听清，大声再说一次哦（或先听范读）！';
+            redrawStage();
+          };
+          rec.onend = () => {
+            if (listening) {
+              listening = false;
+              redrawStage();
+            }
+          };
+          rec.start();
+          activeRec = rec;
+          listening = true;
+          heard = '';
+          statusTip = '🎙️ 正在听你说英语… 请对着金色框大声说出来！';
+          redrawStage();
+        } catch {
+          listening = false;
+          statusTip = '🔇 麦克风启动失败，可点「🔊 听范读」跟读后点「✅ 跟读通过」！';
+          redrawStage();
+        }
+      };
+
+      const redrawStage = () => {
+        const item = scene.items[curIdx];
+        const doneCount = doneFlags.filter(Boolean).length;
+        show(`${scene.icon} ${scene.title}（${doneCount}/${scene.items.length}）`, `句型：${scene.pattern}`);
+
+        const stageWrap = document.createElement('div');
+        stageWrap.className = 'speak-stage-wrap';
+        const img = document.createElement('img');
+        img.src = scene.img;
+        img.alt = scene.title;
+        img.className = 'speak-stage-img';
+        stageWrap.append(img);
+
+        scene.items.forEach((it, idx) => {
+          const [bx, by, bw, bh] = it.box;
+          const box = document.createElement('div');
+          box.className = 'speak-spot' + (idx === curIdx ? ' active' : doneFlags[idx] ? ' done' : '');
+          box.style.left = `${bx * 100}%`;
+          box.style.top = `${by * 100}%`;
+          box.style.width = `${bw * 100}%`;
+          box.style.height = `${bh * 100}%`;
+          if (doneFlags[idx]) {
+            box.innerHTML = '<span class="speak-spot-star">⭐</span>';
+          } else if (idx === curIdx) {
+            box.innerHTML = '<span class="speak-spot-tag">🎤 说我!</span>';
+          }
+          box.onclick = () => {
+            if (doneFlags[idx]) return;
+            stopRec(); listening = false;
+            curIdx = idx; heard = ''; showHint = false;
+            AUDIO.playSfx('sfx-select', 0.6);
+            redrawStage();
+          };
+          stageWrap.append(box);
+        });
+        panel.append(stageWrap);
+
+        const promptBar = document.createElement('div');
+        promptBar.className = 'speak-prompt-bar';
+        promptBar.innerHTML = `
+          <div class="speak-zh">🎯 用英语说：<b>${item.zh}</b>${showHint ? `<span class="speak-ans"> 👉 ${item.sentence}</span>` : ''}</div>
+          <div class="speak-heard">${heard ? `👂 听见：“${heard}”` : statusTip}</div>
+        `;
+        panel.append(promptBar);
+
+        const ctrl = document.createElement('div');
+        ctrl.className = 'speak-controls';
+        const micB = btn(ctrl, listening ? '🎙️ 正在听你大声说…（点此暂停）' : '🎤 点我大声说英语', toggleMic, true);
+        if (listening) micB.classList.add('listening');
+        btn(ctrl, '🔊 听标准范读', () => {
+          AUDIO.playVoice(item.voice, { force: true });
+        });
+        btn(ctrl, showHint ? '🙈 藏起提示' : '👀 看参考句', () => {
+          showHint = !showHint;
+          redrawStage();
+        });
+        btn(ctrl, '✅ 跟读通过', () => passCurrentItem('跟读打卡'));
+        btn(ctrl, '⬅️ 换一幅画', () => renderGallery());
+        panel.append(ctrl);
+      };
+
+      redrawStage();
+    };
+
+    renderGallery();
+  }
+
+  return { openEnglishVending, openPinyinWindmill, openPoemTeaHouse, openEnglishSpeakTheater, stopScene };
 })();

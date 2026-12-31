@@ -530,8 +530,8 @@ function isValidDecorSpot(decorId, x, y, buildings = BASE_BUILDINGS, props = [])
   const onPoem = Math.pow((x - 2640) / 345, 2) + Math.pow((y - 1210) / 215, 2) <= 1;
   const onSky  = Math.pow((x - 1100) / 760, 2) + Math.pow((y - 1810) / 275, 2) <= 1;
   if (!onMain && !onEast && !onPoem && !onSky) return false;
-  // 留出正南空岛北岸直升机 H 停机坪安全区（1100, 1565）
-  if (Math.hypot(x - 1100, y - 1565) < 76 || Math.hypot(x - 1100, y - 1110) < 76) return false;
+  // 留出正南空岛北岸直升机 H 停机坪（1100, 1565）与西北角英语口语剧场（555, 1745）安全区
+  if (Math.hypot(x - 1100, y - 1565) < 76 || Math.hypot(x - 1100, y - 1110) < 76 || Math.hypot(x - 555, y - 1745) < 88) return false;
   for (const b of (buildings || [])) {
     if (Math.hypot(x - b.x, y - b.y) < 76) return false;
   }
@@ -2091,6 +2091,92 @@ function buildPinyinWaveQueue(stageNum = 1, count = null) {
 // =========================================================================
 
 // 🧁 36 个小学启蒙高频英语单词（6大主题 + MiniMax 英文标准真人读音）
+// 🎙️ 第四空岛《英语口语绘本剧场》：5 大实景原图 × 26 句标准句型（逐项聚光灯指图开口说英语，全说完过关发真钱！）
+const ENGLISH_SPEAK_SCENES = [
+  {
+    id: 'pets', icon: '🐶', title: '萌宠房间', pattern: "It's a ...", img: './assets/engpics/1_pets.jpg', reward: 500,
+    items: [
+      { id: 'bird',    voice: 'v-ens-0',  sentence: "It's a bird.",    zh: '它是一只小鸟',   box: [0.27, 0.02, 0.21, 0.26], lead: ['its a', 'it is a', 'this is a'], keys: [['bird', 'parrot', 'birds']] },
+      { id: 'cat',     voice: 'v-ens-1',  sentence: "It's a cat.",     zh: '它是一只小白猫', box: [0.57, 0.02, 0.37, 0.28], lead: ['its a', 'it is a', 'this is a'], keys: [['cat', 'kitty', 'kitten', 'cats']] },
+      { id: 'dog',     voice: 'v-ens-2',  sentence: "It's a dog.",     zh: '它是一只小狗',   box: [0.09, 0.28, 0.44, 0.35], lead: ['its a', 'it is a', 'this is a'], keys: [['dog', 'puppy', 'dogs']] },
+      { id: 'fish',    voice: 'v-ens-3',  sentence: "It's a fish.",    zh: '它是一条小金鱼', box: [0.58, 0.31, 0.36, 0.34], lead: ['its a', 'it is a', 'this is a'], keys: [['fish', 'goldfish']] },
+      { id: 'hamster', voice: 'v-ens-4',  sentence: "It's a hamster.", zh: '它是一只小仓鼠', box: [0.02, 0.63, 0.38, 0.35], lead: ['its a', 'it is a', 'this is a'], keys: [['hamster', 'mouse', 'hamsters']] },
+      { id: 'turtle',  voice: 'v-ens-5',  sentence: "It's a turtle.",  zh: '它是一只小乌龟', box: [0.57, 0.68, 0.37, 0.28], lead: ['its a', 'it is a', 'this is a'], keys: [['turtle', 'tortoise', 'turtles']] },
+    ],
+  },
+  {
+    id: 'family', icon: '👨‍👩‍👧‍👦', title: '温馨全家福', pattern: 'This is my family. This is my ...', img: './assets/engpics/2_family.jpg', reward: 500,
+    items: [
+      { id: 'dad',     voice: 'v-ens-6',  sentence: 'This is my family. This is my dad.',     zh: '这是我爸爸', box: [0.14, 0.03, 0.22, 0.85], lead: ['this is my'], keys: [['dad', 'daddy', 'father']] },
+      { id: 'mom',     voice: 'v-ens-7',  sentence: 'This is my family. This is my mom.',     zh: '这是我妈妈', box: [0.34, 0.05, 0.19, 0.78], lead: ['this is my'], keys: [['mom', 'mum', 'mommy', 'mummy', 'mother']] },
+      { id: 'grandpa', voice: 'v-ens-8',  sentence: 'This is my family. This is my grandpa.', zh: '这是我爷爷', box: [0.47, 0.03, 0.19, 0.82], lead: ['this is my'], keys: [['grandpa', 'grandfather', 'granddad']] },
+      { id: 'grandma', voice: 'v-ens-9',  sentence: 'This is my family. This is my grandma.', zh: '这是我奶奶', box: [0.62, 0.10, 0.20, 0.78], lead: ['this is my'], keys: [['grandma', 'grandmother', 'granny']] },
+      { id: 'brother', voice: 'v-ens-10', sentence: 'This is my family. This is my brother.', zh: '这是我哥哥', box: [0.24, 0.22, 0.17, 0.66], lead: ['this is my'], keys: [['brother']] },
+      { id: 'sister',  voice: 'v-ens-11', sentence: 'This is my family. This is my sister.',  zh: '这是我姐姐', box: [0.38, 0.33, 0.16, 0.56], lead: ['this is my'], keys: [['sister']] },
+    ],
+  },
+  {
+    id: 'can', icon: '🌟', title: '超能本领', pattern: "I can ... I'm great!", img: './assets/engpics/3_can.jpg', reward: 500,
+    items: [
+      { id: 'write', voice: 'v-ens-12', sentence: "I can write. I'm great!", zh: '我会写字', box: [0.01, 0.01, 0.32, 0.45], lead: ['i can'], keys: [['write', 'right']] },
+      { id: 'draw',  voice: 'v-ens-13', sentence: "I can draw. I'm great!",  zh: '我会画画', box: [0.34, 0.01, 0.32, 0.45], lead: ['i can'], keys: [['draw', 'paint', 'jaw']] },
+      { id: 'sing',  voice: 'v-ens-14', sentence: "I can sing. I'm great!",  zh: '我会唱歌', box: [0.67, 0.01, 0.32, 0.45], lead: ['i can'], keys: [['sing', 'song', 'thing']] },
+      { id: 'run',   voice: 'v-ens-15', sentence: "I can run. I'm great!",   zh: '我会跑步', box: [0.01, 0.48, 0.48, 0.51], lead: ['i can'], keys: [['run', 'running']] },
+      { id: 'read',  voice: 'v-ens-16', sentence: "I can read. I'm great!",  zh: '我会看书', box: [0.50, 0.48, 0.49, 0.51], lead: ['i can'], keys: [['read', 'reading', 'red']] },
+    ],
+  },
+  {
+    id: 'feelings', icon: '😊', title: '心情状态', pattern: 'I am ...', img: './assets/engpics/4_feelings.jpg', reward: 500,
+    items: [
+      { id: 'happy',   voice: 'v-ens-17', sentence: 'I am happy.',   zh: '我很开心', box: [0.04, 0.02, 0.28, 0.46], lead: ['i am', 'im'], keys: [['happy']] },
+      { id: 'cold',    voice: 'v-ens-18', sentence: 'I am cold.',    zh: '我觉得冷', box: [0.35, 0.02, 0.29, 0.46], lead: ['i am', 'im'], keys: [['cold', 'code']] },
+      { id: 'hot',     voice: 'v-ens-19', sentence: 'I am hot.',     zh: '我觉得热', box: [0.66, 0.02, 0.30, 0.46], lead: ['i am', 'im'], keys: [['hot', 'heart']] },
+      { id: 'hungry',  voice: 'v-ens-20', sentence: 'I am hungry.',  zh: '我肚子饿', box: [0.08, 0.49, 0.39, 0.50], lead: ['i am', 'im'], keys: [['hungry']] },
+      { id: 'thirsty', voice: 'v-ens-21', sentence: 'I am thirsty.', zh: '我口渴了', box: [0.49, 0.49, 0.44, 0.50], lead: ['i am', 'im'], keys: [['thirsty', 'thirty']] },
+    ],
+  },
+  {
+    id: 'supplies', icon: '✏️', title: '书桌文具', pattern: 'I see ... (数字) ...s.', img: './assets/engpics/5_supplies.jpg', reward: 500,
+    items: [
+      { id: 'pencils',   voice: 'v-ens-22', sentence: 'I see four pencils.',   zh: '我看见四支铅笔', box: [0.02, 0.34, 0.39, 0.56], lead: ['i see', 'see'], keys: [['four', '4', 'for'], ['pencil', 'pencils']] },
+      { id: 'rulers',    voice: 'v-ens-23', sentence: 'I see three rulers.',   zh: '我看见三把尺子', box: [0.24, 0.32, 0.46, 0.43], lead: ['i see', 'see'], keys: [['three', '3', 'free'], ['ruler', 'rulers']] },
+      { id: 'eraser',    voice: 'v-ens-24', sentence: 'I see one eraser.',     zh: '我看见一块橡皮', box: [0.52, 0.27, 0.20, 0.30], lead: ['i see', 'see'], keys: [['one', '1', 'a', 'an'], ['eraser', 'erasers', 'rubber']] },
+      { id: 'pencilbox', voice: 'v-ens-25', sentence: 'I see one pencil box. (或 pencil case)', zh: '我看见一个文具盒', box: [0.60, 0.12, 0.38, 0.46], lead: ['i see', 'see'], keys: [['one', '1', 'a'], ['pencil box', 'pencil case', 'pencilbox', 'pencilcase']] },
+    ],
+  },
+];
+
+function normalizeEnSpeech(str) {
+  return String(str || '')
+    .toLowerCase()
+    .replace(/['’`]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\b1\b/g, 'one')
+    .replace(/\b2\b/g, 'two')
+    .replace(/\b3\b/g, 'three')
+    .replace(/\b4\b/g, 'four')
+    .replace(/\b5\b/g, 'five')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// 宽容儿童英文口语匹配：自动等价缩写(It's/It is, I'm/I am)、数字(4/four)及同义词(pencil box / pencil case, dad / father)
+function matchEnglishSentence(spoken, item) {
+  const norm = normalizeEnSpeech(spoken);
+  if (!norm || !item) return { matched: false, score: 0, norm };
+  const hasLead = !item.lead || item.lead.length === 0 || item.lead.some((p) => norm.includes(p));
+  const keyGroups = item.keys || [];
+  let hitKeys = 0;
+  for (const grp of keyGroups) {
+    if (grp.some((kw) => norm.includes(kw))) hitKeys++;
+  }
+  const allKeysHit = hitKeys === keyGroups.length && keyGroups.length > 0;
+  const words = norm.split(' ').filter(Boolean);
+  const matched = allKeysHit && (hasLead || words.length >= Math.max(2, keyGroups.length));
+  const score = Math.round(((hitKeys / Math.max(1, keyGroups.length)) * 0.75 + (hasLead ? 0.25 : 0)) * 100);
+  return { matched, score, norm };
+}
+
 const ENGLISH_WORDS = [
   // 水果
   { word: 'APPLE',      zh: '苹果',   icon: '🍎', cat: '水果', voice: 'v-en-apple' },
@@ -2521,6 +2607,8 @@ if (typeof module !== 'undefined') {
     pinyinWaveCount,
     pinyinWaveReward,
     buildPinyinWaveQueue,
+    ENGLISH_SPEAK_SCENES,
+    matchEnglishSentence,
     ENGLISH_WORDS,
     generateEnglishRound,
     PINYIN_ADV_MODES,

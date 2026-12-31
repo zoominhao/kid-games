@@ -28,7 +28,8 @@ const BASE_PARK = (() => {
     decor:   { x: 695,  y: 1005, r: 64, label: '🌸 装饰铺' },
     english: { x: 2515, y: 455,  r: 76, label: '🧁 英语屋 5角', academy: true },
     pylab:   { x: 2805, y: 635,  r: 78, label: '🎡 拼音坊 1元', academy: true },
-    poemtea: { x: 2715, y: 1215, r: 78, label: '🏮 古诗亭 5角', academy: true },
+    poemtea:  { x: 2715, y: 1215, r: 78, label: '🏮 古诗亭 5角', academy: true },
+    engspeak: { x: 555,  y: 1745, r: 80, label: '🎙️ 口语剧场', academy: true },
     party:   { x: 1295, y: 390,  r: 68, label: '🎪 派对帐篷' },
     mirror:  { x: 985,  y: 905,  r: 56, label: '🪞 变身魔镜' },
     station: { x: 1210, y: 885,  r: 66, label: '🚂 观光总站' },
@@ -1066,6 +1067,19 @@ const BASE_PARK = (() => {
     txt(ctx, '诗', sway, -1, 11, '#fef08a', '');
     rRect(ctx, -52, 30, 104, 24, 11, '#ffdf49', '#4f2a10', 2.2);
     txt(ctx, '🏮 古诗亭 5角', 0, 42.5, 11.5, '#3f220f', '');
+    ctx.restore();
+
+    // 11.5 🎙️ 第四空岛西北角「英语口语绘本剧场」（5 大实景原图开口说英语赢 5元！）
+    ctx.save();
+    ctx.translate(PROPS.engspeak.x, PROPS.engspeak.y);
+    circ(ctx, 0, 26, 56, 'rgba(36, 78, 71, 0.22)');
+    rRect(ctx, -56, -26, 112, 54, 12, '#fffdf6', '#4f2a10', 3);
+    rRect(ctx, -62, -46, 124, 24, 10, '#dc2626', '#7f1d1d', 2.8);
+    for (let sx = -46; sx <= 46; sx += 23) circ(ctx, sx, -34, 4.2, '#fde047', '#78350f', 1.2);
+    rRect(ctx, -40, -16, 80, 34, 8, '#1e1b4b', '#f59e0b', 2.2);
+    txt(ctx, 'ABC 🎙️', 0, 2, 16, '#fef08a', '');
+    rRect(ctx, -56, 26, 112, 23, 10, '#ffdf49', '#4f2a10', 2.2);
+    txt(ctx, '🎙️ 口语剧场', 0, 38, 12, '#3f220f', '');
     ctx.restore();
 
     // 12. 🎪 派对大帐篷（红白条纹马戏棚 + 漂浮气球，点我进派对/盲盒/游艇/10种天气！）
@@ -2264,7 +2278,7 @@ const BASE_PARK = (() => {
     for (const b of BASE_BUILDINGS) {
       circ(ctx, mx + (b.x / PW) * mw, my + (b.y / PH) * mh, 2.8, save.homes.includes(b.id) ? '#ffdf49' : '#ffffffaa', '#4f2a10', 0.9);
     }
-    for (const key of ['english', 'pylab', 'poemtea']) {
+    for (const key of ['english', 'pylab', 'poemtea', 'engspeak']) {
       const pr = PROPS[key];
       circ(ctx, mx + (pr.x / PW) * mw, my + (pr.y / PH) * mh, 3.5, '#f472b6', '#fffdf6', 1.2);
     }
@@ -4080,6 +4094,15 @@ const BASE_PARK = (() => {
     if (Math.hypot(x - PROPS.english.x, y - PROPS.english.y) < PROPS.english.r) { takeCompanion(); openEnglishGame(); return; }
     if (Math.hypot(x - PROPS.pylab.x, y - PROPS.pylab.y) < PROPS.pylab.r) { takeCompanion(); openPinyinLabGame(); return; }
     if (Math.hypot(x - PROPS.poemtea.x, y - PROPS.poemtea.y) < PROPS.poemtea.r) { takeCompanion(); openPoemTeaGame(); return; }
+    if (Math.hypot(x - PROPS.engspeak.x, y - PROPS.engspeak.y) < PROPS.engspeak.r) {
+      takeCompanion();
+      stopLoop();
+      PARK_SCENES_ACADEMY.openEnglishSpeakTheater({
+        onReward: (cash, title) => { notify(`🎙️ 《${title}》口语通关 +${money(cash)}！`); },
+        onBack: () => open(backFn, -1),
+      });
+      return;
+    }
     if (Math.hypot(x - PROPS.party.x, y - PROPS.party.y) < PROPS.party.r) { openPartyModal(); return; }
     if (Math.hypot(x - PROPS.mirror.x, y - PROPS.mirror.y) < PROPS.mirror.r) {
       save.animalStyle = save.animalStyle === 'head' ? 'body' : 'head';

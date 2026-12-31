@@ -1086,7 +1086,7 @@ function shop(highlightPower = null, backFn = null, initialTab = 'ammo') {
         const card = document.createElement('button');
         card.type = 'button';
         card.className = 'decor-card';
-        card.innerHTML = `<span class="decor-ico">${up.icon}</span><b>${up.name} Lv.${lv} → ${lv + 1}</b><small>${up.desc}</small><span class="decor-price">${money(price)}</span>`;
+        card.innerHTML = `${gameIconHtml(`upgrade-${up.key}`, up.icon, 48)}<b>${up.name} Lv.${lv} → ${lv + 1}</b><small>${up.desc}</small><span class="decor-price">${money(price)}</span>`;
         card.onclick = () => {
           if (save.cash < price) {
             AUDIO.playSfx('sfx-bounce', 0.7);
@@ -1095,7 +1095,7 @@ function shop(highlightPower = null, backFn = null, initialTab = 'ammo') {
             return;
           }
           checkout(
-            `${up.name} Lv.${lv + 1}`, `<span class="checkout-emoji">${up.icon}</span>`, price,
+            `${up.name} Lv.${lv + 1}`, gameIconHtml(`upgrade-${up.key}`, up.icon, 42), price,
             () => {
               save.tankUpgrades[up.key] = lv + 1;
               if (up.key === 'hp') {
@@ -1192,7 +1192,7 @@ function shop(highlightPower = null, backFn = null, initialTab = 'ammo') {
         ex,
         ex.badge,
         false,
-        `<div class="extra-art">${ex.icon}</div>`,
+        `<div class="extra-art">${gameIconHtml(ex.key, ex.icon, 52)}</div>`,
         false,
       ));
     }

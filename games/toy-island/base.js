@@ -1014,9 +1014,7 @@ const BASE_PARK = (() => {
       txt(ctx, '🚀', d.x + 6, d.y - 14 - lift, 44, '#fff', '');
       txt(ctx, '🚀 火箭塔', d.x, d.y + 46, 11.5, '#fff', '#4f2a10');
     } else if (isMonumentDecor(id)) {
-      const mons = ensurePlacedDecors().filter((it) => it.id === id);
-      const seqNo = Math.max(1, mons.findIndex((it) => it.uid === fxKey) + 1);
-      drawMonumentDecor(ctx, id, d, nowSec, boost, seqNo);
+      drawMonumentDecor(ctx, id, d, nowSec, boost);
     }
 
     if (removeDecorMode && selectedDecorUid === fxKey && !dragDecor) {
@@ -1051,8 +1049,62 @@ const BASE_PARK = (() => {
     ctx.restore();
   }
 
+  // ✨ 纪念碑底座豪华刻名铭牌（直接把霸气雕像大名镌刻在正面，彻底去掉丑丑的 #1/#2）
+  function drawMonumentPlaque(ctx, x, y, title, bg, border, textCol = '#fef08a') {
+    rRect(ctx, x - 34, y + 6, 68, 17, 6, bg, border, 2);
+    // 左右鎏金小铆钉装饰
+    circ(ctx, x - 29, y + 14.5, 1.8, border, '', 0);
+    circ(ctx, x + 29, y + 14.5, 1.8, border, '', 0);
+    txt(ctx, title, x, y + 15, 11.2, textCol, '');
+  }
+
+  // ✨ 纪念碑常驻 SSR 级光环波纹 + 持续升腾能量微粒 + 钻石四角星芒特效
+  function drawMonumentAuraFx(ctx, x, y, nowSec, boost, colMain, colSub, phase = 0) {
+    ctx.save();
+    // 1) 底座持续向外扩散的柔光脉冲波纹
+    for (let w = 0; w < 2; w++) {
+      const prog = ((nowSec * 0.55 + w * 0.5 + phase) % 1);
+      const rx = 38 + prog * (boost > 0 ? 36 : 24);
+      const ry = 13 + prog * (boost > 0 ? 12 : 8);
+      ctx.globalAlpha = (1 - prog) * (boost > 0 ? 0.72 : 0.45);
+      ctx.strokeStyle = w === 0 ? colMain : colSub;
+      ctx.lineWidth = 2.4 - prog * 1.2;
+      ctx.beginPath();
+      ctx.ellipse(x, y + 22, rx, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // 2) 7 颗持续升腾闪烁的专属能量微粒
+    for (let i = 0; i < 7; i++) {
+      const p = ((nowSec * (0.42 + (i % 3) * 0.08) + i * 0.143 + phase) % 1);
+      const px = x + Math.sin(nowSec * 1.9 + i * 2.1) * (24 + (i % 3) * 10);
+      const py = y + 12 - p * 84;
+      ctx.globalAlpha = Math.sin(p * Math.PI) * 0.92;
+      ctx.fillStyle = i % 2 === 0 ? colMain : colSub;
+      ctx.beginPath();
+      ctx.arc(px, py, 2.2 + Math.sin(p * Math.PI) * 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // 3) 4 颗此起彼伏闪烁的四角钻石星芒（✦）
+    const stars = [[-36, -34], [38, -28], [-28, -56], [30, -54]];
+    stars.forEach(([ox, oy], idx) => {
+      const tw = Math.pow(Math.max(0, Math.sin(nowSec * 3.4 + idx * 1.55 + phase * 6)), 3);
+      if (tw < 0.08) return;
+      const r = (4.5 + tw * 5.5) * (boost > 0 ? 1.25 : 1);
+      ctx.globalAlpha = 0.25 + tw * 0.75;
+      ctx.fillStyle = idx % 2 === 0 ? '#fffdf6' : colMain;
+      ctx.beginPath();
+      ctx.moveTo(x + ox, y + oy - r);
+      ctx.quadraticCurveTo(x + ox, y + oy, x + ox + r, y + oy);
+      ctx.quadraticCurveTo(x + ox, y + oy, x + ox, y + oy + r);
+      ctx.quadraticCurveTo(x + ox, y + oy, x + ox - r, y + oy);
+      ctx.quadraticCurveTo(x + ox, y + oy, x + ox, y + oy - r);
+      ctx.fill();
+    });
+    ctx.restore();
+  }
+
   // 🏛️ 6 档钞票传奇纪念碑高精细立体雕塑绘制（50 / 100 / 200 / 300 / 500 / 1000 元）
-  function drawMonumentDecor(ctx, id, d, nowSec, boost, seqNo) {
+  function drawMonumentDecor(ctx, id, d, nowSec, boost) {
     const x = d.x;
     const y = d.y;
     const hop = boost > 0 ? Math.sin(Math.min(1, boost / 2.2) * Math.PI * 3) * 8 : 0;
@@ -1065,11 +1117,10 @@ const BASE_PARK = (() => {
       grad.addColorStop(1, 'rgba(16, 185, 129, 0)');
       ctx.fillStyle = grad;
       ctx.beginPath(); ctx.arc(x, y - 20, 56, 0, Math.PI * 2); ctx.fill();
-      // 翡翠双层玉石祭坛
+      // 翡翠双层玉石祭坛 + 正面刻名铭牌
       rRect(ctx, x - 44, y + 15, 88, 18, 7, '#065f46', '#022c22', 2.6);
-      rRect(ctx, x - 34, y + 2, 68, 16, 6, '#10b981', '#064e3b', 2.2);
-      rRect(ctx, x - 20, y + 5, 40, 14, 5, '#047857', '#fde047', 1.6);
-      txt(ctx, `#${seqNo}`, x, y + 12.5, 10.5, '#fef08a', '');
+      rRect(ctx, x - 36, y + 2, 72, 16, 6, '#10b981', '#064e3b', 2.2);
+      drawMonumentPlaque(ctx, x, y, '翡翠飞龙', '#047857', '#fde047', '#ecfdf5');
       // 悬浮灵气玉环 + 4 颗翡翠灵珠
       ctx.save();
       ctx.strokeStyle = 'rgba(167, 243, 208, 0.85)';
@@ -1099,19 +1150,18 @@ const BASE_PARK = (() => {
         circ(ctx, sx, sy, rad, s % 2 === 0 ? '#10b981' : '#34d399', '#064e3b', 1.9);
         if (s % 2 === 0) circ(ctx, sx, sy - rad * 0.65, 2.5, '#fde047', '#92400e', 1);
       }
-      // 龙首 + 金角 + 发光龙珠
       circ(ctx, x - 25, fy - 4, 11, '#059669', '#022c22', 2.3);
       ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.8;
       ctx.beginPath(); ctx.moveTo(x - 29, fy - 13); ctx.lineTo(x - 35, fy - 24);
       ctx.moveTo(x - 20, fy - 13); ctx.lineTo(x - 17, fy - 24); ctx.stroke();
       circ(ctx, x - 28, fy - 5, 2.8, '#fef08a', '#78350f', 1);
       circ(ctx, x - 41, fy - 6 + Math.sin(nowSec * 6) * 2.5, 6, '#fde047', '#b45309', 1.7);
-      txt(ctx, `🐉 翡翠龙碑 #${seqNo}`, x, y + 46, 11.5, '#a7f3d0', '#064e3b');
+      drawMonumentAuraFx(ctx, x, y, nowSec, boost, '#34d399', '#fde047', 0.1);
       return;
     }
 
     if (id === 'monument') {
-      // 👑 100元 · 黄金坦克纪念碑（太阳圣光轮 + 双射灯 + 精雕黄金重装坦克 + 宝石皇冠）
+      // 👑 100元 · 黄金坦克纪念碑
       ctx.save();
       ctx.translate(x, y - 20);
       ctx.rotate(nowSec * 0.65);
@@ -1124,12 +1174,9 @@ const BASE_PARK = (() => {
       }
       ctx.restore();
       circ(ctx, x, y - 16, 46 + (boost > 0 ? 10 : 0), `rgba(253, 224, 71, ${0.22 + pulse * 0.14})`, '#fde047', 2.4);
-      // 白玉双层神座
       rRect(ctx, x - 44, y + 15, 88, 18, 6, '#e2e8f0', '#475569', 2.6);
-      rRect(ctx, x - 34, y + 1, 68, 16, 5, '#f8fafc', '#64748b', 2.2);
-      rRect(ctx, x - 20, y + 5, 40, 14, 5, '#b45309', '#fde047', 1.6);
-      txt(ctx, `#${seqNo}`, x, y + 12.5, 10.5, '#fef08a', '');
-      // 黄金重装坦克雕像
+      rRect(ctx, x - 36, y + 1, 72, 16, 5, '#f8fafc', '#64748b', 2.2);
+      drawMonumentPlaque(ctx, x, y, '黄金坦克', '#b45309', '#fde047', '#fef08a');
       const ty = y - hop;
       rRect(ctx, x - 27, ty - 7, 54, 11, 5, '#92400e', '#451a03', 2.2);
       for (let w = -18; w <= 18; w += 12) circ(ctx, x + w, ty - 1.5, 3.6, '#fde047', '#78350f', 1.2);
@@ -1139,15 +1186,14 @@ const BASE_PARK = (() => {
       rRect(ctx, x + 7, ty - 29, 25, 7.5, 3, '#fbbf24', '#78350f', 2.1);
       rRect(ctx, x + 28, ty - 30.5, 6, 10.5, 2, '#f59e0b', '#78350f', 1.8);
       drawMonumentCrown(ctx, x, ty - 44 - Math.sin(nowSec * 3.5) * 2.5, 1.05);
-      txt(ctx, `👑 黄金坦克碑 #${seqNo}`, x, y + 46, 11.5, '#fef08a', '#7c2d12');
+      drawMonumentAuraFx(ctx, x, y, nowSec, boost, '#fde047', '#fb923c', 0.25);
       return;
     }
 
     if (id === 'monument_lion') {
-      // 🔥 200元 · 烈焰双翼狮碑（展开金翼 + 双圣火炬 + 黄金雄狮盾徽）
+      // 🔥 200元 · 烈焰双翼狮碑
       const wingSpan = 1 + Math.sin(nowSec * 4) * 0.08 + (boost > 0 ? 0.18 : 0);
       const ly = y - 22 - hop;
-      // 左右烈焰双翼
       for (const dir of [-1, 1]) {
         ctx.save();
         ctx.translate(x + dir * 16, ly + 4);
@@ -1165,11 +1211,9 @@ const BASE_PARK = (() => {
         }
         ctx.restore();
       }
-      // 赤金神殿基座 + 双立柱圣火炬
       rRect(ctx, x - 46, y + 15, 92, 18, 7, '#7f1d1d', '#450a0a', 2.6);
       rRect(ctx, x - 36, y + 1, 72, 16, 6, '#dc2626', '#7f1d1d', 2.2);
-      rRect(ctx, x - 20, y + 5, 40, 14, 5, '#b45309', '#fde047', 1.6);
-      txt(ctx, `#${seqNo}`, x, y + 12.5, 10.5, '#fef08a', '');
+      drawMonumentPlaque(ctx, x, y, '烈焰狮王', '#9a3412', '#fde047', '#fef08a');
       for (const dir of [-1, 1]) {
         const tx = x + dir * 36;
         rRect(ctx, tx - 5, y - 8, 10, 24, 3, '#b45309', '#451a03', 2);
@@ -1179,7 +1223,6 @@ const BASE_PARK = (() => {
         ctx.fillStyle = '#fde047';
         ctx.beginPath(); ctx.ellipse(tx, y - 12 - fh * 0.15, 4.5, fh * 0.45, 0, 0, Math.PI * 2); ctx.fill();
       }
-      // 黄金雄狮鬃毛 + 狮首雕塑
       ctx.save();
       ctx.translate(x, ly);
       ctx.fillStyle = '#ea580c'; ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 2.2;
@@ -1198,27 +1241,24 @@ const BASE_PARK = (() => {
       ctx.beginPath(); ctx.moveTo(-4, 3); ctx.lineTo(4, 3); ctx.lineTo(0, 8); ctx.closePath(); ctx.fill();
       ctx.restore();
       drawMonumentCrown(ctx, x, ly - 26, 1.05);
-      txt(ctx, `🔥 烈焰狮碑 #${seqNo}`, x, y + 46, 11.5, '#fed7aa', '#7c2d12');
+      drawMonumentAuraFx(ctx, x, y, nowSec, boost, '#fb923c', '#fde047', 0.4);
       return;
     }
 
     if (id === 'monument_mouse') {
-      // 🐭 300元 · 黄金鼠王纪念碑（招财宝箱神座 + 金币山 + 皇冠金鼠抱发光大金奶酪 + 悬浮金元宝！）
+      // 🐭 300元 · 黄金鼠王纪念碑
       const my = y - 16 - hop;
       const gHalo = ctx.createRadialGradient(x, my - 8, 8, x, my - 8, 58);
-      gHalo.addColorStop(0, `rgba(254, 240, 138, ${0.52 + pulse * 0.22})`);
+      gHalo.addColorStop(0, `rgba(254, 240, 138, ${0.55 + pulse * 0.22})`);
       gHalo.addColorStop(1, 'rgba(245, 158, 11, 0)');
       ctx.fillStyle = gHalo;
       ctx.beginPath(); ctx.arc(x, my - 8, 58, 0, Math.PI * 2); ctx.fill();
-      // 朱红镶金聚宝神座 + 两侧金币小山
       rRect(ctx, x - 46, y + 15, 92, 18, 7, '#991b1b', '#450a0a', 2.6);
       rRect(ctx, x - 36, y + 1, 72, 16, 6, '#f59e0b', '#78350f', 2.4);
-      rRect(ctx, x - 20, y + 5, 40, 14, 5, '#b91c1c', '#fde047', 1.7);
-      txt(ctx, `#${seqNo}`, x, y + 12.5, 10.5, '#fef08a', '');
-      for (const [cx, cy] of [[-32, 3], [-25, 0], [-36, 9], [32, 3], [25, 0], [36, 9]]) {
-        circ(ctx, x + cx, y + cy, 5, '#fde047', '#b45309', 1.4);
+      drawMonumentPlaque(ctx, x, y, '黄金鼠王', '#b91c1c', '#fde047', '#fef08a');
+      for (const [cx, cy] of [[-36, 3], [-29, 0], [-39, 9], [36, 3], [29, 0], [39, 9]]) {
+        circ(ctx, x + cx, y + cy, 4.6, '#fde047', '#b45309', 1.4);
       }
-      // 卷翘金色鼠尾（随时间摇摆）
       ctx.save();
       ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 4.5; ctx.lineCap = 'round';
       ctx.beginPath();
@@ -1227,22 +1267,18 @@ const BASE_PARK = (() => {
       ctx.stroke();
       ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 1.6; ctx.stroke();
       ctx.restore();
-      // 黄金鼠王身体 + 大圆耳 + 精致五官
       circ(ctx, x, my + 4, 17, '#f59e0b', '#78350f', 2.4);
       circ(ctx, x, my + 6, 11, '#fde047', '', 0);
-      // 两只超大金圆耳 + 粉金内耳
       circ(ctx, x - 16, my - 25, 11, '#fbbf24', '#78350f', 2.3);
       circ(ctx, x - 16, my - 25, 6.2, '#fda4af', '#be123c', 1.2);
       circ(ctx, x + 16, my - 25, 11, '#fbbf24', '#78350f', 2.3);
       circ(ctx, x + 16, my - 25, 6.2, '#fda4af', '#be123c', 1.2);
-      // 鼠王圆头
       circ(ctx, x, my - 14, 15, '#fde047', '#78350f', 2.4);
       circ(ctx, x - 5.5, my - 16, 2.7, '#1e293b', '', 0);
       circ(ctx, x + 5.5, my - 16, 2.7, '#1e293b', '', 0);
       circ(ctx, x - 6.3, my - 17, 1, '#ffffff', '', 0);
       circ(ctx, x + 4.7, my - 17, 1, '#ffffff', '', 0);
       circ(ctx, x, my - 10.5, 3, '#f43f5e', '#881337', 1);
-      // 小胡须
       ctx.strokeStyle = '#92400e'; ctx.lineWidth = 1.5;
       for (const dir of [-1, 1]) {
         ctx.beginPath();
@@ -1250,14 +1286,11 @@ const BASE_PARK = (() => {
         ctx.moveTo(x + dir * 7, my - 9);  ctx.lineTo(x + dir * 18, my - 8);
         ctx.stroke();
       }
-      // 双爪抱住一块超大发光黄金大奶酪！
       ctx.save();
       ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#92400e'; ctx.lineWidth = 2.1;
       ctx.beginPath();
-      ctx.moveTo(x - 13, my + 12);
-      ctx.lineTo(x + 14, my + 12);
-      ctx.lineTo(x + 9, my - 2);
-      ctx.lineTo(x - 11, my + 2);
+      ctx.moveTo(x - 13, my + 12); ctx.lineTo(x + 14, my + 12);
+      ctx.lineTo(x + 9, my - 2); ctx.lineTo(x - 11, my + 2);
       ctx.closePath(); ctx.fill(); ctx.stroke();
       circ(ctx, x - 3, my + 6, 2.4, '#b45309', '', 0);
       circ(ctx, x + 5, my + 8, 1.9, '#b45309', '', 0);
@@ -1265,9 +1298,7 @@ const BASE_PARK = (() => {
       ctx.restore();
       circ(ctx, x - 12, my + 5, 4.2, '#fde047', '#78350f', 1.6);
       circ(ctx, x + 12, my + 5, 4.2, '#fde047', '#78350f', 1.6);
-      // 镶钻鼠王小皇冠
       drawMonumentCrown(ctx, x, my - 33 - Math.sin(nowSec * 3.8) * 2, 1.05);
-      // 3 枚公转悬浮金元宝
       for (let i = 0; i < 3; i++) {
         const a = nowSec * 2.1 + (i * Math.PI * 2) / 3;
         const ix = x + Math.cos(a) * 40;
@@ -1276,48 +1307,40 @@ const BASE_PARK = (() => {
         ctx.beginPath(); ctx.ellipse(ix, iy, 6.5, 3.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         circ(ctx, ix, iy - 2.4, 2.6, '#fef08a', '#b45309', 1);
       }
-      txt(ctx, `🐭 黄金鼠王碑 #${seqNo}`, x, y + 46, 11.5, '#fef08a', '#7c2d12');
+      drawMonumentAuraFx(ctx, x, y, nowSec, boost, '#fde047', '#f43f5e', 0.55);
       return;
     }
 
     if (id === 'monument_mecha') {
-      // ⚡ 500元 · 紫晶雷霆机甲碑（黑曜石反应台 + 悬浮机甲 + 紫金跳动双闪电环）
+      // ⚡ 500元 · 紫晶雷霆机甲碑
       const my = y - 22 - Math.sin(nowSec * 3.5) * 4 - hop;
       const gHalo = ctx.createRadialGradient(x, my, 8, x, my, 60);
       gHalo.addColorStop(0, `rgba(192, 132, 252, ${0.5 + pulse * 0.2})`);
       gHalo.addColorStop(1, 'rgba(126, 34, 206, 0)');
       ctx.fillStyle = gHalo;
       ctx.beginPath(); ctx.arc(x, my, 60, 0, Math.PI * 2); ctx.fill();
-      // 黑曜石六角能量基座
       rRect(ctx, x - 48, y + 15, 96, 18, 7, '#1e1b4b', '#0f172a', 2.8);
       rRect(ctx, x - 36, y + 1, 72, 16, 6, '#581c87', '#312e81', 2.4);
-      rRect(ctx, x - 20, y + 5, 40, 14, 5, '#7e22ce', '#fde047', 1.7);
-      txt(ctx, `#${seqNo}`, x, y + 12.5, 10.5, '#fef08a', '');
-      // 反向旋转紫晶能量双环
       ctx.save();
       ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 2.4;
       ctx.beginPath(); ctx.ellipse(x, my + 4, 42, 13, nowSec * 1.1, 0, Math.PI * 2); ctx.stroke();
       ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse(x, my + 4, 38, 12, -nowSec * 1.4, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
-      // 悬浮推进尾焰
       ctx.fillStyle = '#38bdf8';
-      ctx.beginPath(); ctx.moveTo(x - 10, my + 16); ctx.lineTo(x + 10, my + 16); ctx.lineTo(x, my + 32 + pulse * 6); ctx.closePath(); ctx.fill();
-      // 紫晶机甲宽肩身躯 + 双肩离子炮 + 菱形紫晶核心
+      ctx.beginPath(); ctx.moveTo(x - 10, my + 16); ctx.lineTo(x + 10, my + 16); ctx.lineTo(x, my + 27 + pulse * 4); ctx.closePath(); ctx.fill();
+      drawMonumentPlaque(ctx, x, y, '雷霆机甲', '#6b21a8', '#fde047', '#f3e8ff');
       rRect(ctx, x - 26, my - 10, 12, 16, 4, '#6b21a8', '#1e1b4b', 2);
       rRect(ctx, x + 14, my - 10, 12, 16, 4, '#6b21a8', '#1e1b4b', 2);
       rRect(ctx, x - 25, my - 18, 6, 10, 2, '#f43f5e', '#4c0519', 1.6);
       rRect(ctx, x + 19, my - 18, 6, 10, 2, '#38bdf8', '#082f49', 1.6);
       rRect(ctx, x - 16, my - 12, 32, 28, 7, '#7e22ce', '#1e1b4b', 2.4);
-      // 菱形紫晶反应炉
       ctx.fillStyle = '#e879f9'; ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.8;
       ctx.beginPath(); ctx.moveTo(x, my - 6); ctx.lineTo(x + 7, my + 2); ctx.lineTo(x, my + 10); ctx.lineTo(x - 7, my + 2); ctx.closePath(); ctx.fill(); ctx.stroke();
-      // 机甲头盔 + V 型金色天线 + 发光电眼
       rRect(ctx, x - 11, my - 29, 22, 17, 6, '#9333ea', '#1e1b4b', 2.2);
       rRect(ctx, x - 8, my - 22, 16, 5, 2, '#38bdf8', '#0c4a6e', 1.2);
       ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.6;
       ctx.beginPath(); ctx.moveTo(x - 14, my - 37); ctx.lineTo(x, my - 28); ctx.lineTo(x + 14, my - 37); ctx.stroke();
-      // 跳动双弧闪电
       ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2;
       for (const dir of [-1, 1]) {
         const j = Math.sin(nowSec * 28 + dir * 3) * 5;
@@ -1328,14 +1351,13 @@ const BASE_PARK = (() => {
         ctx.lineTo(x + dir * 36, my + 18);
         ctx.stroke();
       }
-      txt(ctx, `⚡ 雷霆机甲碑 #${seqNo}`, x, y + 46, 11.5, '#e9d5ff', '#3b0764');
+      drawMonumentAuraFx(ctx, x, y, nowSec, boost, '#c084fc', '#38bdf8', 0.7);
       return;
     }
 
-    // 🌌 1000元 · 银河宇宙神殿碑（冲天七彩极光圣柱 + 星云双金环 + 公转行星轨道 + 至尊钻石星核！）
+    // 🌌 1000元 · 银河宇宙神殿碑
     const gy = y - 26 - hop;
     const hue = (nowSec * 45) % 360;
-    // 冲天七彩极光圣柱
     const beamG = ctx.createLinearGradient(x, y + 12, x, gy - 72);
     beamG.addColorStop(0, `hsla(${hue}, 95%, 65%, 0.55)`);
     beamG.addColorStop(0.5, `hsla(${(hue + 80) % 360}, 95%, 68%, 0.35)`);
@@ -1345,19 +1367,15 @@ const BASE_PARK = (() => {
     ctx.moveTo(x - 24, y + 10); ctx.lineTo(x - 42, gy - 72);
     ctx.lineTo(x + 42, gy - 72); ctx.lineTo(x + 24, y + 10);
     ctx.closePath(); ctx.fill();
-    // 白金鎏金神殿圆座
     rRect(ctx, x - 50, y + 15, 100, 19, 8, '#1e293b', '#0f172a', 2.8);
     rRect(ctx, x - 40, y + 1, 80, 16, 7, '#f8fafc', '#d97706', 2.5);
-    rRect(ctx, x - 22, y + 5, 44, 14, 5, '#0f172a', '#fde047', 1.8);
-    txt(ctx, `#${seqNo}`, x, y + 12.5, 10.5, '#fef08a', '');
-    // 斜倾 3D 星云黄金双环
+    drawMonumentPlaque(ctx, x, y, '银河神殿', '#0f172a', '#fde047', '#fef08a');
     ctx.save();
     ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.6;
     ctx.beginPath(); ctx.ellipse(x, gy, 48, 15, -0.26, 0, Math.PI * 2); ctx.stroke();
     ctx.strokeStyle = `hsla(${(hue + 120) % 360}, 95%, 72%, 0.9)`; ctx.lineWidth = 2.2;
     ctx.beginPath(); ctx.ellipse(x, gy, 40, 13, 0.32, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
-    // 中心多面体七彩钻石星核 + 至尊王冠
     ctx.save();
     ctx.translate(x, gy - Math.sin(nowSec * 3) * 4);
     ctx.fillStyle = `hsl(${hue}, 92%, 72%)`;
@@ -1369,7 +1387,6 @@ const BASE_PARK = (() => {
     ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(8, 0); ctx.lineTo(0, 6); ctx.lineTo(-8, 0); ctx.closePath(); ctx.fill();
     ctx.restore();
     drawMonumentCrown(ctx, x, gy - 32 - Math.sin(nowSec * 3) * 4, 1.15);
-    // 3 颗沿轨道公转的彩色行星（土星带环）
     const planets = [
       { r: 48, ry: 15, spd: 1.6, off: 0,   col: '#38bdf8', sz: 5.5, ring: false },
       { r: 48, ry: 15, spd: 1.6, off: 2.1, col: '#fb923c', sz: 6.5, ring: true },
@@ -1385,7 +1402,7 @@ const BASE_PARK = (() => {
       }
       circ(ctx, px, py, pl.sz, pl.col, '#fffdf6', 1.4);
     }
-    txt(ctx, `🌌 银河神殿碑 #${seqNo}`, x, y + 46, 11.5, '#fef08a', '#312e81');
+    drawMonumentAuraFx(ctx, x, y, nowSec, boost, '#38bdf8', '#fde047', 0.85);
   }
 
   function recycleDecorByUid(uid) {
@@ -2576,7 +2593,7 @@ const BASE_PARK = (() => {
       const unlockCard = document.createElement('button');
       unlockCard.type = 'button';
       unlockCard.className = 'decor-card';
-      unlockCard.innerHTML = `<span class="decor-ico">🚂</span><b>开通环岛观光火车</b><small>铺设跨海环岛铁轨 + 1 节观光车厢</small><span class="decor-price">${money(TOUR_TRAIN_CONFIG.unlockPrice)}</span>`;
+      unlockCard.innerHTML = `${gameIconHtml('train-unlock', '🚂', 48)}<b>开通环岛观光火车</b><small>铺设跨海环岛铁轨 + 1 节观光车厢</small><span class="decor-price">${money(TOUR_TRAIN_CONFIG.unlockPrice)}</span>`;
       unlockCard.onclick = () => {
         if (save.cash < TOUR_TRAIN_CONFIG.unlockPrice) {
           AUDIO.playSfx('sfx-bounce', 0.7); AUDIO.playVoice('v-base-need-money', { force: true });
@@ -2584,7 +2601,7 @@ const BASE_PARK = (() => {
           return;
         }
         checkout(
-          '开通环岛观光火车', '<span class="checkout-emoji">🚂</span>', TOUR_TRAIN_CONFIG.unlockPrice,
+          '开通环岛观光火车', gameIconHtml('train-unlock', '🚂', 42), TOUR_TRAIN_CONFIG.unlockPrice,
           () => { tr.unlocked = true; tr.cars = 1; store(); },
           () => { open(backFn, -1); panTo(1580, 760); AUDIO.playTrainWhistle(); notify('🚂 呜呜—环岛观光小火车通车啦！快看它载着小动物跨海巡游！'); },
         );
@@ -2594,7 +2611,7 @@ const BASE_PARK = (() => {
       const addCar = document.createElement('button');
       addCar.type = 'button';
       addCar.className = 'decor-card';
-      addCar.innerHTML = `<span class="decor-ico">🚃</span><b>加挂第 ${tr.cars + 1} 节观光车厢</b><small>无限加长！每节多载 2 只小动物挥手兜风</small><span class="decor-price">${money(TOUR_TRAIN_CONFIG.carPrice)}</span>`;
+      addCar.innerHTML = `${gameIconHtml('train-car', '🚃', 48)}<b>加挂第 ${tr.cars + 1} 节观光车厢</b><small>无限加长！每节多载 2 只小动物挥手兜风</small><span class="decor-price">${money(TOUR_TRAIN_CONFIG.carPrice)}</span>`;
       addCar.onclick = () => {
         if (save.cash < TOUR_TRAIN_CONFIG.carPrice) {
           AUDIO.playSfx('sfx-bounce', 0.7); AUDIO.playVoice('v-base-need-money', { force: true });
@@ -2602,7 +2619,7 @@ const BASE_PARK = (() => {
           return;
         }
         checkout(
-          `加挂第 ${tr.cars + 1} 节车厢`, '<span class="checkout-emoji">🚃</span>', TOUR_TRAIN_CONFIG.carPrice,
+          `加挂第 ${tr.cars + 1} 节车厢`, gameIconHtml('train-car', '🚃', 42), TOUR_TRAIN_CONFIG.carPrice,
           () => { tr.cars = (tr.cars || 1) + 1; store(); },
           () => { open(backFn, -1); panTo(tourLocoPos.x, tourLocoPos.y); AUDIO.playTrainWhistle(); notify(`🚃 新车厢挂好啦！观光长龙已达 ${tr.cars} 节！`); },
         );
@@ -2615,7 +2632,7 @@ const BASE_PARK = (() => {
         const card = document.createElement('button');
         card.type = 'button';
         card.className = 'decor-card' + (equipped ? ' owned' : '');
-        card.innerHTML = `<span class="decor-ico">${lc.icon}</span><b>${lc.name}</b><small>${equipped ? '✨ 当前车头' : owned ? '点击切换使用' : '炫酷跨海专属车头'}</small><span class="decor-price">${equipped ? '使用中' : owned ? '切换' : money(lc.price)}</span>`;
+        card.innerHTML = `${gameIconHtml(`loco-${lc.id}`, lc.icon, 48)}<b>${lc.name}</b><small>${equipped ? '✨ 当前车头' : owned ? '点击切换使用' : '炫酷跨海专属车头'}</small><span class="decor-price">${equipped ? '使用中' : owned ? '切换' : money(lc.price)}</span>`;
         card.onclick = () => {
           if (owned) { tr.loco = lc.id; store(); AUDIO.playTrainWhistle(); openTourTrainModal(); return; }
           if (save.cash < lc.price) {
@@ -2624,7 +2641,7 @@ const BASE_PARK = (() => {
             return;
           }
           checkout(
-            lc.name, `<span class="checkout-emoji">${lc.icon}</span>`, lc.price,
+            lc.name, gameIconHtml(`loco-${lc.id}`, lc.icon, 42), lc.price,
             () => { tr.ownedLocos.push(lc.id); tr.loco = lc.id; store(); },
             () => openTourTrainModal(),
           );
@@ -2801,7 +2818,7 @@ const BASE_PARK = (() => {
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'decor-card' + (active ? ' owned' : '');
-      card.innerHTML = `<span class="decor-ico">${wItem.icon}</span><b>${wItem.name}</b><small>${wItem.desc}</small><span class="decor-price">${active ? '✨ 当前天气' : money(WEATHER_WAND_PRICE)}</span>`;
+      card.innerHTML = `${gameIconHtml(`weather-${wItem.id}`, wItem.icon, 46)}<b>${wItem.name}</b><small>${wItem.desc}</small><span class="decor-price">${active ? '✨ 当前天气' : money(WEATHER_WAND_PRICE)}</span>`;
       card.onclick = () => {
         if (active) { open(backFn, -1); return; }
         if (save.cash < WEATHER_WAND_PRICE) {
@@ -2811,7 +2828,7 @@ const BASE_PARK = (() => {
           return;
         }
         checkout(
-          `召唤·${wItem.name}`, `<span class="checkout-emoji">${wItem.icon}</span>`, WEATHER_WAND_PRICE,
+          `召唤·${wItem.name}`, gameIconHtml(`weather-${wItem.id}`, wItem.icon, 42), WEATHER_WAND_PRICE,
           () => { save.parkWeather = wItem.id; store(); },
           () => { open(backFn, -1); spawnConfetti(camX + VW / 2, camY + VH / 2, 32); notify(`🪄 魔法生效！三座海岛已变成【${wItem.icon} ${wItem.name}】！`); },
         );
@@ -2838,7 +2855,7 @@ const BASE_PARK = (() => {
         const card = document.createElement('button');
         card.type = 'button';
         card.className = 'decor-card';
-        card.innerHTML = `<span class="decor-ico">${item.icon}</span><b>${item.name}</b><small>${item.desc}</small><span class="decor-price">${money(item.price)}</span>`;
+        card.innerHTML = `${gameIconHtml(item.id, item.icon, 48)}<b>${item.name}</b><small>${item.desc}</small><span class="decor-price">${money(item.price)}</span>`;
         card.onclick = () => {
           if (save.cash < item.price) {
             AUDIO.playSfx('sfx-bounce', 0.7);
@@ -2847,7 +2864,7 @@ const BASE_PARK = (() => {
             return;
           }
           checkout(
-            item.name, `<span class="checkout-emoji">${item.icon}</span>`, item.price,
+            item.name, gameIconHtml(item.id, item.icon, 42), item.price,
             () => {
               if (item.id === 'goldegg') {
                 const pet = rollGoldenEggPet();
@@ -2894,7 +2911,7 @@ const BASE_PARK = (() => {
       const wCard = document.createElement('button');
       wCard.type = 'button';
       wCard.className = 'decor-card';
-      wCard.innerHTML = `<span class="decor-ico">🪄</span><b>全岛天气魔法棒</b><small>10 种梦幻天气任选 · 当前 ${curWObj.icon}${curWObj.name}</small><span class="decor-price">${money(WEATHER_WAND_PRICE)}/次</span>`;
+      wCard.innerHTML = `${gameIconHtml('wand', '🪄', 48)}<b>全岛天气魔法棒</b><small>10 种梦幻天气任选 · 当前 ${curWObj.name}</small><span class="decor-price">${money(WEATHER_WAND_PRICE)}/次</span>`;
       wCard.onclick = () => openWeatherWandModal();
       grid.append(wCard);
 
@@ -2904,7 +2921,7 @@ const BASE_PARK = (() => {
         const card = document.createElement('button');
         card.type = 'button';
         card.className = 'decor-card' + (owned ? ' owned' : '');
-        card.innerHTML = `<span class="decor-ico">${ft.icon}</span><b>${ft.name}</b><small>${ft.desc}</small><span class="decor-price">${owned ? '✅ 已拥有' : money(ft.price)}</span>`;
+        card.innerHTML = `${gameIconHtml(`ferry-${ft.tier}`, ft.icon, 48)}<b>${ft.name}</b><small>${ft.desc}</small><span class="decor-price">${owned ? '✅ 已拥有' : money(ft.price)}</span>`;
         card.onclick = () => {
           if (owned) { notify(`✅ 你已经拥有【${ft.name}】啦，去东南码头开船吧！`); return; }
           if (save.cash < ft.price) {
@@ -2914,7 +2931,7 @@ const BASE_PARK = (() => {
             return;
           }
           checkout(
-            `升级 ${ft.name}`, `<span class="checkout-emoji">${ft.icon}</span>`, ft.price,
+            `升级 ${ft.name}`, gameIconHtml(`ferry-${ft.tier}`, ft.icon, 42), ft.price,
             () => { save.ferryTier = ft.tier; store(); },
             () => { open(backFn, -1); panTo(2120, 1130); spawnConfetti(ferry.x, ferry.y, 38); notify(`${ft.icon} 成功升级为【${ft.name}】，一次能载 ${ft.cap} 只小动物渡海！`); },
           );
@@ -2952,7 +2969,7 @@ const BASE_PARK = (() => {
           : '';
         card.innerHTML = `
           ${billBadge}
-          <span class="decor-ico">${d.icon}</span>
+          ${gameIconHtml(d.id, d.icon, isMon ? 54 : 46, isMon ? 'mon-badge' : '')}
           <b>${d.name}${cnt > 0 ? ` ×${cnt}` : ''}</b>
           <small style="font-size:11.5px;color:${isMon ? '#fef3c7' : '#7c4a21'};">${d.desc}</small>
           <span class="decor-price">${cnt > 0 ? `➕ 再建1座 · ${money(d.price)}` : money(d.price)}</span>
@@ -2965,7 +2982,7 @@ const BASE_PARK = (() => {
           }
           let placedItem = null;
           checkout(
-            d.name, `<span class="checkout-emoji">${d.icon}</span>`, d.price,
+            d.name, gameIconHtml(d.id, d.icon, 42), d.price,
             () => {
               // 付款成功瞬间自动选安全空地落位并立即写进存档，绝不会因为忘记点地图而丢失！
               const list = ensurePlacedDecors();

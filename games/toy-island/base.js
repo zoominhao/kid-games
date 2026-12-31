@@ -7,9 +7,10 @@ const BASE_PARK = (() => {
   const PW = 3200, PH = 2260;     // 四岛连海超大群岛世界尺寸
   const VW = 1100, VH = 660;      // 视口画布逻辑尺寸（2x Retina 渲染）
   const TANK_X = 1100, TANK_Y = 1045;
-  const BRIDGE_X1 = 1945, BRIDGE_X2 = 2325, BRIDGE_Y = 560;
-  const CAR_STOP_A = { x: 1930, y: 560 };
-  const CAR_STOP_B = { x: 2345, y: 560 };
+  const BRIDGE_X1 = 1945, BRIDGE_X2 = 2325, BRIDGE_Y = 532; // 上层公路桥面中心（跑汽车）
+  const RAIL_BRIDGE_Y = 594;                                // 下层铁路桥面中心（跑观光小火车）
+  const CAR_STOP_A = { x: 1930, y: BRIDGE_Y };
+  const CAR_STOP_B = { x: 2345, y: BRIDGE_Y };
   const FERRY_DOCK_A = { x: 1905, y: 1060 };
   const FERRY_DOCK_B = { x: 2335, y: 1185 };
   const HELI_PAD_A = { x: 1100, y: 1110 };
@@ -34,11 +35,11 @@ const BASE_PARK = (() => {
     photo:   { x: 540,  y: 1035, r: 62, label: '📸 照相馆' },
   };
 
-  // 🚂 环岛跨海观光闭合铁轨路径（主岛 ↔ 彩虹跨海大桥 ↔ 东糖果风车岛闭环巡游！）
+  // 🚂 环岛跨海观光闭合铁轨路径（主岛 ↔ 下层铁路跨海大桥 ↔ 东糖果风车岛闭环巡游，与上层公路完全分层！）
   const TOUR_RAIL_PTS = [
-    [1210, 885], [1660, 895], [1835, 760], [1935, 560], [2335, 560],
+    [1210, 885], [1660, 895], [1835, 760], [1935, RAIL_BRIDGE_Y], [2335, RAIL_BRIDGE_Y],
     [2445, 365], [2755, 360], [2915, 535], [2845, 755], [2465, 760],
-    [2335, 560], [1935, 560], [1780, 445], [1270, 480], [1005, 650], [1045, 885],
+    [2335, RAIL_BRIDGE_Y], [1935, RAIL_BRIDGE_Y], [1780, 445], [1270, 480], [1005, 650], [1045, 885],
   ];
   const TOUR_RAIL_SEG = (() => {
     const segs = [];
@@ -420,45 +421,67 @@ const BASE_PARK = (() => {
     ctx.closePath();
   }
 
-  // 🌉 跨海彩虹悬索大桥（连接主岛东岸 ↔ 东侧糖果英语/拼音风车岛，支持直接点桥滑行过海！）
-  function drawCrossSeaBridge(ctx, nowSec) {
+  // 🌉 双层公铁两用彩虹跨海大桥：下层铁路桥（供观光小火车专属穿行）
+  function drawBridgeLowerRailDeck(ctx, nowSec) {
     ctx.save();
-    // 桥下海浪白沫
+    // 桥下海浪白沫与海面投影
     for (let bx = BRIDGE_X1 + 40; bx < BRIDGE_X2 - 20; bx += 75) {
       const wv = Math.sin(nowSec * 3.2 + bx) * 5;
-      rRect(ctx, bx - 16 + wv, BRIDGE_Y + 38, 32, 6, 3, 'rgba(255,255,255,0.6)');
+      rRect(ctx, bx - 16 + wv, RAIL_BRIDGE_Y + 26, 32, 6, 3, 'rgba(255,255,255,0.6)');
     }
-    // 桥面影子与木质桥板
-    rRect(ctx, BRIDGE_X1, BRIDGE_Y - 14, BRIDGE_X2 - BRIDGE_X1, 56, 10, 'rgba(15, 58, 78, 0.28)');
-    rRect(ctx, BRIDGE_X1, BRIDGE_Y - 24, BRIDGE_X2 - BRIDGE_X1, 48, 8, '#c87d3b', '#4f2a10', 3);
+    rRect(ctx, BRIDGE_X1, RAIL_BRIDGE_Y - 12, BRIDGE_X2 - BRIDGE_X1, 44, 9, 'rgba(15, 58, 78, 0.28)');
+    // 下层木钢铁路桥板（专跑观光火车）
+    rRect(ctx, BRIDGE_X1, RAIL_BRIDGE_Y - 19, BRIDGE_X2 - BRIDGE_X1, 38, 7, '#a1622e', '#4f2a10', 2.8);
     for (let px = BRIDGE_X1 + 14; px < BRIDGE_X2 - 10; px += 22) {
-      ctx.strokeStyle = '#7c4a26'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(px, BRIDGE_Y - 22); ctx.lineTo(px, BRIDGE_Y + 22); ctx.stroke();
+      ctx.strokeStyle = '#6b3b16'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(px, RAIL_BRIDGE_Y - 17); ctx.lineTo(px, RAIL_BRIDGE_Y + 17); ctx.stroke();
     }
-    // 左右双红木悬索桥塔 + 金色拱形钢索 + 随风飘动彩色三角彩旗！
+    // 桥心铭牌放在下层桥下方，双层全貌一览无余
+    const midX = (BRIDGE_X1 + BRIDGE_X2) / 2;
+    rRect(ctx, midX - 78, RAIL_BRIDGE_Y + 23, 156, 24, 11, '#fffbeb', '#4f2a10', 2.2);
+    txt(ctx, '🌉 双层公铁彩虹大桥', midX, RAIL_BRIDGE_Y + 35.5, 11.2, '#7c2d12', '');
+    ctx.restore();
+  }
+
+  // 🌉 双层公铁两用彩虹跨海大桥：斜撑钢桁架 + 上层公路桥面（专跑跨海汽车！）
+  function drawCrossSeaBridge(ctx, nowSec) {
+    ctx.save();
+    // 中间红褐钢桁架斜撑（把上层公路与下层铁桥立体架开！）
+    ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 3;
+    for (let tx = BRIDGE_X1 + 18; tx < BRIDGE_X2 - 22; tx += 36) {
+      ctx.beginPath();
+      ctx.moveTo(tx, BRIDGE_Y + 18); ctx.lineTo(tx + 18, RAIL_BRIDGE_Y - 18);
+      ctx.lineTo(tx + 36, BRIDGE_Y + 18);
+      ctx.stroke();
+    }
+    // 上层柏油公路桥面 + 中央白色虚线车道 + 金色防撞护栏
+    rRect(ctx, BRIDGE_X1, BRIDGE_Y - 21, BRIDGE_X2 - BRIDGE_X1, 42, 8, '#475569', '#1e293b', 3);
+    rRect(ctx, BRIDGE_X1 + 4, BRIDGE_Y - 20, BRIDGE_X2 - BRIDGE_X1 - 8, 5, 2, '#f59e0b');
+    rRect(ctx, BRIDGE_X1 + 4, BRIDGE_Y + 15, BRIDGE_X2 - BRIDGE_X1 - 8, 5, 2, '#f59e0b');
+    ctx.save();
+    ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 2.6; ctx.setLineDash([14, 12]);
+    ctx.beginPath(); ctx.moveTo(BRIDGE_X1 + 18, BRIDGE_Y); ctx.lineTo(BRIDGE_X2 - 18, BRIDGE_Y); ctx.stroke();
+    ctx.restore();
+    // 左右双红木悬索桥塔（贯通上下两层）+ 金色钢索 + 彩色三角旗
     const towers = [BRIDGE_X1 + 65, BRIDGE_X2 - 65];
     ctx.strokeStyle = '#facc15'; ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.moveTo(BRIDGE_X1, BRIDGE_Y - 22);
-    ctx.quadraticCurveTo(towers[0] - 25, BRIDGE_Y - 68, towers[0], BRIDGE_Y - 76);
-    ctx.quadraticCurveTo((towers[0] + towers[1]) / 2, BRIDGE_Y - 28, towers[1], BRIDGE_Y - 76);
-    ctx.quadraticCurveTo(towers[1] + 25, BRIDGE_Y - 68, BRIDGE_X2, BRIDGE_Y - 22);
+    ctx.moveTo(BRIDGE_X1, BRIDGE_Y - 20);
+    ctx.quadraticCurveTo(towers[0] - 25, BRIDGE_Y - 64, towers[0], BRIDGE_Y - 72);
+    ctx.quadraticCurveTo((towers[0] + towers[1]) / 2, BRIDGE_Y - 26, towers[1], BRIDGE_Y - 72);
+    ctx.quadraticCurveTo(towers[1] + 25, BRIDGE_Y - 64, BRIDGE_X2, BRIDGE_Y - 20);
     ctx.stroke();
     for (let fi = 0; fi < 7; fi++) {
       const fx = towers[0] + 18 + fi * ((towers[1] - towers[0] - 36) / 6);
-      const fy = BRIDGE_Y - 56 + Math.sin(fi * 0.55) * 10;
+      const fy = BRIDGE_Y - 52 + Math.sin(fi * 0.55) * 10;
       const fl = Math.sin(nowSec * 5 + fi) * 3;
       ctx.fillStyle = ['#ef4444', '#f59e0b', '#22c55e', '#38bdf8', '#a855f7'][fi % 5];
       ctx.beginPath(); ctx.moveTo(fx - 7, fy); ctx.lineTo(fx + 7, fy); ctx.lineTo(fx + fl, fy + 14); ctx.closePath(); ctx.fill();
     }
     for (const tx of towers) {
-      rRect(ctx, tx - 9, BRIDGE_Y - 82, 18, 108, 5, '#dc2626', '#4f2a10', 2.8);
-      circ(ctx, tx, BRIDGE_Y - 84, 7, '#fde047', '#4f2a10', 2);
+      rRect(ctx, tx - 9, BRIDGE_Y - 78, 18, 102, 5, '#dc2626', '#4f2a10', 2.8);
+      circ(ctx, tx, BRIDGE_Y - 80, 7, '#fde047', '#4f2a10', 2);
     }
-    // 桥心路牌
-    const midX = (BRIDGE_X1 + BRIDGE_X2) / 2;
-    rRect(ctx, midX - 66, BRIDGE_Y + 26, 132, 24, 11, '#fffbeb', '#4f2a10', 2.2);
-    txt(ctx, '🌉 彩虹跨海大桥', midX, BRIDGE_Y + 38.5, 11.5, '#7c2d12', '');
     ctx.restore();
   }
 
@@ -626,8 +649,9 @@ const BASE_PARK = (() => {
     }
     ctx.restore();
     if (!crossCar.driving) {
-      rRect(ctx, crossCar.x - 54, crossCar.y - 48, 108, 22, 10, '#fffbebee', '#4f2a10', 2);
-      txt(ctx, `🚗 开${tierMeta.name.slice(0, 4)}过桥`, crossCar.x, crossCar.y - 36.5, 10.8, '#7c2d12', '');
+      const carLbl = cTier === 2 ? '🚌 开巴士过桥' : cTier === 1 ? '🏎️ 开跑车过桥' : '🚗 开车过桥';
+      rRect(ctx, crossCar.x - 52, crossCar.y - 48, 104, 22, 10, '#fffbebee', '#4f2a10', 2);
+      txt(ctx, carLbl, crossCar.x, crossCar.y - 36.5, 11, '#7c2d12', '');
     }
   }
 
@@ -2374,10 +2398,12 @@ const BASE_PARK = (() => {
     drawPaths('#f5dba0', 28);
     ctx.restore();
 
-    drawCrossSeaBridge(ctx, nowSec);
+    // 渲染分层：下层铁路桥 → 观光小火车(走下层) → 上层公路桥 + 悬索桥塔 → 跨海汽车(走上层)！
+    drawBridgeLowerRailDeck(ctx, nowSec);
     drawCrossSeaFerry(ctx, nowSec);
     drawHeliPads(ctx, nowSec);
     drawTourTrain(ctx, dt, nowSec);
+    drawCrossSeaBridge(ctx, nowSec);
     drawCrossSeaCar(ctx, nowSec);
 
     // 东北「天鹅湖」+ 跨湖木桥 + 白天鹅 (1480, 560)

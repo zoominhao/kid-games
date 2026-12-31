@@ -2593,20 +2593,29 @@ const BASE_PARK = (() => {
             AUDIO.playVoice('v-base-need-money', { force: true });
             return;
           }
-          let bought = false;
+          let placedItem = null;
           checkout(
             d.name, `<span class="checkout-emoji">${d.icon}</span>`, d.price,
             () => {
-              bought = true;
+              // 付款成功瞬间自动选安全空地落位并立即写进存档，绝不会因为忘记点地图而丢失！
+              const list = ensurePlacedDecors();
+              const spot = findSafeDecorSpot(d.id, list, BASE_BUILDINGS, Object.values(PROPS));
+              placedItem = { uid: `dec_${Date.now()}_${decorUidSeq++}`, id: d.id, x: spot.x, y: spot.y };
+              list.push(placedItem);
+              save.placedDecors = list;
+              store();
               AUDIO.playVoice('v-decor-buy', { force: true });
             },
             () => {
-              if (!bought) { openDecorShop(); return; }
-              placingDecor = { ...d };
+              if (!placedItem) { openDecorShop(); return; }
+              placingDecor = null;
               removeDecorMode = false;
               open(backFn, -1);
-              if (d.id === 'duckboat') panTo(1480, 560);
-              notify(`📍 拖动找空地，点一下摆放【${d.name}】！`);
+              panTo(placedItem.x, placedItem.y);
+              spawnConfetti(placedItem.x, placedItem.y, 34);
+              interactParkDecor(placedItem);
+              spawnGlyph(placedItem.x, placedItem.y - 24, '✨ 已落成!');
+              notify(`✨【${d.name}】已自动摆好！长按或点「🖐️ 整理装饰」可随时挪位置！`);
             },
           );
         };

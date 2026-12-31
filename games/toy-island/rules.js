@@ -502,6 +502,45 @@ function isValidDecorSpot(decorId, x, y, buildings = BASE_BUILDINGS, props = [])
   return true;
 }
 
+// 📍 买完装饰自动寻找安全无遮挡空地（按默认点向外螺旋避让建筑、湖面与已有装饰，确保付款瞬间落盘绝不丢货！）
+function findSafeDecorSpot(decorId, existingDecors = [], buildings = BASE_BUILDINGS, props = []) {
+  const def = PARK_DECORS.find((d) => d.id === decorId);
+  const occupied = (existingDecors || []).filter((it) => it && Number.isFinite(it.x) && Number.isFinite(it.y));
+  const minGap = decorId === 'duckboat' ? 58 : 82;
+  const freeFromOthers = (x, y) => occupied.every((it) => Math.hypot(x - it.x, y - it.y) >= minGap);
+
+  if (decorId === 'duckboat') {
+    const lakeBases = [[1480, 560], [1410, 545], [1545, 575], [1465, 515], [1510, 600]];
+    for (const [lx, ly] of lakeBases) {
+      if (isValidDecorSpot('duckboat', lx, ly, buildings, props) && freeFromOthers(lx, ly)) return { x: lx, y: ly };
+    }
+    return { x: 1480, y: 560 };
+  }
+
+  const baseX = def?.x || 1100;
+  const baseY = def?.y || 660;
+  const radii = [0, 88, 155, 225, 305, 395, 490];
+  for (const r of radii) {
+    const steps = r === 0 ? 1 : 12;
+    for (let i = 0; i < steps; i++) {
+      const a = (i * Math.PI * 2) / steps;
+      const cx = Math.round(baseX + Math.cos(a) * r);
+      const cy = Math.round(baseY + Math.sin(a) * r);
+      if (isValidDecorSpot(decorId, cx, cy, buildings, props) && freeFromOthers(cx, cy)) {
+        return { x: cx, y: cy };
+      }
+    }
+  }
+  const backups = [
+    [980, 640], [1220, 640], [820, 620], [1620, 740], [660, 720],
+    [2640, 540], [2560, 680], [2540, 1220], [2780, 1180],
+  ];
+  for (const [bx, by] of backups) {
+    if (isValidDecorSpot(decorId, bx, by, buildings, props) && freeFromOthers(bx, by)) return { x: bx, y: by };
+  }
+  return { x: 1020, y: 660 };
+}
+
 // 🏦 金币银行：小猪存钱罐 20% 成长利息（按 1 元向上取整，直观演示“钱生钱”）
 function calcBankInterest(principalFen) {
   const p = Math.max(0, Math.round(Number(principalFen) || 0));
@@ -2342,6 +2381,7 @@ if (typeof module !== 'undefined') {
     normalizePlacedDecors,
     decorRefundAmount,
     isValidDecorSpot,
+    findSafeDecorSpot,
     calcBankInterest,
     accrueBankOnStageClear,
     GREENHOUSE_PLANTS,

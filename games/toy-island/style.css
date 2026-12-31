@@ -1456,6 +1456,58 @@ dialog.park-dialog {
   color: #9a241b;
 }
 
+.monument-hall-title {
+  margin: 10px 0 6px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #451a03 0%, #92400e 50%, #451a03 100%);
+  border: 2px solid #facc15;
+  color: #fef08a;
+  font-weight: 900;
+  font-size: 13.5px;
+  text-align: center;
+  box-shadow: 0 3px 0 #78350f;
+}
+
+.decor-sec-title {
+  margin: 10px 0 4px;
+  font-weight: 900;
+  font-size: 13.5px;
+  color: #7c2d12;
+}
+
+.decor-card.monument-card {
+  border-style: solid;
+  border-color: #f59e0b;
+  background: linear-gradient(180deg, #2e1065 0%, #4c1d95 52%, #78350f 100%);
+  color: #fef08a;
+  box-shadow: 0 4px 0 #451a03, inset 0 0 12px rgba(253, 224, 71, 0.25);
+}
+
+.decor-card.monument-card.owned {
+  border-color: #fde047;
+  background: linear-gradient(180deg, #312e81 0%, #6d28d9 52%, #92400e 100%);
+}
+
+.decor-card.monument-card .decor-price {
+  background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
+  border-color: #78350f;
+  color: #451a03;
+}
+
+.monument-bill-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1.5px solid #fde047;
+  color: #fef08a;
+  font-size: 11.5px;
+  font-weight: 900;
+}
+
 /* 🐾 小动物陪伴主角卡片（让全部基地玩法围绕你救回的小动物展开！） */
 .pet-host-bar {
   display: flex;

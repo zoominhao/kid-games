@@ -360,8 +360,22 @@ const PARK_DECORS = [
   { id: 'castle',     icon: '🏰', name: '水晶梦幻城堡', price: 5000, x: 2630, y: 680,  desc: '点我响起王室礼乐绽放彩虹光' },
   { id: 'coaster',    icon: '🎢', name: '过山车乐园塔', price: 6000,  x: 740,  y: 520,  desc: '点我小车沿大回环极速俯冲！' },
   { id: 'rocket',     icon: '🚀', name: '太空火箭发射塔', price: 8000, x: 1680, y: 660,  desc: '点我倒数点火喷焰直冲云霄！' },
-  { id: 'monument',   icon: '🗿', name: '黄金坦克纪念碑', price: 10000, x: 1100, y: 900, desc: '100元百元传奇！自动刻编号 #1/#2… 无限摆放！' },
+  // 🏛️ 6 档钞票传奇纪念碑（50 / 100 / 200 / 300 / 500 / 1000 元，精准对应真实纸币 · 自动编号无限摆放！）
+  { id: 'monument_dragon', icon: '🐉', name: '翡翠飞龙浮空碑', price: 5000,   x: 760,  y: 560,  isMonument: true, billVal: 5000,  billCount: 1,  desc: '50元绿钞传奇！翡翠盘龙浮空吐灵气 · 自动刻号 #1…' },
+  { id: 'monument',        icon: '👑', name: '黄金坦克纪念碑', price: 10000,  x: 920,  y: 560,  isMonument: true, billVal: 10000, billCount: 1,  desc: '100元百元传奇！纯金英雄坦克加冕光轮 · 自动刻号 #1…' },
+  { id: 'monument_lion',   icon: '🔥', name: '烈焰双翼狮碑',   price: 20000,  x: 1080, y: 560,  isMonument: true, billVal: 10000, billCount: 2,  desc: '200元双红钞！烈焰金翼雄狮配双圣火炬 · 自动刻号 #1…' },
+  { id: 'monument_mouse',  icon: '🐭', name: '黄金鼠王纪念碑', price: 30000,  x: 790,  y: 695,  isMonument: true, billVal: 10000, billCount: 3,  desc: '300元招财神兽！皇冠金鼠抱发光金奶酪撒元宝 · 自动刻号 #1…' },
+  { id: 'monument_mecha',  icon: '⚡', name: '紫晶雷霆机甲碑', price: 50000,  x: 950,  y: 695,  isMonument: true, billVal: 10000, billCount: 5,  desc: '500元五红钞！紫晶悬浮机甲双弧雷霆环 · 自动刻号 #1…' },
+  { id: 'monument_galaxy', icon: '🌌', name: '银河宇宙神殿碑', price: 100000, x: 1120, y: 695,  isMonument: true, billVal: 10000, billCount: 10, desc: '1000元十红钞终极奇观！星云双环行星轨道七彩极光柱！' },
 ];
+
+function isMonumentDecor(decorId) {
+  return PARK_DECORS.some((d) => d.id === decorId && d.isMonument);
+}
+
+function getMonumentDecors() {
+  return PARK_DECORS.filter((d) => d.isMonument);
+}
 
 // 🚂 全岛跨海观光小火车配置（15 元通车 + 每 15 元无限加挂车厢，每节载 2 只动物 + 3 款车头涂装！）
 const TOUR_TRAIN_CONFIG = {
@@ -2365,6 +2379,8 @@ if (typeof module !== 'undefined') {
     generateClawRound,
     PET_HATS,
     PARK_DECORS,
+    isMonumentDecor,
+    getMonumentDecors,
     TOUR_TRAIN_CONFIG,
     POSTCARD_FRAMES,
     WEATHER_WAND_PRICE,

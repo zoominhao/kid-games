@@ -2958,15 +2958,43 @@ const BASE_PARK = (() => {
       show('🌸 岛屿装扮铺', '可重复购买、自动安全摆好，拆掉半价退钱！');
       panel.append(makeWalletStrip());
 
+      const makeMonumentBillVisual = (d) => {
+        const billObj = RMB_BILLS.find((b) => b.value === d.billVal);
+        if (!billObj) return '';
+        const cnt = d.billCount || 1;
+        if (cnt >= 10) {
+          // 1000元：整整 10 张红钞立体厚叠 + 鎏金银行腰封扎成的「千元厚钞捆」
+          const layers = Array.from({ length: 7 }, (_, i) => {
+            const lift = (6 - i) * 2.2;
+            const shift = (6 - i) * 1.1;
+            return `<img class="bill-stack-layer" src="${billObj.img}" alt="" style="transform:translate(${shift}px, ${-lift}px)">`;
+          }).join('');
+          return `<div class="mon-bill-stage bundle" aria-label="${money(d.price)}"><div class="bill-bundle">${layers}<span class="bill-band"></span><span class="bill-spark s1">✦</span><span class="bill-spark s2">✦</span></div></div>`;
+        }
+        // 1 张单展 / 2 张双开扇 / 3 张三叶扇 / 5 张华丽孔雀大扇
+        const anglesMap = {
+          1: [0],
+          2: [-9, 9],
+          3: [-16, 0, 16],
+          5: [-26, -13, 0, 13, 26],
+        };
+        const angles = anglesMap[cnt] || Array.from({ length: cnt }, (_, i) => (i - (cnt - 1) / 2) * 12);
+        const mid = (angles.length - 1) / 2;
+        const spread = cnt === 2 ? 12 : cnt === 3 ? 11 : cnt === 5 ? 9.5 : 0;
+        const imgs = angles.map((deg, idx) => {
+          const dx = (idx - mid) * spread;
+          const dy = Math.abs(idx - mid) * (cnt === 5 ? 2.6 : 2.2);
+          return `<img class="bill-fan-card" src="${billObj.img}" alt="" style="transform:translate(${dx}px, ${dy}px) rotate(${deg}deg);z-index:${idx + 1}">`;
+        }).join('');
+        return `<div class="mon-bill-stage fan-${cnt}" aria-label="${money(d.price)}">${imgs}</div>`;
+      };
+
       const makeDecorCard = (d, isMon) => {
         const cnt = placed.filter((it) => it.id === d.id).length;
         const card = document.createElement('button');
         card.type = 'button';
         card.className = 'decor-card' + (isMon ? ' monument-card' : '') + (cnt > 0 ? ' owned' : '');
-        const billObj = isMon ? RMB_BILLS.find((b) => b.value === d.billVal) : null;
-        const billBadge = billObj
-          ? `<div class="monument-bill-row"><span class="rmb-thumb bill"><img src="${billObj.img}" alt="${billObj.label}"></span><span>×${d.billCount}</span></div>`
-          : '';
+        const billBadge = isMon ? makeMonumentBillVisual(d) : '';
         card.innerHTML = `
           ${billBadge}
           ${gameIconHtml(d.id, d.icon, isMon ? 54 : 46, isMon ? 'mon-badge' : '')}

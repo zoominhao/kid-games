@@ -1024,15 +1024,39 @@ function makeWalletStrip() {
 
 let shopBackFn = null;
 
-// 炮弹仓库：支持「🚀 买炮弹」与「⚡ 坦克无限强化」双页签，全部走真实人民币收银台！
+// 炮弹仓库：支持「🚀 买炮弹补给（超市购物车多箱囤货合单结账）」与「⚡ 坦克无限强化」双页签！
 function shop(highlightPower = null, backFn = null, initialTab = 'ammo') {
   unlock();
   shopBackFn = backFn;
   let tab = initialTab === 'upgrade' ? 'upgrade' : 'ammo';
+  const cart = {}; // key -> { key, label, shortLabel, unitPrice, qty, power, pack, applyEach }
   AUDIO.playVoice('v-shop-open', { cooldownMs: 4000 });
 
+  const cartSummary = () => summarizeCart(Object.values(cart));
+
+  const adjustCart = (meta, delta) => {
+    const cur = cart[meta.key] || { ...meta, qty: 0 };
+    if (delta > 0) {
+      const sum = cartSummary();
+      if (!canAddToCart(save.cash, sum.totalPrice, meta.unitPrice, delta)) {
+        AUDIO.playSfx('sfx-bounce', 0.65);
+        notify(`💰 钱包余额 ${money(save.cash)}，放不下更多啦！`);
+        return;
+      }
+      cur.qty += delta;
+      cart[meta.key] = cur;
+      AUDIO.playSfx('sfx-select', 0.68);
+    } else if (delta < 0 && cur.qty > 0) {
+      cur.qty = Math.max(0, cur.qty + delta);
+      if (cur.qty === 0) delete cart[meta.key];
+      else cart[meta.key] = cur;
+      AUDIO.playSfx('sfx-select', 0.45);
+    }
+    redraw();
+  };
+
   const redraw = () => {
-    show(tab === 'upgrade' ? '⚡ 坦克无限强化工坊' : '🛒 炮弹仓库');
+    show(tab === 'upgrade' ? '⚡ 坦克无限强化工坊' : '🛒 炮弹仓库 · 购物车囤货');
     panel.append(makeWalletStrip());
 
     const tabBar = document.createElement('div');
@@ -1094,97 +1118,185 @@ function shop(highlightPower = null, backFn = null, initialTab = 'ammo') {
       return;
     }
 
+    const summary = cartSummary();
     const grid = document.createElement('div');
     grid.className = 'shop-grid';
 
-  for (const power of unlockedShopShells(save.n)) {
-    const spec = SHELL_TYPES[power];
-    const stock = getStock(power);
-    const card = document.createElement('button');
-    card.type = 'button';
-    card.className = 'shop-card' + (highlightPower === power ? ' highlight' : '');
-    card.disabled = save.cash < spec.price;
-    card.setAttribute('aria-label', `${spec.name} ${spec.pack}发 ${money(spec.price)}`);
+    const buildCartCard = (meta, stockTxt, isZero, artHtml, isHighlight, bulkStep) => {
+      const inQty = cart[meta.key]?.qty || 0;
+      const canAdd1 = canAddToCart(save.cash, summary.totalPrice, meta.unitPrice, 1);
+      const canAddBulk = canAddToCart(save.cash, summary.totalPrice, meta.unitPrice, bulkStep);
+      const card = document.createElement('div');
+      card.className = 'shop-card cart-shop-card'
+        + (isHighlight ? ' highlight' : '')
+        + (inQty > 0 ? ' in-cart' : '')
+        + (!canAdd1 && inQty === 0 ? ' disabled' : '');
 
-    const stockBadge = document.createElement('span');
-    stockBadge.className = 'stock-pill' + (stock === 0 ? ' zero' : '');
-    stockBadge.textContent = stock > 0 ? `有 ${stock}` : '空';
+      const stockBadge = document.createElement('span');
+      stockBadge.className = 'stock-pill' + (isZero ? ' zero' : '');
+      stockBadge.textContent = stockTxt;
 
-    const art = document.createElement('div');
-    art.className = 'card-art';
-    art.innerHTML = ammoCrateSvg(power, spec.color, spec.pack);
+      const qtyBadge = document.createElement('span');
+      qtyBadge.className = 'cart-qty-badge';
+      qtyBadge.textContent = `🛒 ×${inQty}`;
+      if (inQty === 0) qtyBadge.hidden = true;
 
-    const priceRow = document.createElement('div');
-    priceRow.className = 'card-price-row';
-    const priceBills = document.createElement('div');
-    priceBills.className = 'price-bills';
-    splitToBills(spec.price).slice(0, 3).forEach((b) => priceBills.append(makeRmbThumb(b)));
-    const priceNum = document.createElement('b');
-    priceNum.textContent = money(spec.price);
-    priceRow.append(priceBills, priceNum);
+      const bodyBtn = document.createElement('button');
+      bodyBtn.type = 'button';
+      bodyBtn.className = 'card-tap-body';
+      bodyBtn.disabled = !canAdd1;
+      bodyBtn.innerHTML = `<div class="card-art">${artHtml}</div>`;
+      const priceRow = document.createElement('div');
+      priceRow.className = 'card-price-row';
+      const priceBills = document.createElement('div');
+      priceBills.className = 'price-bills';
+      splitToBills(meta.unitPrice).slice(0, 2).forEach((b) => priceBills.append(makeRmbThumb(b)));
+      const priceNum = document.createElement('b');
+      priceNum.textContent = money(meta.unitPrice);
+      priceRow.append(priceBills, priceNum);
+      bodyBtn.append(priceRow);
+      bodyBtn.onclick = () => adjustCart(meta, 1);
 
-    card.append(stockBadge, art, priceRow);
-    card.onclick = () => checkout(
-      `+${power} 炮弹 ×${spec.pack}`,
-      ammoCrateSvg(power, spec.color, spec.pack),
-      spec.price,
-      () => {
-        save.ammo[power] = (save.ammo[power] || 0) + spec.pack;
-        if (info.deck.includes(power)) selectedShell = power;
-        renderRack();
-      },
-    );
-    grid.append(card);
-  }
+      const stepper = document.createElement('div');
+      stepper.className = 'card-stepper';
+      if (inQty > 0) {
+        const subB = document.createElement('button');
+        subB.type = 'button';
+        subB.className = 'step-btn minus';
+        subB.textContent = '−';
+        subB.onclick = () => adjustCart(meta, -1);
+        stepper.append(subB);
+      }
+      const add1B = document.createElement('button');
+      add1B.type = 'button';
+      add1B.className = 'step-btn';
+      add1B.textContent = '+1';
+      add1B.disabled = !canAdd1;
+      add1B.onclick = () => adjustCart(meta, 1);
+      stepper.append(add1B);
 
-  const extras = [
-    { icon: '🔧', title: '维修 +40', badge: `♥ ${p.hp}`, price: 200, apply: () => repair(40) },
-    { icon: '🛡️', title: '护盾 15s', badge: '15s', price: 300, apply: () => { p.shield += 15; } },
-  ];
-  for (const ex of extras) {
-    const card = document.createElement('button');
-    card.type = 'button';
-    card.className = 'shop-card extra-card';
-    card.disabled = save.cash < ex.price;
+      const bulkB = document.createElement('button');
+      bulkB.type = 'button';
+      bulkB.className = 'step-btn bulk';
+      bulkB.textContent = `+${bulkStep}`;
+      bulkB.disabled = !canAddBulk;
+      bulkB.onclick = () => adjustCart(meta, bulkStep);
+      stepper.append(bulkB);
 
-    const badge = document.createElement('span');
-    badge.className = 'stock-pill';
-    badge.textContent = ex.badge;
+      card.append(stockBadge, qtyBadge, bodyBtn, stepper);
+      return card;
+    };
 
-    const art = document.createElement('div');
-    art.className = 'extra-art';
-    art.textContent = ex.icon;
+    for (const power of unlockedShopShells(save.n)) {
+      const spec = SHELL_TYPES[power];
+      const stock = getStock(power);
+      const meta = {
+        key: `shell-${power}`,
+        label: `+${power} 炮弹`,
+        shortLabel: `+${power}弹`,
+        unitPrice: spec.price,
+        power,
+        pack: spec.pack,
+        applyEach: (qty) => {
+          save.ammo[power] = (save.ammo[power] || 0) + spec.pack * qty;
+          if (info.deck.includes(power)) selectedShell = power;
+        },
+      };
+      grid.append(buildCartCard(
+        meta,
+        stock > 0 ? `有 ${stock}` : '空',
+        stock === 0,
+        ammoCrateSvg(power, spec.color, spec.pack),
+        highlightPower === power,
+        3,
+      ));
+    }
 
-    const priceRow = document.createElement('div');
-    priceRow.className = 'card-price-row';
-    const priceBills = document.createElement('div');
-    priceBills.className = 'price-bills';
-    splitToBills(ex.price).slice(0, 3).forEach((b) => priceBills.append(makeRmbThumb(b)));
-    const priceNum = document.createElement('b');
-    priceNum.textContent = money(ex.price);
-    priceRow.append(priceBills, priceNum);
+    const extras = [
+      { key: 'extra-heal', icon: '🔧', label: '维修 +40', shortLabel: '🔧维修', badge: `♥ ${p.hp}`, unitPrice: 200, applyEach: (qty) => repair(40 * qty) },
+      { key: 'extra-shield', icon: '🛡️', label: '护盾 15s', shortLabel: '🛡️护盾', badge: '15s', unitPrice: 300, applyEach: (qty) => { p.shield += 15 * qty; } },
+    ];
+    for (const ex of extras) {
+      grid.append(buildCartCard(
+        ex,
+        ex.badge,
+        false,
+        `<div class="extra-art">${ex.icon}</div>`,
+        false,
+        2,
+      ));
+    }
 
-    card.append(badge, art, priceRow);
-    card.onclick = () => checkout(ex.title, `<span class="checkout-emoji">${ex.icon}</span>`, ex.price, ex.apply);
-    grid.append(card);
-  }
+    panel.append(grid);
 
-  panel.append(grid);
-  const returnTarget = shopBackFn || (completed ? victory : failed ? () => failModal(lastFailReason) : resume);
-  const backLabel = shopBackFn ? '⬅️ 回乐园' : (completed || failed ? '⬅️ 返回' : '⬅️ 回战场');
-  btn(panel, backLabel, () => {
-    const fn = returnTarget;
-    shopBackFn = null;
-    fn();
-  }, true);
+    // 🛒 底部超市购物车合单栏（一键查看全部已选商品，一起进收银台结账打印全明细小票！）
+    const cartBar = document.createElement('div');
+    cartBar.className = 'cart-bar' + (summary.totalQty > 0 ? ' active' : '');
+    if (summary.totalQty === 0) {
+      cartBar.innerHTML = '<span class="cart-empty-tip">🛒 点上方炮弹箱或点 <b>+3</b> 一次囤多箱，再一起去收银台结账！</span>';
+    } else {
+      const chips = summary.lines
+        .map((ln) => `<span class="cart-chip">${ln.shortLabel} ×${ln.pack ? `${ln.pack * ln.qty}发` : ln.qty}</span>`)
+        .join('');
+      const leftInfo = document.createElement('div');
+      leftInfo.className = 'cart-summary';
+      leftInfo.innerHTML = `<div class="cart-chips">${chips}</div><div class="cart-total">共 <b>${summary.totalQty}</b> 件 · 合计 <b>${money(summary.totalPrice)}</b></div>`;
+
+      const rightBtns = document.createElement('div');
+      rightBtns.className = 'cart-actions';
+      const clrBtn = document.createElement('button');
+      clrBtn.type = 'button';
+      clrBtn.className = 'cart-clear-btn';
+      clrBtn.textContent = '🧹 清空';
+      clrBtn.onclick = () => {
+        for (const k of Object.keys(cart)) delete cart[k];
+        AUDIO.playSfx('sfx-select', 0.45);
+        redraw();
+      };
+      const payBtn = document.createElement('button');
+      payBtn.type = 'button';
+      payBtn.className = 'gold cart-pay-btn';
+      payBtn.textContent = `💳 一起结账 (${money(summary.totalPrice)})`;
+      payBtn.onclick = () => {
+        const lines = summary.lines.map((ln) => ({
+          name: ln.pack ? `${ln.label} ×${ln.pack * ln.qty}发` : `${ln.label} ×${ln.qty}`,
+          subtotal: ln.subtotal,
+        }));
+        const title = summary.lines.length === 1
+          ? lines[0].name
+          : `🛒 购物车共 ${summary.totalQty} 件`;
+        checkout(
+          title,
+          '<span class="checkout-emoji">🛒</span>',
+          summary.totalPrice,
+          () => {
+            for (const ln of summary.lines) ln.applyEach(ln.qty);
+            renderRack();
+          },
+          null,
+          lines,
+        );
+      };
+      rightBtns.append(clrBtn, payBtn);
+      cartBar.append(leftInfo, rightBtns);
+    }
+    panel.append(cartBar);
+
+    const returnTarget = shopBackFn || (completed ? victory : failed ? () => failModal(lastFailReason) : resume);
+    const backLabel = shopBackFn ? '⬅️ 回乐园' : (completed || failed ? '⬅️ 返回' : '⬅️ 回战场');
+    btn(panel, backLabel, () => {
+      const fn = returnTarget;
+      shopBackFn = null;
+      fn();
+    }, summary.totalQty === 0);
   };
   redraw();
 }
 
 let receiptSeq = 1;
 
-// 🧾 超市热敏纸小票弹窗（付款后从出纸口「滋滋」滑出，清晰展示 实付 - 应付 = 找零）
-function showReceiptModal({ title, price, given, diff, placed, restCash, onDone }) {
+// 🧾 超市热敏纸小票弹窗（付款后从出纸口「滋滋」滑出，支持单品或购物车多行明细 + 找零）
+function showReceiptModal({ title, price, given, diff, placed, restCash, receiptLines = null, onDone }) {
   const no = String(receiptSeq++).padStart(4, '0');
   show('🧾 购物小票出纸啦！');
 
@@ -1203,13 +1315,16 @@ function showReceiptModal({ title, price, given, diff, placed, restCash, onDone 
   const changeThumbs = diff > 0
     ? splitToBills(diff).slice(0, 6).map((b) => `<span class="rmb-thumb ${b.kind}"><img src="${b.img}" alt="${b.label}"></span>`).join('')
     : '';
+  const itemsHtml = Array.isArray(receiptLines) && receiptLines.length > 1
+    ? `<div class="receipt-item-list">${receiptLines.map((ln) => `<div class="receipt-row"><span>${ln.name}</span><b>${money(ln.subtotal)}</b></div>`).join('')}</div>`
+    : `<div class="receipt-row"><span>商品</span><b>${title}</b></div>`;
 
   paper.innerHTML = `
     <div class="receipt-head">
       <b>🏪 玩具岛百货小铺</b>
       <small>单号 #${no} · ${timeStr}</small>
     </div>
-    <div class="receipt-row"><span>商品</span><b>${title}</b></div>
+    ${itemsHtml}
     <div class="receipt-row"><span>应付金额</span><b>${money(price)}</b></div>
     <div class="receipt-row"><span>实付真钱</span><b>${money(given)}</b></div>
     ${paidThumbs ? `<div class="receipt-bills">${paidThumbs}</div>` : ''}
@@ -1232,7 +1347,7 @@ function showReceiptModal({ title, price, given, diff, placed, restCash, onDone 
 }
 
 // 真实人民币收银台（木艺 LED 发光电子屏 + 扫码嘀声 + 付款后吐出锯齿热敏小票！）
-function checkout(title, artHtml, price, apply, afterReturn = null) {
+function checkout(title, artHtml, price, apply, afterReturn = null, receiptLines = null) {
   const placed = [];
   let announcedReady = false;
   let announcedMore = false;
@@ -1370,6 +1485,7 @@ function checkout(title, artHtml, price, apply, afterReturn = null) {
         diff,
         placed: [...placed],
         restCash: save.cash,
+        receiptLines,
         onDone: finishCheckout,
       });
     }, true);

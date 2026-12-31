@@ -2246,6 +2246,32 @@ function pay(cash, price, given) {
   return cash - price;
 }
 
+// 🛒 炮弹仓库购物车汇总与防超支校验（支持一次囤多箱炮弹/维修/护盾合并结账）
+function summarizeCart(entries = []) {
+  const lines = [];
+  let totalPrice = 0;
+  let totalQty = 0;
+  for (const it of (entries || [])) {
+    if (!it) continue;
+    const qty = Math.max(0, Math.floor(Number(it.qty) || 0));
+    const unitPrice = Math.max(0, Math.round(Number(it.unitPrice) || 0));
+    if (qty <= 0) continue;
+    const subtotal = unitPrice * qty;
+    totalPrice += subtotal;
+    totalQty += qty;
+    lines.push({ ...it, qty, unitPrice, subtotal });
+  }
+  return { totalPrice, totalQty, lines };
+}
+
+function canAddToCart(cashFen, currentTotalFen, unitPrice, addQty = 1) {
+  const q = Math.max(1, Math.floor(Number(addQty) || 1));
+  const u = Math.max(0, Math.round(Number(unitPrice) || 0));
+  const cur = Math.max(0, Math.round(Number(currentTotalFen) || 0));
+  const cash = Math.max(0, Math.round(Number(cashFen) || 0));
+  return cur + u * q <= cash;
+}
+
 function stage(n, chosenScene = null, chosenLayout = null) {
   const num = Math.max(1, Math.floor(Number(n) || 1));
   const sc = chosenScene || sceneForStage(num);
@@ -2400,6 +2426,8 @@ if (typeof module !== 'undefined') {
     generatePoemTeaRound,
     buildFullPoemFillSteps,
     pay,
+    summarizeCart,
+    canAddToCart,
     stage,
   };
 }

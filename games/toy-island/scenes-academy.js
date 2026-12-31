@@ -1306,18 +1306,205 @@ const PARK_SCENES_ACADEMY = (() => {
       let listening = false;
       let heard = '';
       let showHint = false;
-      let statusTip = '👇 看金色框里的图案，点大按钮大声说出英语句子！';
+      let finished = false;
+      let statusTip = '👇 看追光灯照亮的图案，点大按钮大声说出英语句子！';
 
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
+      // 一次构建整座百老汇小剧场 DOM（保证幕布丝滑拉开、暗场追光灯跨目标平滑扫移、彩花与小动物喝彩不闪烁！）
+      show(`${scene.icon} ${scene.title}（0/${scene.items.length}）`, `句型：${scene.pattern}`);
+      const titleEl = panel.querySelector('h2, h3');
+
+      const theater = document.createElement('div');
+      theater.className = 'speak-theater';
+
+      // 1) 顶部闪烁百老汇灯泡排
+      const marquee = document.createElement('div');
+      marquee.className = 'theater-marquee';
+      for (let b = 0; b < 13; b++) {
+        const bulb = document.createElement('span');
+        bulb.className = 'theater-bulb' + (b % 2 ? ' alt' : '');
+        marquee.append(bulb);
+      }
+      theater.append(marquee);
+
+      // 2) 中央绘本舞台（原图 + 真·暗场平滑追光灯 + 已过关金星层 + 粒子礼花层 + 红丝绒左右幕布）
+      const frame = document.createElement('div');
+      frame.className = 'theater-frame';
+
+      const stageWrap = document.createElement('div');
+      stageWrap.className = 'speak-stage-wrap';
+      const img = document.createElement('img');
+      img.src = scene.img;
+      img.alt = scene.title;
+      img.className = 'speak-stage-img';
+      stageWrap.append(img);
+
+      // 暗场挖孔追光灯（单节点平滑 transition 移动！）
+      const beam = document.createElement('div');
+      beam.className = 'theater-spotlight';
+      beam.innerHTML = '<span class="speak-spot-tag">🎤 说我!</span>';
+      stageWrap.append(beam);
+
+      // 每个目标的可点击热点 + 完成后金星勋章
+      const spotEls = scene.items.map((it, idx) => {
+        const [bx, by, bw, bh] = it.box;
+        const box = document.createElement('div');
+        box.className = 'speak-spot';
+        box.style.left = `${bx * 100}%`;
+        box.style.top = `${by * 100}%`;
+        box.style.width = `${bw * 100}%`;
+        box.style.height = `${bh * 100}%`;
+        box.onclick = () => {
+          if (finished || doneFlags[idx]) return;
+          stopRec(); listening = false;
+          curIdx = idx; heard = ''; showHint = false;
+          AUDIO.playSfx('sfx-select', 0.6);
+          syncStage();
+        };
+        stageWrap.append(box);
+        return box;
+      });
+
+      // 舞台礼花彩纸 + 喝彩飘字层
+      const fxLayer = document.createElement('div');
+      fxLayer.className = 'theater-fx-layer';
+      stageWrap.append(fxLayer);
+
+      // 红丝绒左右双开大幕布（配金色流苏滚边）
+      const curtainL = document.createElement('div');
+      curtainL.className = 'theater-curtain left';
+      const curtainR = document.createElement('div');
+      curtainR.className = 'theater-curtain right';
+      const valance = document.createElement('div');
+      valance.className = 'theater-valance';
+      stageWrap.append(curtainL, curtainR, valance);
+
+      frame.append(stageWrap);
+      theater.append(frame);
+
+      // 3) 舞台脚下小动物观众席 + 实时彩虹声波条
+      const petPool = (save.parkAnimals && save.parkAnimals.length)
+        ? [...new Set(save.parkAnimals.map((a) => a.icon))].slice(0, 4)
+        : ['🐰', '🐶', '🐭', '🐱'];
+      while (petPool.length < 4) petPool.push(['🐰', '🐶', '🐭', '🐱'][petPool.length]);
+
+      const audienceBar = document.createElement('div');
+      audienceBar.className = 'theater-audience-bar';
+      const audienceEls = petPool.map((ic) => {
+        const seat = document.createElement('span');
+        seat.className = 'audience-pet';
+        seat.innerHTML = `<span class="aud-heart">❤️</span><span class="aud-ico">${ic}</span>`;
+        audienceBar.append(seat);
+        return seat;
+      });
+      const waveEl = document.createElement('div');
+      waveEl.className = 'theater-wave';
+      for (let i = 0; i < 7; i++) {
+        const bar = document.createElement('i');
+        bar.style.animationDelay = `${i * 0.09}s`;
+        waveEl.append(bar);
+      }
+      audienceBar.append(waveEl);
+      theater.append(audienceBar);
+      panel.append(theater);
+
+      // 4) 提示词条 + 控制按钮栏
+      const promptBar = document.createElement('div');
+      promptBar.className = 'speak-prompt-bar';
+      const zhEl = document.createElement('div');
+      zhEl.className = 'speak-zh';
+      const heardEl = document.createElement('div');
+      heardEl.className = 'speak-heard';
+      promptBar.append(zhEl, heardEl);
+      panel.append(promptBar);
+
+      const ctrl = document.createElement('div');
+      ctrl.className = 'speak-controls';
+      const micBtn = btn(ctrl, '🎤 点我大声说英语', () => toggleMic(), true);
+      btn(ctrl, '🔊 听标准范读', () => {
+        const it = scene.items[curIdx];
+        if (it) AUDIO.playVoice(it.voice, { force: true });
+      });
+      const hintBtn = btn(ctrl, '👀 看参考句', () => {
+        showHint = !showHint;
+        syncStage();
+      });
+      btn(ctrl, '✅ 跟读通过', () => passCurrentItem('跟读打卡'));
+      btn(ctrl, '⬅️ 换一幅画', () => renderGallery());
+      panel.append(ctrl);
+
+      const burstFx = (normX, normY, count = 16, praiseText = '') => {
+        const cols = ['#facc15', '#f43f5e', '#38bdf8', '#4ade80', '#c084fc', '#fb923c'];
+        for (let i = 0; i < count; i++) {
+          const p = document.createElement('span');
+          p.className = 'theater-confetti';
+          p.style.left = `${normX * 100}%`;
+          p.style.top = `${normY * 100}%`;
+          p.style.background = cols[i % cols.length];
+          const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+          const dist = 36 + Math.random() * 78;
+          p.style.setProperty('--tx', `${Math.round(Math.cos(ang) * dist)}px`);
+          p.style.setProperty('--ty', `${Math.round(Math.sin(ang) * dist - 22)}px`);
+          fxLayer.append(p);
+          setTimeout(() => p.remove(), 950);
+        }
+        if (praiseText) {
+          const tag = document.createElement('span');
+          tag.className = 'theater-praise';
+          tag.style.left = `${Math.max(18, Math.min(82, normX * 100))}%`;
+          tag.style.top = `${Math.max(18, Math.min(78, normY * 100))}%`;
+          tag.textContent = praiseText;
+          fxLayer.append(tag);
+          setTimeout(() => tag.remove(), 1100);
+        }
+        audienceEls.forEach((el, idx) => {
+          el.classList.remove('cheer');
+          void el.offsetWidth;
+          el.style.animationDelay = `${idx * 0.06}s`;
+          el.classList.add('cheer');
+        });
+      };
+
+      const syncStage = () => {
+        const item = scene.items[curIdx];
+        const doneCount = doneFlags.filter(Boolean).length;
+        if (titleEl) titleEl.textContent = `${scene.icon} ${scene.title}（${doneCount}/${scene.items.length}）`;
+        if (item) {
+          const [bx, by, bw, bh] = item.box;
+          beam.style.left = `${bx * 100}%`;
+          beam.style.top = `${by * 100}%`;
+          beam.style.width = `${bw * 100}%`;
+          beam.style.height = `${bh * 100}%`;
+          beam.style.opacity = finished ? '0' : '1';
+          zhEl.innerHTML = `🎯 用英语说：<b>${item.zh}</b>${showHint ? `<span class="speak-ans"> 👉 ${item.sentence}</span>` : ''}`;
+        }
+        spotEls.forEach((box, idx) => {
+          box.className = 'speak-spot' + (doneFlags[idx] ? ' done' : '');
+          box.innerHTML = doneFlags[idx] ? '<span class="speak-spot-star">⭐</span>' : '';
+        });
+        heardEl.textContent = heard ? `👂 听见：“${heard}”` : statusTip;
+        micBtn.textContent = listening ? '🎙️ 正在听你大声说…（点此暂停）' : '🎤 点我大声说英语';
+        micBtn.classList.toggle('listening', listening);
+        waveEl.classList.toggle('active', listening);
+        hintBtn.textContent = showHint ? '🙈 藏起提示' : '👀 看参考句';
+      };
+
       const passCurrentItem = (spokenLabel = '') => {
-        if (doneFlags[curIdx]) return;
+        if (finished || doneFlags[curIdx]) return;
         stopRec();
         listening = false;
+        const doneItem = scene.items[curIdx];
         doneFlags[curIdx] = true;
         AUDIO.playSfx('sfx-win', 0.88);
+        const praises = ['⭐ Great!', '🌟 Awesome!', '🎉 Super!', '👏 Wonderful!', '💫 Nice!'];
+        const [bx, by, bw, bh] = doneItem.box;
+        burstFx(bx + bw / 2, by + bh / 2, 16, praises[curIdx % praises.length]);
+
         const doneAll = doneFlags.every(Boolean);
         if (doneAll) {
+          finished = true;
+          syncStage();
           const isNew = !clearedSet.has(scene.id);
           clearedSet.add(scene.id);
           save.engSpeakCleared = [...clearedSet];
@@ -1329,30 +1516,39 @@ const PARK_SCENES_ACADEMY = (() => {
           hud();
           if (onReward) onReward(totalCash, scene.title);
           if (allDoneBonus && onAllClear) onAllClear();
+          // 谢幕满屏礼花 + BRAVO 演出大成功横幅 + 拉上幕布！
+          burstFx(0.3, 0.35, 22, '');
+          burstFx(0.7, 0.35, 22, '');
+          const bravo = document.createElement('div');
+          bravo.className = 'theater-bravo';
+          bravo.innerHTML = `<span>🏆 BRAVO! 演出大成功</span><b>+${money(totalCash)}</b>`;
+          fxLayer.append(bravo);
           const msg = allDoneBonus
             ? `🏆 太牛啦！《${scene.title}》全部说完 + 5 幅画大满贯，奖励 ${money(totalCash)}！`
             : `🎉 恭喜过关！整幅《${scene.title}》${scene.items.length} 句全说完啦，奖励 ${money(scene.reward)}！`;
-          renderGallery(msg);
+          setTimeout(() => stageWrap.classList.remove('curtains-open'), 900);
+          setTimeout(() => renderGallery(msg), 1550);
           return;
         }
         curIdx = doneFlags.findIndex((f) => !f);
         heard = '';
         showHint = false;
-        statusTip = spokenLabel ? `⭐ 说得太棒啦（${spokenLabel}）！继续说下一个金色框！` : '⭐ 太棒啦！继续说下一个金色框！';
-        redrawStage();
+        statusTip = spokenLabel ? `⭐ 说得太棒啦（${spokenLabel}）！追光灯已移到下一个目标！` : '⭐ 太棒啦！追光灯已移到下一个目标！';
+        syncStage();
       };
 
       const toggleMic = () => {
+        if (finished) return;
         if (listening) {
           stopRec();
           listening = false;
           statusTip = '已停止收音，随时再点麦克风开口说哦！';
-          redrawStage();
+          syncStage();
           return;
         }
         if (!SR) {
-          statusTip = '🔇 当前浏览器不支持英文语音识别，可先点「🔊 听范读」跟读后点「✅ 跟读通过」！';
-          redrawStage();
+          statusTip = '🔇 当前浏览器不支持英文语音识别，可先点「🔊 听标准范读」跟读后点「✅ 跟读通过」！';
+          syncStage();
           return;
         }
         try {
@@ -1380,98 +1576,38 @@ const PARK_SCENES_ACADEMY = (() => {
             }
             if (bestText) {
               heard = bestText;
-              const el = panel.querySelector('.speak-heard');
-              if (el) el.textContent = `👂 听见：“${heard}”`;
+              heardEl.textContent = `👂 听见：“${heard}”`;
             }
           };
           rec.onerror = (ev) => {
             listening = false;
             statusTip = ev?.error === 'not-allowed'
-              ? '🔇 未开启麦克风权限，可先点「🔊 听范读」跟读，再点「✅ 跟读通过」'
+              ? '🔇 未开启麦克风权限，可先点「🔊 听标准范读」跟读，再点「✅ 跟读通过」'
               : '🎙️ 没听清，大声再说一次哦（或先听范读）！';
-            redrawStage();
+            syncStage();
           };
           rec.onend = () => {
             if (listening) {
               listening = false;
-              redrawStage();
+              syncStage();
             }
           };
           rec.start();
           activeRec = rec;
           listening = true;
           heard = '';
-          statusTip = '🎙️ 正在听你说英语… 请对着金色框大声说出来！';
-          redrawStage();
+          statusTip = '🎙️ 正在听你说英语… 请对着追光灯大声说出来！';
+          syncStage();
         } catch {
           listening = false;
-          statusTip = '🔇 麦克风启动失败，可点「🔊 听范读」跟读后点「✅ 跟读通过」！';
-          redrawStage();
+          statusTip = '🔇 麦克风启动失败，可点「🔊 听标准范读」跟读后点「✅ 跟读通过」！';
+          syncStage();
         }
       };
 
-      const redrawStage = () => {
-        const item = scene.items[curIdx];
-        const doneCount = doneFlags.filter(Boolean).length;
-        show(`${scene.icon} ${scene.title}（${doneCount}/${scene.items.length}）`, `句型：${scene.pattern}`);
-
-        const stageWrap = document.createElement('div');
-        stageWrap.className = 'speak-stage-wrap';
-        const img = document.createElement('img');
-        img.src = scene.img;
-        img.alt = scene.title;
-        img.className = 'speak-stage-img';
-        stageWrap.append(img);
-
-        scene.items.forEach((it, idx) => {
-          const [bx, by, bw, bh] = it.box;
-          const box = document.createElement('div');
-          box.className = 'speak-spot' + (idx === curIdx ? ' active' : doneFlags[idx] ? ' done' : '');
-          box.style.left = `${bx * 100}%`;
-          box.style.top = `${by * 100}%`;
-          box.style.width = `${bw * 100}%`;
-          box.style.height = `${bh * 100}%`;
-          if (doneFlags[idx]) {
-            box.innerHTML = '<span class="speak-spot-star">⭐</span>';
-          } else if (idx === curIdx) {
-            box.innerHTML = '<span class="speak-spot-tag">🎤 说我!</span>';
-          }
-          box.onclick = () => {
-            if (doneFlags[idx]) return;
-            stopRec(); listening = false;
-            curIdx = idx; heard = ''; showHint = false;
-            AUDIO.playSfx('sfx-select', 0.6);
-            redrawStage();
-          };
-          stageWrap.append(box);
-        });
-        panel.append(stageWrap);
-
-        const promptBar = document.createElement('div');
-        promptBar.className = 'speak-prompt-bar';
-        promptBar.innerHTML = `
-          <div class="speak-zh">🎯 用英语说：<b>${item.zh}</b>${showHint ? `<span class="speak-ans"> 👉 ${item.sentence}</span>` : ''}</div>
-          <div class="speak-heard">${heard ? `👂 听见：“${heard}”` : statusTip}</div>
-        `;
-        panel.append(promptBar);
-
-        const ctrl = document.createElement('div');
-        ctrl.className = 'speak-controls';
-        const micB = btn(ctrl, listening ? '🎙️ 正在听你大声说…（点此暂停）' : '🎤 点我大声说英语', toggleMic, true);
-        if (listening) micB.classList.add('listening');
-        btn(ctrl, '🔊 听标准范读', () => {
-          AUDIO.playVoice(item.voice, { force: true });
-        });
-        btn(ctrl, showHint ? '🙈 藏起提示' : '👀 看参考句', () => {
-          showHint = !showHint;
-          redrawStage();
-        });
-        btn(ctrl, '✅ 跟读通过', () => passCurrentItem('跟读打卡'));
-        btn(ctrl, '⬅️ 换一幅画', () => renderGallery());
-        panel.append(ctrl);
-      };
-
-      redrawStage();
+      syncStage();
+      // 🎭 丝滑拉开红丝绒开幕布！
+      requestAnimationFrame(() => setTimeout(() => stageWrap.classList.add('curtains-open'), 70));
     };
 
     renderGallery();

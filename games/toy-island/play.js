@@ -1567,6 +1567,143 @@ function openPoemCatalogModal() {
   panel.append(actions);
 }
 
+const DEBUG_MODE = typeof location !== 'undefined' && /[?&]debug=1\b/.test(location.search || '');
+let verTapCount = 0;
+let verTapAt = 0;
+let resetArmed = false;
+
+// 🛠️ 隐藏家长测试作弊面板（暂停菜单底部版本号连点 5 下，或 URL 加 ?debug=1 直接显示入口）
+function openCheatModal() {
+  resetArmed = false;
+  const renderCheat = () => {
+    show('🛠️ 家长测试作弊面板', '仅用于开发与体验测试 · 改动立即写入本地存档');
+    panel.append(makeWalletStrip());
+
+    const addSec = (title, items) => {
+      const h = document.createElement('div');
+      h.className = 'cheat-sec-title';
+      h.textContent = title;
+      panel.append(h);
+      const g = document.createElement('div');
+      g.className = 'cheat-grid';
+      for (const [label, fn, danger] of items) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'cheat-btn' + (danger ? ' danger' : '');
+        b.textContent = label;
+        b.onclick = () => {
+          fn();
+          store();
+          hud();
+          AUDIO.playSfx('sfx-coin', 0.72);
+          renderCheat();
+        };
+        g.append(b);
+      }
+      panel.append(g);
+    };
+
+    const allAnimalCatalog = () => [...waveAnimals, ...CLAW_RARE_PETS];
+    const addPet = (sp, lv = 1) => {
+      save.parkAnimals = addAnimalToPark(save.parkAnimals || [], { icon: sp.icon, name: sp.name, lv, exp: 0 }).list;
+      if (!save.codexCounts || typeof save.codexCounts !== 'object') save.codexCounts = {};
+      save.codexCounts[sp.icon] = (save.codexCounts[sp.icon] || 0) + 1;
+    };
+
+    addSec('💰 零花钱', [
+      ['+100元', () => { save.cash += 10000; notify('🛠️ 钱包 +100元'); }],
+      ['+1000元', () => { save.cash += 100000; notify('🛠️ 钱包 +1000元'); }],
+      ['+5000元', () => { save.cash += 500000; notify('🛠️ 钱包 +5000元'); }],
+      ['重置为 1元5角', () => { save.cash = 150; notify('🛠️ 钱包已重置为 1元5角'); }],
+    ]);
+
+    addSec(`🐾 乐园动物（当前 ${(save.parkAnimals || []).length} 只）`, [
+      ['随机 +3 只同种(测进化)', () => {
+        const cat = allAnimalCatalog();
+        const picked = cat[Math.floor(Math.random() * cat.length)];
+        for (let i = 0; i < 3; i++) addPet(picked, 1);
+        notify(`🛠️ 已添加 3 只 ${picked.icon}${picked.name}，进乐园可测 3合1 进化！`);
+      }],
+      ['+🐭金鼠 🐑小羊 🐢小龟', () => {
+        for (const ic of ['🐭', '🐑', '🐢']) {
+          const sp = allAnimalCatalog().find((x) => x.icon === ic);
+          if (sp) addPet(sp, 2);
+        }
+        notify('🛠️ 已添加 2阶 🐭黄金小鼠、🐑绵绵小羊、🐢慢吞小龟！');
+      }],
+      ['24 种全图鉴各 +1', () => {
+        for (const sp of allAnimalCatalog()) addPet(sp, 1);
+        notify('🛠️ 24 种小动物已全图鉴入园！');
+      }],
+      ['全园动物升 1 阶', () => {
+        save.parkAnimals = (save.parkAnimals || []).map((a) => ({ ...a, lv: Math.min(5, (a.lv || 1) + 1), exp: 0 }));
+        notify('🛠️ 全园小动物集体提升 1 阶（最高 5 阶）！');
+      }],
+    ]);
+
+    addSec('🏗️ 建筑 · 三栖载具 · 收藏', [
+      ['一键建齐 9 座建筑', () => {
+        save.homes = BASE_BUILDINGS.map((b) => b.id);
+        notify('🛠️ 乐园 9 座建筑已全部落成！');
+      }],
+      ['满级海陆空载具+火车', () => {
+        save.ferryTier = 2;
+        save.carTier = 2;
+        save.heliTier = 2;
+        save.tourTrain = { unlocked: true, cars: Math.max(3, save.tourTrain?.cars || 0), loco: 'royal', ownedLocos: ['classic', 'candy', 'royal'] };
+        notify('🛠️ 已满级彩虹游艇 + 双层巴士 + 银河飞碟 + 皇家观光火车！');
+      }],
+      ['全16植物种子 + 8宝石', () => {
+        save.seeds = GREENHOUSE_PLANTS.map((pl) => pl.id);
+        if (!save.gems || typeof save.gems !== 'object') save.gems = {};
+        for (const gm of GEM_CATALOG) save.gems[gm.id] = (save.gems[gm.id] || 0) + 1;
+        notify('🛠️ 已解锁全部 16 种植物种子且 8 种宝石各 +1！');
+      }],
+    ]);
+
+    addSec('⚔️ 战场捷径', [
+      ['全炮弹+50 & 满血 & 60s盾', () => {
+        for (const pw of [2, 3, 5, 10, 20]) save.ammo[pw] = (save.ammo[pw] || 0) + 50;
+        p.maxHp = playerMaxHp(save.tankUpgrades);
+        p.hp = p.maxHp;
+        p.shield = Math.max(p.shield, 60);
+        notify('🛠️ 全炮弹 +50 发，满血并获 60 秒护盾！');
+      }],
+      ['秒清本波敌车', () => {
+        if (enemies.length > 0) {
+          enemies.forEach((e) => { e.hp = 0; e.dead = true; });
+          enemies.length = 0;
+          notify('🛠️ 已清空本波敌车，继续游戏即触发过波/营救！');
+        } else {
+          notify('🛠️ 当前波次没有敌方坦克哦');
+        }
+      }],
+      ['跳到下一关', () => {
+        save.n += 1;
+        store();
+        load(save.n);
+        notify(`🛠️ 已直达第 ${save.n} 关！`);
+      }],
+    ]);
+
+    addSec('♻️ 存档还原', [
+      [resetArmed ? '⚠️ 再点一次确认清空重来！' : '清空测试存档（还原新档）', () => {
+        if (!resetArmed) { resetArmed = true; return; }
+        try { localStorage.removeItem(storageKey); } catch {}
+        location.reload();
+      }, true],
+    ]);
+
+    const actions = document.createElement('div');
+    actions.className = 'dialog-actions';
+    btn(actions, '🏠 去乐园看效果', () => base(openCheatModal), true);
+    btn(actions, '⬅️ 返回暂停', pauseGame);
+    panel.append(actions);
+  };
+  renderCheat();
+}
+if (typeof window !== 'undefined') window.openCheatModal = openCheatModal;
+
 function pauseGame() {
   stopSonicMic();
   show(sonicGate ? `📣 声波破门 · 《${sonicGate.poem.title}》` : poemStage ? `📜 古诗靶场 · 《${poemStage.poem.title}》` : `🪖 第 ${save.n} 关 · ${info.name}`);
@@ -1591,8 +1728,25 @@ function pauseGame() {
   btn(actions, '📜 抽背诗单', openPoemCatalogModal);
   btn(actions, '🛒 仓库', () => shop());
   btn(actions, '🏠 乐园', () => base(pauseGame));
+  if (DEBUG_MODE) btn(actions, '🛠️ 测试工具', openCheatModal);
   panel.append(actions);
   if (!canSave) panel.append('当前浏览器无法保存进度');
+
+  // 隐藏入口：极低调的版本号小字，连点 5 下开启家长测试作弊面板（小朋友不易误触）
+  const verEl = document.createElement('div');
+  verEl.className = 'pause-ver-tap';
+  verEl.textContent = 'v35 · 玩具岛';
+  verEl.onclick = () => {
+    const now = Date.now();
+    verTapCount = (now - verTapAt < 1800) ? verTapCount + 1 : 1;
+    verTapAt = now;
+    if (verTapCount >= 5) {
+      verTapCount = 0;
+      AUDIO.playSfx('sfx-win', 0.7);
+      openCheatModal();
+    }
+  };
+  panel.append(verEl);
 }
 
 let lastFailReason = 'timeout';

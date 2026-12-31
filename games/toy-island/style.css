@@ -1491,6 +1491,44 @@ dialog.park-dialog {
   color: #6b21a8;
 }
 
+.pause-ver-tap {
+  margin-top: 10px;
+  text-align: center;
+  font-size: 11px;
+  color: rgba(124, 74, 33, 0.45);
+  user-select: none;
+  cursor: pointer;
+}
+.cheat-sec-title {
+  margin: 10px 0 5px;
+  font-size: 13px;
+  font-weight: 900;
+  color: #7c2d12;
+  text-align: left;
+}
+.cheat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.cheat-btn {
+  padding: 9px 10px !important;
+  min-height: 40px !important;
+  border-radius: 12px !important;
+  border: 2px solid #92400e !important;
+  background: linear-gradient(180deg, #fffdf5 0%, #fef3c7 100%) !important;
+  color: #451a03 !important;
+  font-size: 13px !important;
+  font-weight: 800;
+  box-shadow: 0 3px 0 #92400e !important;
+}
+.cheat-btn.danger {
+  border-color: #991b1b !important;
+  background: linear-gradient(180deg, #fef2f2 0%, #fecaca 100%) !important;
+  color: #991b1b !important;
+  box-shadow: 0 3px 0 #991b1b !important;
+}
+
 .monument-hall-title {
   margin: 10px 0 6px;
   padding: 6px 12px;

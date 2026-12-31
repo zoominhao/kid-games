@@ -3413,7 +3413,7 @@ const BASE_PARK = (() => {
             () => {
               if (item.id === 'goldegg') {
                 const pet = rollGoldenEggPet();
-                save.parkAnimals = addAnimalToPark(save.parkAnimals, pet);
+                save.parkAnimals = addAnimalToPark(save.parkAnimals || [], pet).list;
                 recordRescuedCodex(pet.icon);
                 store();
                 notify(`🥚 砸出珍稀 ${pet.icon} ${pet.name}（${pet.lv}阶）已安家乐园！`);

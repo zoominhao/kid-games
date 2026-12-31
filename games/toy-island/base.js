@@ -12,7 +12,7 @@ const BASE_PARK = (() => {
 
   // 岛上自带互动设施、3 大花钱小铺与 3 座跨海游学实体馆（零底栏按钮！）
   const PROPS = {
-    codex:   { x: 915,  y: 1025, r: 62, label: '📖 图鉴·💎宝石' },
+    codex:   { x: 915,  y: 1025, r: 58, label: '📖 图鉴' },
     picnic:  { x: 845,  y: 805,  r: 68, label: '🧺 野餐 5角' },
     fountain:{ x: 1100, y: 760,  r: 68, label: '🫧 免费泡泡' },
     train:   { x: 1790, y: 970,  r: 72, label: '🚂 分类 1元' },
@@ -559,20 +559,14 @@ const BASE_PARK = (() => {
 
   // 绘制岛上 4 处自带免费互动设施（图鉴木牌 / 野餐餐篮亭 / 喷泉泡泡机 / 码头魔法分类火车站）+ 进化祭坛
   function drawBuiltInProps(ctx, nowSec) {
-    // 1. 🪧 入口《📖 图鉴·💎宝石》木牌（醒目标注宝石馆入口，顶部镶嵌闪耀蓝钻！）
+    // 1. 🪧 入口《📖 图鉴》木牌
     ctx.save();
     ctx.translate(PROPS.codex.x, PROPS.codex.y);
-    circ(ctx, 0, 22, 32, '#244e4728');
+    circ(ctx, 0, 22, 28, '#244e4728');
     rRect(ctx, -6, 0, 12, 26, 3, '#7c4a26', '#4f2a10', 2);
-    rRect(ctx, -56, -34, 112, 42, 11, '#fdf6e3', '#4f2a10', 3);
-    rRect(ctx, -50, -28, 100, 30, 8, '#ffefc2', '#d6a449', 1.8);
-    txt(ctx, '📖 图鉴·💎宝石', 0, -12.5, 13.5, '#3f220f', '');
-    // 顶部闪烁小钻石角标
-    const gemPop = Math.sin(nowSec * 4) * 2;
-    ctx.fillStyle = '#38bdf8'; ctx.strokeStyle = '#0c4a6e'; ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.moveTo(0, -48 + gemPop); ctx.lineTo(9, -39 + gemPop); ctx.lineTo(0, -30 + gemPop); ctx.lineTo(-9, -39 + gemPop);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
+    rRect(ctx, -40, -34, 80, 42, 10, '#fdf6e3', '#4f2a10', 3);
+    rRect(ctx, -34, -28, 68, 30, 7, '#ffefc2', '#d6a449', 1.8);
+    txt(ctx, '📖 图鉴', 0, -13, 15, '#3f220f', '');
     ctx.restore();
 
     // 2. 🧺 野餐分零食亭（红白格子野餐垫 + 木遮阳棚 + 水果篮）

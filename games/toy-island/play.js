@@ -1122,15 +1122,15 @@ function shop(highlightPower = null, backFn = null, initialTab = 'ammo') {
     const grid = document.createElement('div');
     grid.className = 'shop-grid';
 
-    const buildCartCard = (meta, stockTxt, isZero, artHtml, isHighlight, bulkStep) => {
+    const buildCartCard = (meta, stockTxt, isZero, artHtml, isHighlight) => {
       const inQty = cart[meta.key]?.qty || 0;
       const canAdd1 = canAddToCart(save.cash, summary.totalPrice, meta.unitPrice, 1);
-      const canAddBulk = canAddToCart(save.cash, summary.totalPrice, meta.unitPrice, bulkStep);
-      const card = document.createElement('div');
+      const card = document.createElement('button');
+      card.type = 'button';
       card.className = 'shop-card cart-shop-card'
         + (isHighlight ? ' highlight' : '')
-        + (inQty > 0 ? ' in-cart' : '')
-        + (!canAdd1 && inQty === 0 ? ' disabled' : '');
+        + (inQty > 0 ? ' in-cart' : '');
+      card.disabled = !canAdd1;
 
       const stockBadge = document.createElement('span');
       stockBadge.className = 'stock-pill' + (isZero ? ' zero' : '');
@@ -1141,11 +1141,10 @@ function shop(highlightPower = null, backFn = null, initialTab = 'ammo') {
       qtyBadge.textContent = `🛒 ×${inQty}`;
       if (inQty === 0) qtyBadge.hidden = true;
 
-      const bodyBtn = document.createElement('button');
-      bodyBtn.type = 'button';
-      bodyBtn.className = 'card-tap-body';
-      bodyBtn.disabled = !canAdd1;
-      bodyBtn.innerHTML = `<div class="card-art">${artHtml}</div>`;
+      const art = document.createElement('div');
+      art.className = 'card-art';
+      art.innerHTML = artHtml;
+
       const priceRow = document.createElement('div');
       priceRow.className = 'card-price-row';
       const priceBills = document.createElement('div');
@@ -1154,36 +1153,9 @@ function shop(highlightPower = null, backFn = null, initialTab = 'ammo') {
       const priceNum = document.createElement('b');
       priceNum.textContent = money(meta.unitPrice);
       priceRow.append(priceBills, priceNum);
-      bodyBtn.append(priceRow);
-      bodyBtn.onclick = () => adjustCart(meta, 1);
 
-      const stepper = document.createElement('div');
-      stepper.className = 'card-stepper';
-      if (inQty > 0) {
-        const subB = document.createElement('button');
-        subB.type = 'button';
-        subB.className = 'step-btn minus';
-        subB.textContent = '−';
-        subB.onclick = () => adjustCart(meta, -1);
-        stepper.append(subB);
-      }
-      const add1B = document.createElement('button');
-      add1B.type = 'button';
-      add1B.className = 'step-btn';
-      add1B.textContent = '+1';
-      add1B.disabled = !canAdd1;
-      add1B.onclick = () => adjustCart(meta, 1);
-      stepper.append(add1B);
-
-      const bulkB = document.createElement('button');
-      bulkB.type = 'button';
-      bulkB.className = 'step-btn bulk';
-      bulkB.textContent = `+${bulkStep}`;
-      bulkB.disabled = !canAddBulk;
-      bulkB.onclick = () => adjustCart(meta, bulkStep);
-      stepper.append(bulkB);
-
-      card.append(stockBadge, qtyBadge, bodyBtn, stepper);
+      card.append(stockBadge, qtyBadge, art, priceRow);
+      card.onclick = () => adjustCart(meta, 1);
       return card;
     };
 
@@ -1208,7 +1180,6 @@ function shop(highlightPower = null, backFn = null, initialTab = 'ammo') {
         stock === 0,
         ammoCrateSvg(power, spec.color, spec.pack),
         highlightPower === power,
-        3,
       ));
     }
 
@@ -1223,24 +1194,34 @@ function shop(highlightPower = null, backFn = null, initialTab = 'ammo') {
         false,
         `<div class="extra-art">${ex.icon}</div>`,
         false,
-        2,
       ));
     }
 
     panel.append(grid);
 
-    // 🛒 底部超市购物车合单栏（一键查看全部已选商品，一起进收银台结账打印全明细小票！）
+    // 🛒 底部超市购物车合单栏（连点卡片一直加购；点底部商品标签可减 1 箱，一起进收银台结账！）
     const cartBar = document.createElement('div');
     cartBar.className = 'cart-bar' + (summary.totalQty > 0 ? ' active' : '');
     if (summary.totalQty === 0) {
-      cartBar.innerHTML = '<span class="cart-empty-tip">🛒 点上方炮弹箱或点 <b>+3</b> 一次囤多箱，再一起去收银台结账！</span>';
+      cartBar.innerHTML = '<span class="cart-empty-tip">🛒 连点上方炮弹箱一直加进购物车，囤够了一起去收银台结账！</span>';
     } else {
-      const chips = summary.lines
-        .map((ln) => `<span class="cart-chip">${ln.shortLabel} ×${ln.pack ? `${ln.pack * ln.qty}发` : ln.qty}</span>`)
-        .join('');
       const leftInfo = document.createElement('div');
       leftInfo.className = 'cart-summary';
-      leftInfo.innerHTML = `<div class="cart-chips">${chips}</div><div class="cart-total">共 <b>${summary.totalQty}</b> 件 · 合计 <b>${money(summary.totalPrice)}</b></div>`;
+      const chipsWrap = document.createElement('div');
+      chipsWrap.className = 'cart-chips';
+      for (const ln of summary.lines) {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'cart-chip';
+        chip.title = '点我减掉 1 件';
+        chip.textContent = `${ln.shortLabel} ×${ln.pack ? `${ln.pack * ln.qty}发` : ln.qty} ✕`;
+        chip.onclick = () => adjustCart(ln, -1);
+        chipsWrap.append(chip);
+      }
+      const totalEl = document.createElement('div');
+      totalEl.className = 'cart-total';
+      totalEl.innerHTML = `共 <b>${summary.totalQty}</b> 件 · 合计 <b>${money(summary.totalPrice)}</b> <small style="color:#92400e">（点标签可减1件）</small>`;
+      leftInfo.append(chipsWrap, totalEl);
 
       const rightBtns = document.createElement('div');
       rightBtns.className = 'cart-actions';

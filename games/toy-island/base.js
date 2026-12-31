@@ -105,7 +105,7 @@ const BASE_PARK = (() => {
   let holdTimer = 0;           // 平时长按 0.35s 拎起已摆装饰计时器
   let decorUidSeq = 1;
   let wishTreeCd = 0;          // 许愿树掉落幸运星冷却，防原地无限刷钱
-  let ledSprite = null;        // 🐾 当前被小朋友牵着逛乐园的小动物
+  let ledSprites = [];         // 🐾 当前被小朋友连点牵着逛乐园的小动物小队（支持一次牵多只！）
 
   function ensurePlacedDecors() {
     if (!Array.isArray(save.placedDecors)) {
@@ -356,7 +356,7 @@ const BASE_PARK = (() => {
       }
     }
     sprites = next;
-    if (ledSprite && !sprites.includes(ledSprite)) ledSprite = null;
+    ledSprites = ledSprites.filter((s) => sprites.includes(s));
   }
 
   function spawnConfetti(x, y, n = 22) {
@@ -621,21 +621,35 @@ const BASE_PARK = (() => {
     ctx.restore();
   }
 
-  // 🐾 真实招手集结登乘：仅招呼同一座岛、距离可见范围内的空闲小动物迈腿跑过来逐个登乘（绝不瞬移乱抓！）
+  // 🐾 真实招手集结登乘：牵手小队优先按牵手顺序登乘（超员留岸提示升级）；未牵手时保持自动招呼同岛附近小动物跑来登乘！
   function summonRidersToBoard(kind, fromIsland, stopPos, cap) {
-    const candidates = sprites
-      .filter((s) => !s.activity && islandOfPoint(s.x, s.y) === fromIsland && (s === ledSprite || Math.hypot(s.x - stopPos.x, s.y - stopPos.y) <= 520))
-      .sort((a, b) => (a === ledSprite ? -1 : b === ledSprite ? 1 : Math.hypot(a.x - stopPos.x, a.y - stopPos.y) - Math.hypot(b.x - stopPos.x, b.y - stopPos.y)))
-      .slice(0, cap);
+    const ledOnIsland = ledSprites.filter((s) => !s.activity && islandOfPoint(s.x, s.y) === fromIsland);
+    let candidates = [];
+    let overflow = [];
+    if (ledOnIsland.length > 0) {
+      candidates = ledOnIsland.slice(0, cap);
+      overflow = ledOnIsland.slice(cap);
+    } else if (ledSprites.length === 0) {
+      candidates = sprites
+        .filter((s) => !s.activity && islandOfPoint(s.x, s.y) === fromIsland && Math.hypot(s.x - stopPos.x, s.y - stopPos.y) <= 520)
+        .sort((a, b) => Math.hypot(a.x - stopPos.x, a.y - stopPos.y) - Math.hypot(b.x - stopPos.x, b.y - stopPos.y))
+        .slice(0, cap);
+    }
     candidates.forEach((s, seatIdx) => {
-      if (ledSprite === s) ledSprite = null;
+      ledSprites = ledSprites.filter((x) => x !== s);
       s.activity = { kind: 'walkTo', targetKind: `board_${kind}`, tx: stopPos.x, ty: stopPos.y, seatIdx };
       s.pose = 'walk';
       s.wait = 0;
       s.hop = 0.45;
       spawnGlyph(s.x, s.y - 18, '🏃 来了!');
     });
-    return candidates;
+    if (overflow.length > 0) {
+      overflow.forEach((s) => {
+        s.pose = 'wave'; s.poseTimer = 2.4; s.wait = 2.4; s.hop = 0.4;
+        spawnGlyph(s.x, s.y - 22, '🪑 满座啦!');
+      });
+    }
+    return { called: candidates, overflow };
   }
 
   function startFerrySailNow() {
@@ -658,12 +672,16 @@ const BASE_PARK = (() => {
     ferry.dur = tierMeta.dur;
 
     const dockPos = ferry.from === 'main' ? FERRY_DOCK_A : FERRY_DOCK_B;
-    const called = summonRidersToBoard('ferry', ferry.from, dockPos, tierMeta.cap);
+    const { called, overflow } = summonRidersToBoard('ferry', ferry.from, dockPos, tierMeta.cap);
     if (called.length > 0) {
       ferry.boarding = true;
       ferry.waitT = 0;
       AUDIO.playSfx('sfx-select', 0.8);
-      notify(`📣 吹哨啦！等 ${called.map((c) => c.icon).join('')} 跑过来上船后开航…`);
+      if (overflow.length > 0) {
+        notify(`🪑 满座啦！本次先带 ${called.length} 只上船，还有 ${overflow.length} 只在岸边等你（升级游船可载更多哦！）`);
+      } else {
+        notify(`📣 吹哨啦！等 ${called.map((c) => c.icon).join('')} 跑过来上船后开航…`);
+      }
     } else {
       startFerrySailNow();
     }
@@ -746,12 +764,16 @@ const BASE_PARK = (() => {
     crossCar.dur = tierMeta.dur;
 
     const stopPos = crossCar.from === 'main' ? CAR_STOP_A : CAR_STOP_B;
-    const called = summonRidersToBoard('car', crossCar.from, stopPos, tierMeta.cap);
+    const { called, overflow } = summonRidersToBoard('car', crossCar.from, stopPos, tierMeta.cap);
     if (called.length > 0) {
       crossCar.boarding = true;
       crossCar.waitT = 0;
       AUDIO.playSfx('sfx-select', 0.8);
-      notify(`📣 招手啦！等 ${called.map((c) => c.icon).join('')} 跑过来上车后出发…`);
+      if (overflow.length > 0) {
+        notify(`🪑 满座啦！本次先带 ${called.length} 只上车，还有 ${overflow.length} 只在岸边等你（升级跨海汽车可载更多哦！）`);
+      } else {
+        notify(`📣 招手啦！等 ${called.map((c) => c.icon).join('')} 跑过来上车后出发…`);
+      }
     } else {
       startCarDriveNow();
     }
@@ -865,12 +887,16 @@ const BASE_PARK = (() => {
     heli.dur = tierMeta.dur;
 
     const padPos = heli.from === 'main' ? HELI_PAD_A : HELI_PAD_B;
-    const called = summonRidersToBoard('heli', heli.from, padPos, tierMeta.cap);
+    const { called, overflow } = summonRidersToBoard('heli', heli.from, padPos, tierMeta.cap);
     if (called.length > 0) {
       heli.boarding = true;
       heli.waitT = 0;
       AUDIO.playSfx('sfx-select', 0.8);
-      notify(`📣 停机坪集合！等 ${called.map((c) => c.icon).join('')} 跑过来登机后起飞…`);
+      if (overflow.length > 0) {
+        notify(`🪑 满座啦！本次先带 ${called.length} 只登机，还有 ${overflow.length} 只在岸边等你（升级直升机可载更多哦！）`);
+      } else {
+        notify(`📣 停机坪集合！等 ${called.map((c) => c.icon).join('')} 跑过来登机后起飞…`);
+      }
     } else {
       startHeliFlyNow();
     }
@@ -2753,7 +2779,7 @@ const BASE_PARK = (() => {
 
       s.evolvePop = Math.max(0, (s.evolvePop || 0) - dt * 1.6);
       const yDraw = s.y - ((s.hop || 0) > 0 ? Math.sin(Math.min(1, s.hop / 0.65) * Math.PI) * 24 : 0);
-      PARK_ANIMALS_ART.drawFullBodyAnimal(ctx, s, nowSec, { isLed: ledSprite === s });
+      PARK_ANIMALS_ART.drawFullBodyAnimal(ctx, s, nowSec, { isLed: ledSprites.includes(s) });
 
       // 可爱云朵「💭 心愿气泡」（引导小朋友点它并带它完成心愿！）
       if (s.wish && !s.activity) {
@@ -2977,10 +3003,13 @@ const BASE_PARK = (() => {
     } else if (bubbleRound && bubbles.length) {
       rRect(ctx, VW / 2 - 220, 14, 440, 42, 21, '#fdf6e3f5', '#4f2a10', 3);
       txt(ctx, `🫧 ${bubbleRound.challenge.label} · 剩 ${bubbleRound.remaining} 个 · 🔊`, VW / 2, 36, 16, '#3f220f', '');
-    } else if (ledSprite) {
-      const wishTxt = ledSprite.wish ? `（${ledSprite.wish.icon} ${ledSprite.wish.label}）` : '· 点湖游泳 / 摩天轮 / 沙滩 / 建筑';
-      rRect(ctx, VW / 2 - 275, 14, 550, 42, 21, '#fff8dbf5', '#4f2a10', 3);
-      txt(ctx, `🐾 正牵着 ${ledSprite.icon}${ledSprite.name} ${wishTxt} · ✕松手`, VW / 2, 36, 14.5, '#3f220f', '');
+    } else if (ledSprites.length > 0) {
+      const first = ledSprites[0];
+      const bannerTxt = ledSprites.length === 1
+        ? `🐾 正牵着 ${first.icon}${first.name} ${first.wish ? `（${first.wish.icon} ${first.wish.label}）` : '· 再点别的小动物可多牵几只'} · ✕松手`
+        : `🐾 正牵着 ${ledSprites.slice(0, 6).map((x) => x.icon).join('')}${ledSprites.length > 6 ? '…' : ''} (${ledSprites.length}只) · 点空地/船车飞机一起去 · ✕全部松手`;
+      rRect(ctx, VW / 2 - 295, 14, 590, 42, 21, '#fff8dbf5', '#4f2a10', 3);
+      txt(ctx, bannerTxt, VW / 2, 36, 13.8, '#3f220f', '');
     }
     drawTrashBin(ctx, nowSec);
   }
@@ -3918,8 +3947,8 @@ const BASE_PARK = (() => {
       AUDIO.playVoice(bubbleRound.challenge.voice, { force: true });
       return;
     }
-    if (ledSprite && Math.abs(vx - VW / 2) < 280 && vy < 64) {
-      ledSprite = null;
+    if (ledSprites.length > 0 && Math.abs(vx - VW / 2) < 300 && vy < 64) {
+      ledSprites = [];
       AUDIO.playSfx('sfx-select', 0.45);
       return;
     }
@@ -3993,36 +4022,44 @@ const BASE_PARK = (() => {
       return;
     }
 
-    // 4.5 如果正牵着小动物：点天鹅湖 -> 下水游泳！点西南沙滩 -> 戴墨镜晒太阳！点已建摩天轮 -> 坐吊舱兜风！
-    if (ledSprite) {
+    // 4.5 如果正牵着小动物小队：点天鹅湖 -> 整队下水游泳！点沙滩 -> 整队晒太阳！点摩天轮 -> 整队坐吊舱兜风！
+    if (ledSprites.length > 0) {
       const inLake = Math.pow((x - 1480) / 160, 2) + Math.pow((y - 560) / 100, 2) <= 1;
       if (inLake) {
-        ledSprite.activity = { kind: 'walkTo', targetKind: 'swim', tx: 1455, ty: 560 };
+        ledSprites.forEach((sp, idx) => {
+          sp.activity = { kind: 'walkTo', targetKind: 'swim', tx: 1445 + (idx % 3) * 16, ty: 550 + Math.floor(idx / 3) * 16 };
+        });
         spawnRing(1480, 560, '#60efff');
         AUDIO.playSfx('sfx-select', 0.7);
-        ledSprite = null;
+        ledSprites = [];
         return;
       }
       const inBeach = Math.pow((x - 470) / 235, 2) + Math.pow((y - 1075) / 76, 2) <= 1;
       if (inBeach) {
-        ledSprite.activity = { kind: 'walkTo', targetKind: 'beach', tx: clamp(x, 340, 600), ty: clamp(y, 1045, 1105) };
+        ledSprites.forEach((sp, idx) => {
+          const bx = clamp(x + (idx - (ledSprites.length - 1) / 2) * 32, 330, 610);
+          const by = clamp(y + (idx % 2) * 14, 1045, 1105);
+          sp.activity = { kind: 'walkTo', targetKind: 'beach', tx: bx, ty: by };
+        });
         spawnRing(x, y, '#ffdf49');
         AUDIO.playSfx('sfx-select', 0.7);
-        ledSprite = null;
+        ledSprites = [];
         return;
       }
       const wheelB = BASE_BUILDINGS.find((b) => b.id === 1);
       if (wheelB && save.homes.includes(1) && Math.abs(x - wheelB.x) < 76 && Math.abs(y - wheelB.y) < 64) {
-        ledSprite.activity = { kind: 'walkTo', targetKind: 'wheel', tx: wheelB.x, ty: wheelB.y + 18 };
+        ledSprites.slice(0, 6).forEach((sp) => {
+          sp.activity = { kind: 'walkTo', targetKind: 'wheel', tx: wheelB.x, ty: wheelB.y + 18 };
+        });
         spawnRing(wheelB.x, wheelB.y, '#ffce44');
         AUDIO.playSfx('sfx-select', 0.75);
-        ledSprite = null;
+        ledSprites = [];
         return;
       }
     }
 
     // 5. 点 4 处免费互动设施 + 3 大花钱小铺（抓娃娃机 / 动物帽店 / 场景装饰铺）
-    const takeCompanion = () => { if (ledSprite) { activeCompanion = ledSprite; ledSprite = null; } };
+    const takeCompanion = () => { if (ledSprites.length > 0) { activeCompanion = ledSprites[0]; ledSprites = []; } };
     if (Math.hypot(x - PROPS.codex.x, y - PROPS.codex.y) < PROPS.codex.r) { openCodex(); return; }
     if (Math.hypot(x - PROPS.picnic.x, y - PROPS.picnic.y) < PROPS.picnic.r) { takeCompanion(); openFeedGame(); return; }
     if (Math.hypot(x - PROPS.fountain.x, y - PROPS.fountain.y) < PROPS.fountain.r) { takeCompanion(); blowBubbles(); return; }
@@ -4142,13 +4179,13 @@ const BASE_PARK = (() => {
       return s.activity?.kind !== 'wheel' && Math.hypot(x - s.x, y - s.y) < hr;
     });
     if (hitAnimal) {
-      if (ledSprite === hitAnimal) {
-        ledSprite = null;
+      if (ledSprites.includes(hitAnimal)) {
+        ledSprites = ledSprites.filter((s) => s !== hitAnimal);
         hitAnimal.hop = 0.65;
-        spawnGlyph(hitAnimal.x, hitAnimal.y - 18, '❤️');
+        spawnGlyph(hitAnimal.x, hitAnimal.y - 18, '👋 松手!');
         AUDIO.playSfx('sfx-select', 0.55);
       } else {
-        ledSprite = hitAnimal;
+        ledSprites.push(hitAnimal);
         hitAnimal.activity = null;
         hitAnimal.hop = 0.45;
         hitAnimal.pose = 'wave';
@@ -4156,13 +4193,13 @@ const BASE_PARK = (() => {
         hitAnimal.wait = 1.4;
         AUDIO.playSfx('sfx-select', 0.7);
         AUDIO.playVoice('v-pet-lead', { cooldownMs: 5000 });
-        spawnGlyph(hitAnimal.x, hitAnimal.y - 20, hitAnimal.wish ? `${hitAnimal.wish.icon} 带我去!` : '🐾 牵手!');
+        spawnGlyph(hitAnimal.x, hitAnimal.y - 20, ledSprites.length > 1 ? `🐾 小队 #${ledSprites.length}!` : (hitAnimal.wish ? `${hitAnimal.wish.icon} 带我去!` : '🐾 牵手!'));
         spawnConfetti(hitAnimal.x, hitAnimal.y, 10);
       }
       return;
     }
 
-    // 8. 点空白草地 -> 严禁呼唤小动物下海！仅同岛小动物欢快跑过来（跨古诗岛请点帆船一起坐船渡海！）
+    // 8. 点空白草地 -> 严禁呼唤小动物下海！仅同岛小动物欢快跑过来
     const tapIsland = islandOfPoint(x, y);
     if (!tapIsland) {
       spawnRing(x, y, '#bae6fd');
@@ -4172,17 +4209,27 @@ const BASE_PARK = (() => {
     }
     spawnRing(x, y, '#fffce8');
     AUDIO.playSfx('sfx-select', 0.4);
-    if (ledSprite) {
-      const petIsland = islandOfPoint(ledSprite.x, ledSprite.y) || 'main';
-      if (petIsland === tapIsland) {
-        ledSprite.tx = x; ledSprite.ty = y;
-        ledSprite.wait = 0; ledSprite.hop = 0.5;
-      } else if (tapIsland === 'poem' || petIsland === 'poem') {
-        notify('⛵ 点东南码头的小帆船，带小动物坐船渡海去古诗岛哦！');
-      } else if (tapIsland === 'sky' || petIsland === 'sky') {
-        notify('🚁 点南岸 H 停机坪的直升飞机，带小动物飞往第四空岛哦！');
+    if (ledSprites.length > 0) {
+      const sameIsland = ledSprites.filter((s) => (islandOfPoint(s.x, s.y) || 'main') === tapIsland);
+      if (sameIsland.length > 0) {
+        sameIsland.forEach((s, idx) => {
+          const ang = (idx * Math.PI * 2) / Math.max(1, sameIsland.length);
+          const rad = sameIsland.length === 1 ? 0 : 34;
+          const gx = x + Math.cos(ang) * rad;
+          const gy = y + Math.sin(ang) * rad * 0.75;
+          const pt = islandOfPoint(gx, gy) === tapIsland ? { x: gx, y: gy } : { x, y };
+          s.tx = pt.x; s.ty = pt.y;
+          s.wait = 0; s.hop = 0.5;
+        });
       } else {
-        notify('🚗 点彩虹大桥上的跨海汽车，带小动物坐车过桥去东岛哦！');
+        const petIsland = islandOfPoint(ledSprites[0].x, ledSprites[0].y) || 'main';
+        if (tapIsland === 'poem' || petIsland === 'poem') {
+          notify('⛵ 点东南码头的小帆船，带小动物坐船渡海去古诗岛哦！');
+        } else if (tapIsland === 'sky' || petIsland === 'sky') {
+          notify('🚁 点南岸 H 停机坪的直升飞机，带小动物飞往第四空岛哦！');
+        } else {
+          notify('🚗 点彩虹大桥上的跨海汽车，带小动物坐车过桥去东岛哦！');
+        }
       }
       return;
     }
@@ -4497,7 +4544,7 @@ const BASE_PARK = (() => {
       sprites[1].activity = { kind: 'wheel', cabIdx: 0, timer: 10 };
     }
     if (sprites[2]) {
-      ledSprite = sprites[2];
+      ledSprites = [sprites[2]];
       sprites[2].wish = ANIMAL_WISHES[0];
       sprites[2].x = 1230; sprites[2].y = 660;
     }
